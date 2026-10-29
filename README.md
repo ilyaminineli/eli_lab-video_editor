@@ -61,3 +61,42 @@ Use `--keep-temp` to keep individual rendered segments for debugging.
 - Beat tracking can be inaccurate on free-time, ambient, or highly syncopated tracks; use `--bpm` where appropriate.
 - It does not yet perform object tracking, optical-flow warping, lyric alignment, generative effects, camera-motion stabilisation, or an editable NLE timeline export.
 - This is a first rough-cut generator, not a replacement for an editor's final artistic decisions. Inspect the generated video and edit plan before publishing.
+
+
+## DaVinci Resolve workflow (editable timeline)
+
+The recommended workflow is to generate an edit plan, export FCPXML, and import that timeline into DaVinci Resolve. This keeps the original source media on the timeline so you can adjust cuts, grade shots, replace clips, and add Fusion titles/effects in Resolve.
+
+### 1. Generate the rough-cut edit plan
+
+The existing CLI writes a rendered MP4 and a JSON edit plan next to it:
+
+```bash
+python mv_autocut.py --music "./media/song.wav" --clips "./media/footage" --output "./output/rough_cut.mp4" --style balanced
+```
+
+### 2. Convert the edit plan to FCPXML
+
+```bash
+python mv_autocut_fcpxml.py --plan "./output/rough_cut.edit.json" --output "./output/rough_cut.fcpxml" --fps 24 --title "MV Rough Cut"
+```
+
+Supported frame-rate inputs include `24`, `25`, `30`, `24000/1001` and `30000/1001`. Use the frame rate you intend to use for the Resolve timeline.
+
+The exporter checks that the source files in the edit plan still exist and uses FFprobe to read their durations. Keep the media paths stable until the timeline is imported. Source paths with spaces and non-ASCII characters are encoded as file URLs.
+
+### 3. Import into DaVinci Resolve
+
+1. Open your Resolve project.
+2. Choose **File → Import → Timeline**.
+3. Select `rough_cut.fcpxml`.
+4. Confirm the import settings; if Resolve reports offline media, relink to the source footage folder.
+5. Inspect the music/video alignment and all cut points before continuing the edit.
+
+### Important notes
+
+- The FCPXML exporter is an initial interchange adapter. FCPXML support and mapping details can differ between Resolve versions; validate the result in your own Resolve installation before relying on it for a final deliverable.
+- The edit plan has only one video sequence and a music clip. It does not yet export the full Resolve project, Fusion compositions, transitions, grades, or effect plugins.
+- The MP4 render workflow remains available and unchanged.
+- If only an editable timeline is needed, the current MVP still runs its render step before writing the JSON. A future CLI refactor should separate analysis/planning from rendering so timeline-only runs avoid the MP4 render cost.
+- For precise editing, the edit decisions are quantized to the selected project frame rate. Source offsets and cut durations are therefore rounded to frame boundaries.
