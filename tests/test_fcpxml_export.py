@@ -40,7 +40,7 @@ class FCPXMLTests(unittest.TestCase):
                 }]
             }), encoding="utf-8")
 
-            with patch.object(exporter, "media_duration", side_effect=[10.0, 2.0]):
+            with patch.object(exporter, "media_duration", side_effect=[10.0, 2.0, 2.0]):
                 result = exporter.make_fcpxml(plan_file, output, "24", "Test timeline")
             document = ET.parse(result)
             self.assertEqual(document.getroot().tag, "fcpxml")
