@@ -14,9 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
-import urllib.parse
 import xml.etree.ElementTree as ET
 from fractions import Fraction
 from pathlib import Path
@@ -183,12 +181,13 @@ def make_fcpxml(plan_path: Path, output_path: Path, fps_value: str = "24", title
 
     # Use the song as an audio-only connected clip above the video spine.
     music_id = asset_id_by_path[str(music)]
-    audio = ET.SubElement(spine, "asset-clip", {
+    music_duration = media_duration(music)
+    ET.SubElement(spine, "asset-clip", {
         "name": f"Music — {music.name}",
         "ref": music_id,
         "offset": "0s",
         "start": "0s",
-        "duration": fraction_seconds(min(media_duration(music), float(total_duration)), fps),
+        "duration": fraction_seconds(min(music_duration, float(total_duration)), fps),
         "lane": "-1",
         "role": "dialogue",
     })
