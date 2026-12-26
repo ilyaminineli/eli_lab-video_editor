@@ -131,7 +131,7 @@
     const nodeById = new Map();
     const portTypes = (node, direction) => {
       if (node.type === "source") return direction === "output" ? { media: node.mediaType === "audio" ? "audio" : "image" } : {};
-      if (node.type === "color-adjust") return direction === "input" ? { image: "image" } : { image: "image" };
+      if (node.type === "color-adjust") return direction === "input" ? { video: "video" } : { video: "video" };
       if (node.type === "output") return direction === "input" ? { video: "video", audio: "audio" } : {};
       return {};
     };
@@ -282,6 +282,30 @@
     });
   }
 
+  function rebuildClipOperationConnections(graph, clip, operations) {
+    const operationIds = new Set(graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === clip.id).map((node) => node.id));
+    const connections = graph.connections.filter((edge) => !operationIds.has(edge.from.nodeId) && !operationIds.has(edge.to.nodeId));
+    let previousNodeId = clip.sourceNodeId;
+    let previousPortId = "media";
+    for (const node of operations) {
+      connections.push({
+        id: createId("edge"),
+        from: { nodeId: previousNodeId, portId: previousPortId },
+        to: { nodeId: node.id, portId: "video" }
+      });
+      previousNodeId = node.id;
+      previousPortId = "video";
+    }
+    if (operations.length) {
+      connections.push({
+        id: createId("edge"),
+        from: { nodeId: previousNodeId, portId: "video" },
+        to: { nodeId: graph.outputNodeId, portId: "video" }
+      });
+    }
+    return { ...graph, connections };
+  }
+
   function reduceProject(project, command) {
     switch (command.type) {
       case "add-asset": {
@@ -400,14 +424,10 @@
         };
         const previous = existing.at(-1);
         const fromNodeId = previous ? previous.id : source.id;
-        const graph = {
-          ...project.composition.graph,
-          nodes: [...project.composition.graph.nodes, node],
-          connections: [...project.composition.graph.connections,
-            { id: createId("edge"), from: { nodeId: fromNodeId, portId: previous ? "image" : "media" }, to: { nodeId: node.id, portId: "image" } },
-            { id: createId("edge"), from: { nodeId: node.id, portId: "image" }, to: { nodeId: project.composition.graph.outputNodeId, portId: "video" } }
-          ]
-        };
+        const graphNodes = [...project.composition.graph.nodes, node];
+        const graphWithNode = { ...project.composition.graph, nodes: graphNodes };
+        const graph = rebuildClipOperationConnections(graphWithNode, clip,
+          graphNodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id));
         const validation = validateGraph(graph);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
         const record = makeProvenanceRecord(project, "add-color-operation", [clip.id, source.id], [node.id], { clipId: clip.id, nodeType: node.type });
@@ -443,11 +463,15 @@
       case "remove-graph-node": {
         const node = project.composition.graph.nodes.find((item) => item.id === command.nodeId);
         if (!node || node.type !== "color-adjust") throw new Error("Removable processing node does not exist.");
-        const graph = {
+        const graphNodes = project.composition.graph.nodes.filter((item) => item.id !== node.id);
+        const graphWithoutNode = {
           ...project.composition.graph,
-          nodes: project.composition.graph.nodes.filter((item) => item.id !== node.id),
+          nodes: graphNodes,
           connections: project.composition.graph.connections.filter((edge) => edge.from.nodeId !== node.id && edge.to.nodeId !== node.id)
         };
+        const clip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((item) => item.id === node.clipId);
+        const graph = clip ? rebuildClipOperationConnections(graphWithoutNode, clip,
+          graphNodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id)) : graphWithoutNode;
         const record = makeProvenanceRecord(project, "remove-graph-node", [node.id], [node.clipId], { nodeType: node.type });
         return touch(project, {
           composition: { ...project.composition, graph },
@@ -623,8 +647,22 @@
           clip: active, asset, sourceTimeTicks, trackId: track.id, trackName: track.name,
           layerIndex: trackKind === "video" ? videoLayerOrder.get(track.id) : undefined,
           visual: normalizeClipVisual(active.visual),
-          operations: composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === active.id)
-            .map((node) => ({ id: node.id, type: node.type, parameters: { ...node.parameters } }))
+          operations: (() => {
+            const byId = new Map(composition.graph.nodes
+              .filter((node) => node.type === "color-adjust" && node.clipId === active.id)
+              .map((node) => [node.id, node]));
+            const ordered = [];
+            let currentNodeId = active.sourceNodeId;
+            for (let index = 0; index < byId.size; index += 1) {
+              const edge = composition.graph.connections.find((item) =>
+                item.from.nodeId === currentNodeId && item.to.portId === "video" && byId.has(item.to.nodeId));
+              if (!edge) break;
+              const node = byId.get(edge.to.nodeId);
+              ordered.push({ id: node.id, type: node.type, parameters: { ...node.parameters } });
+              currentNodeId = node.id;
+            }
+            return ordered;
+          })()
         });
       }
       return evaluated;
