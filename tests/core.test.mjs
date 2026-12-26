@@ -240,3 +240,23 @@ test("schema v1 projects migrate to one initial realisation without changing com
   assert.equal(parsed.composition.id, current.composition.id);
   assert.equal(parsed.realisations[0].composition.id, current.composition.id);
 });
+
+
+test("project JSON round-trip preserves all realisation snapshots and the active selection", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  store.dispatch({ type: "add-clip", clip: createClip("asset_test", node.id, 0, secondsToTicks(5)), trackId: track.id });
+  const firstId = store.project.activeRealisationId;
+  store.dispatch({ type: "create-realisation", name: "ALTERNATE" });
+  const secondId = store.project.activeRealisationId;
+  const secondClip = store.project.composition.timeline.tracks.find((item) => item.kind === "video").clips[0];
+  store.dispatch({ type: "move-clip", clipId: secondClip.id, startTicks: secondsToTicks(2) });
+
+  const reopened = parseProjectDocument(JSON.stringify(store.project));
+  assert.equal(reopened.realisations.length, 2);
+  assert.equal(reopened.activeRealisationId, secondId);
+  assert.equal(reopened.realisations.find((item) => item.id === firstId).composition.timeline.tracks[0].clips[0].startTicks, 0);
+  assert.equal(reopened.realisations.find((item) => item.id === secondId).composition.timeline.tracks[0].clips[0].startTicks, secondsToTicks(2));
+  assert.equal(reopened.assets[0].id, "asset_test");
+});
