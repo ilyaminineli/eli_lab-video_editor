@@ -1,24 +1,11 @@
 {
   "name": "eli-lab-video-editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "A local-first experimental audiovisual editor built around one shared composition model.",
+  "description": "A standalone local-first audiovisual editor built with browser-native HTML, CSS and JavaScript.",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 127.0.0.1",
-    "test": "tsc -p tsconfig.core.test.json && node --test tests/*.test.mjs"
-  },
-  "dependencies": {
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0"
-  },
-  "devDependencies": {
-    "@types/react": "^19.1.0",
-    "@types/react-dom": "^19.1.0",
-    "@vitejs/plugin-react": "^5.0.0",
-    "typescript": "^5.8.3",
-    "vite": "^7.0.0"
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check js/core.js && node --check js/app.js"
   }
 }
