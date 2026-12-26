@@ -380,3 +380,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
   .inspector>.heading{position:static}
   .visual-editor{max-width:520px}
 }
+
+
+/* M2.4 — editable processing-node controls */
+.operations { display: flex; flex-direction: column; gap: 8px; min-width: 180px; }
+.operation-node { min-width: 180px; border-color: rgba(164, 191, 178, .35); }
+.color-operations { margin-top: 14px; }
+.color-node-control { padding: 10px; margin: 8px 0; border: 1px solid var(--line, #303634); background: rgba(255,255,255,.025); }
+.color-node-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.color-node-head b { font-size: 10px; letter-spacing: .08em; }
+.color-node-head button { font-size: 9px; padding: 4px 7px; }
