@@ -47,8 +47,8 @@ No render/export controls are presented as working features. WebCodecs, muxing, 
 
 ## Verification performed
 
-- GitHub Actions run #27 on commit `080fb948e98298fdd097739be41350ab629551fb`: **passed**.
-- `npm test`: TypeScript compilation for the core and all 12 Node tests passed, including active-clip selection, playback-rate time mapping and offline/disconnected source cases.
+- GitHub Actions run #33 on commit `86559695f6ff67f0217a8c83f064c475d810e3a1`: **passed**.
+- `npm test`: TypeScript compilation for the core and all 13 Node tests passed, including typed video/audio output-port routing and active-clip selection, including active-clip selection, playback-rate time mapping and offline/disconnected source cases.
 - `npm run build`: full application TypeScript check and Vite production build passed with dependencies installed in CI.
 - The local container could not complete `npm install` because registry access timed out; the dependency-resolved CI build is the authoritative full-build verification.
 
