@@ -168,8 +168,8 @@
       '<div class="asset-list">' + body + '</div><div class="foot">SOURCE FILES ARE NEVER UPLOADED.</div></aside>';
   }
 
-  function renderPreviewContent(asset, clip, sourceTime, mediaId, controls, allowEmptyDemo, evaluation, canvasId) {
-    if (evaluation && evaluation.video && (evaluation.video.length || (arguments.length > 8 && arguments[8]))) {
+  function renderPreviewContent(asset, clip, sourceTime, mediaId, controls, allowEmptyDemo, evaluation, canvasId, hasVisualTimeline) {
+    if (evaluation && evaluation.video && (evaluation.video.length || hasVisualTimeline)) {
       return '<canvas id="' + canvasId + '" class="composition-canvas" width="' +
         project.settings.canvas.width + '" height="' + project.settings.canvas.height +
         '" aria-label="Composited visual output from ' + evaluation.video.length + ' active video layers"></canvas>';
