@@ -34,14 +34,16 @@ export function evaluateCompositionAtTime(
       .map((node) => [node.id, node]),
   );
 
-  const connectedSourceIds = new Set(
-    project.composition.graph.connections
-      .filter((connection) => connection.to.nodeId === project.composition.graph.outputNodeId)
-      .map((connection) => connection.from.nodeId),
-  );
-
   const resolveTrack = (trackKind: "video" | "audio"): EvaluatedClip[] => {
     const evaluated: EvaluatedClip[] = [];
+    const connectedSourceIds = new Set(
+      project.composition.graph.connections
+        .filter((connection) =>
+          connection.to.nodeId === project.composition.graph.outputNodeId &&
+          connection.to.portId === trackKind,
+        )
+        .map((connection) => connection.from.nodeId),
+    );
 
     for (const track of project.composition.timeline.tracks) {
       if (track.kind !== trackKind) continue;
@@ -55,7 +57,7 @@ export function evaluateCompositionAtTime(
       const asset = assets.get(active.assetId);
       const sourceNode = sourceNodes.get(active.sourceNodeId);
       if (!asset || !sourceNode || sourceNode.assetId !== asset.id) continue;
-      if (!connectedSourceIds.has(sourceNode.id)) continue;
+      if (!connectedSourceIds.has(sourceNode.id) || sourceNode.mediaType !== trackKind) continue;
       if (asset.availability !== "available") continue;
       if (trackKind === "audio" && asset.kind !== "audio") continue;
       if (trackKind === "video" && asset.kind === "audio") continue;
