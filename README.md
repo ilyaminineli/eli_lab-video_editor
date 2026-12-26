@@ -60,7 +60,7 @@ Node.js is only needed to run automated repository checks; it is not part of the
 - **js/core.js** — project schema, realisations, commands, graph validation/evaluation, timebase and browser persistence.
 - **js/app.js** — local media probing, user interface, timeline interaction, realisation switching and A/B preview.
 - **tests/** — Node-based tests for the same JavaScript project core used by the browser application.
-- **docs/** — architecture, data model, milestones, decision log and UNFIXED principles.
+- **docs/** — architecture, data model, milestones, decision log, [reference-project analysis](docs/reference-projects.md) and UNFIXED principles.
 
 ## Governing architecture
 
