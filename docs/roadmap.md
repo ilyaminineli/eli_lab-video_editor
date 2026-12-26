@@ -36,7 +36,7 @@
 **Exit:** user opens `index.html` directly and confirms the local editor works. Source media stays local; the project can be edited, saved/reopened and exported as JSON. The viewer resolves one active clip per track and is not a multi-layer compositor.
 
 ## M2 — Experimental composition
-**Status: in progress · M2.1, M2.2 and M2.3 implemented; browser acceptance pending**
+**Status: M2.1–M2.4 implementation complete; direct browser acceptance for the expanded workstation remains pending**
 
 - [x] Multiple editable realisations in one project, sharing the same source asset registry.
 - [x] Independent cloned composition, graph, track and clip identities per realisation.
@@ -54,10 +54,16 @@
 - [ ] Direct manipulation in the viewer.
 - [x] Typed clip-local color-processing nodes with validated parameters, provenance and undo/redo.
 - [x] Graph evaluation exposes node operations to the Canvas2D compositor; realisation cloning remaps node ownership.
-- [x] Compact workspace panel navigation for media, viewer, graph and Inspector on tablet/mobile widths.
-- [x] Responsive timeline sizing, touch-sized clip/control targets and zoom controls that also drive drop-position mapping.
-- [x] Graph operation nodes are selectable and route directly to their owning clip in the Inspector.
-- [ ] Spatial node-canvas editing, explicit connection manipulation and multi-node parameter routing.
+- [x] Responsive five-panel navigation for MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE.
+- [x] Timeline-focused compact workspace with persistent desktop timeline, zoom-aware ruler/grid, lane scrubbing and playhead-aware source placement.
+- [x] Pointer/touch clip move and frame-snapped trim grips; cross-video-layer moves with audio/video type validation.
+- [x] Spatial node canvas with visible typed routes, movable nodes, contextual properties, zoom, pan and fit.
+- [x] Typed graph connection creation, reconnection and removal, including port compatibility, occupied-input, duplicate-edge, clip-ownership and cycle validation.
+- [x] Graph mutations are provenance-tracked and undoable; evaluation follows actual edges and node insertion/removal preserves manually edited route topology.
+- [x] Deterministic Auto Montage creates source-linked editable clips with recipe metadata; new clean realisation is the default and append is explicit.
+- [x] Deterministic Auto Color recipes create editable clip-local graph operations with versioned style/seed metadata.
+- [ ] Viewer direct manipulation for clip transform handles.
+- [ ] Optional local audio-informed montage timing (beats/phrases/onsets) and broader procedural candidate batches.
 - [ ] Selective adoption of edits or nodes between realisations.
 
 **M2.1 exit:** create a variation from shared sources, make a different timeline edit, switch between the two, and compare them without losing either state. Core model coverage is in place; direct-browser acceptance of the realisation workflow remains to be completed.
@@ -66,7 +72,7 @@
 
 **M2.3 exit:** edit visual properties on one layer and see those properties apply in the program compositor; compare independent treatments across realisations; save/reopen without losing visual parameters. Model and runtime wiring tests are in place; browser acceptance using overlapping local image/video sources remains pending.
 
-**M2.4 slice:** the first typed color node is implemented as a real clip-local processing operation and reaches the preview compositor. The GRAPH panel is now a spatial node editor: source, color-operation and output nodes use the composition graph's saved positions; typed connections render as visible paths; nodes can be moved with one undoable, provenance-tracked command; and the canvas supports fit, zoom and background pan. Selecting any node opens contextual Inspector properties, including exact X/Y position fields and color parameters. The editor uses the existing responsive panel navigation and does not introduce a separate desktop workspace. Port rewiring, interactive connection creation/deletion and a general-purpose node registry remain open.
+**M2.4 complete (implementation):** the GRAPH panel is a spatial node editor over the canonical typed composition graph. Source, clip-local Color and output nodes use saved positions; port gestures create/reconnect routes; selected wires can be inspected and removed. Core commands validate media types, occupied inputs, clip ownership, duplicate edges and cycles, with provenance and undo/redo. Evaluation follows actual graph routes, and add/remove operations preserve manually edited topology. The responsive workstation now has five panel modes, including a focused TIMELINE view with playhead-aware source placement, lane scrubbing, frame-snapped move/trim and compatible cross-layer moves. Deterministic Auto Montage creates editable source-linked clips in a clean new realisation by default; Auto Color creates editable seeded Color nodes. Automated CI passes; direct browser/touch acceptance remains pending.
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
@@ -74,6 +80,7 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 
 ## M3 — Temporal and visual instruments
 
+- Viewer direct-manipulation handles for clip transforms with snapping, guides, keyboard precision and command-based undo grouping.
 - Frame-accurate time model with explicit source, clip and composition time domains.
 - Keyframe tracks for transform, opacity, effect and text parameters.
 - Interpolation modes, easing curves and editable motion paths.
@@ -81,6 +88,7 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 - Scene transitions and transition alignment.
 - Visual processing nodes, masks and keyable parameters.
 - Preview-quality controls, frame cache and deterministic cache invalidation.
+- Optional local audio-analysis adapter for user-approved beat/onset/phrase markers; generated cut plans may consume those markers but must remain reproducible and editable.
 - Optional ARCHIVE PLATE, COLLAGE and DOCUMENT material grammars.
 - Temporal realisation branching: alternate timing structures over shared source assets.
 
