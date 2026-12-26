@@ -124,6 +124,8 @@ Possible future families include transform/motion, crop/reframe, speed/time rema
 
 A recipe should instantiate actual nodes/parameters on a selected clip or a separate realisation. It must never flatten its operations into the source. An effect may be keyframed later, but generator parameters and keyframes must remain separate, inspectable data.
 
+The proposed target registry and automation-lane contract is specified in [automation model](automation-model.md). This is a design boundary for M3, not a claim that keyframeable FX automation exists in the current runtime.
+
 ## Relationship to Reawarp
 
 Reawarp demonstrates a useful production pattern:
