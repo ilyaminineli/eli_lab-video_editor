@@ -32,7 +32,7 @@ Do not transplant pricing cards, testimonial layouts, marketing hero sections or
 1. **Top bar:** project name, active-realisation selector, variation creation, undo/redo, open/save and project interchange; local-only state visible.
 2. **Source bin:** import action, source filter, asset list, availability and timeline placement.
 3. **Program viewer:** composition preview is visually dominant; A/B mode compares the active realisation with a selected inactive realisation at the same project time.
-4. **Node overview:** communicate source-to-output relationships without implying an interactive node canvas before it exists.
+4. **Node editor:** show the real typed composition graph spatially, with visible routes, movable nodes, compact zoom/fit controls and contextual Inspector properties.
 5. **Inspector:** show context-sensitive source or clip properties and only expose implemented actions.
 6. **Timeline:** persistent time ruler/playhead, video-layer creation, top-to-bottom layer ordering, audio tracks and selectable clips.
 
