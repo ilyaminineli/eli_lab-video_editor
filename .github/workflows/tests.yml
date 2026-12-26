@@ -1,13 +1,9 @@
-name: Checks and live preview
+name: Checks
 
 on:
   push:
     branches: [main, "feat/**"]
   pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   web-app:
@@ -23,26 +19,3 @@ jobs:
         run: npm test
       - name: Build application
         run: npm run build
-      - name: Upload static site
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: web-app
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Deploy live preview
-        id: deployment
-        uses: actions/deploy-pages@v4
