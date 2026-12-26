@@ -46,6 +46,8 @@
   let graphSuppressedNodeId = null;
   let graphSuppressClickUntil = 0;
   let montageAssetIds = new Set();
+  let montageSettings = { style: "balanced", durationSeconds: 30, seed: 42, videoTrackIndex: 0, createRealisation: true };
+  let autoColorSettings = { style: "warm-memory", seed: 42 };
   let timelinePointer = null;
   let timelineSuppressClickUntil = 0;
 
@@ -412,10 +414,12 @@
       ).join("") + '</div></div>').join("");
     const autoColor = '<div class="auto-effect-controls"><b>AUTO COLOR RECIPE</b>' +
       '<label class="visual-control"><span>STYLE</span><select id="auto-color-style">' +
-      '<option value="warm-memory">WARM MEMORY</option><option value="cool-signal">COOL SIGNAL</option>' +
-      '<option value="mono-study">MONO STUDY</option><option value="high-energy">HIGH ENERGY</option>' +
-      '<option value="soft-document">SOFT DOCUMENT</option></select></label>' +
-      '<label class="visual-control"><span>SEED</span><input id="auto-color-seed" type="number" min="0" max="4294967295" step="1" value="42"></label>' +
+      '<option value="warm-memory" ' + (autoColorSettings.style === "warm-memory" ? "selected" : "") + '>WARM MEMORY</option>' +
+      '<option value="cool-signal" ' + (autoColorSettings.style === "cool-signal" ? "selected" : "") + '>COOL SIGNAL</option>' +
+      '<option value="mono-study" ' + (autoColorSettings.style === "mono-study" ? "selected" : "") + '>MONO STUDY</option>' +
+      '<option value="high-energy" ' + (autoColorSettings.style === "high-energy" ? "selected" : "") + '>HIGH ENERGY</option>' +
+      '<option value="soft-document" ' + (autoColorSettings.style === "soft-document" ? "selected" : "") + '>SOFT DOCUMENT</option></select></label>' +
+      '<label class="visual-control"><span>SEED</span><input id="auto-color-seed" type="number" min="0" max="4294967295" step="1" value="' + autoColorSettings.seed + '"></label>' +
       '<button class="reset-visual" data-action="generate-auto-color-effect" data-id="' + esc(clip.id) + '">GENERATE EDITABLE COLOR NODE</button>' +
       '<small>Deterministic recipe. The resulting parameters remain editable in GRAPH and Inspector.</small></div>';
     return '<details class="visual-editor color-operations" open><summary>GRAPH OPERATIONS · ' + nodes.length + '</summary>' +
@@ -528,8 +532,10 @@
     const selectedMontageCount = visualSources.filter((asset) => montageAssetIds.has(asset.id)).length;
     const montageScope = selectedMontageCount ? selectedMontageCount + " SELECTED" : visualSources.length + " AVAILABLE";
     const videoTracks = storedTracks.filter((track) => track.kind === "video");
+    const montageTrackIndex = Math.max(0, Math.min(videoTracks.length - 1, montageSettings.videoTrackIndex));
     const montageTrackOptions = videoTracks.map((track, index) =>
-      '<option value="' + index + '">' + esc(track.name.toUpperCase()) + '</option>'
+      '<option value="' + index + '" ' + (index === montageTrackIndex ? "selected" : "") + '>' +
+      esc(track.name.toUpperCase()) + '</option>'
     ).join("");
     const placeAsset = view.activeAsset
       ? '<button class="place-active-source" data-action="place-active-asset">＋ PLACE ' +
@@ -576,12 +582,15 @@
       '<details class="timeline-auto-tools"><summary>AUTO MONTAGE · ' + esc(montageScope) + '</summary>' +
       '<div class="timeline-auto-controls">' +
       '<label><span>RHYTHM</span><select id="montage-style">' +
-      '<option value="steady">STEADY</option><option value="balanced" selected>BALANCED</option>' +
-      '<option value="rapid">RAPID</option><option value="long">LONG</option></select></label>' +
-      '<label><span>DURATION / S</span><input id="montage-duration" type="number" min="5" max="120" step="1" value="30"></label>' +
-      '<label><span>SEED</span><input id="montage-seed" type="number" min="0" max="4294967295" step="1" value="42"></label>' +
+      '<option value="steady" ' + (montageSettings.style === "steady" ? "selected" : "") + '>STEADY</option>' +
+      '<option value="balanced" ' + (montageSettings.style === "balanced" ? "selected" : "") + '>BALANCED</option>' +
+      '<option value="rapid" ' + (montageSettings.style === "rapid" ? "selected" : "") + '>RAPID</option>' +
+      '<option value="long" ' + (montageSettings.style === "long" ? "selected" : "") + '>LONG</option></select></label>' +
+      '<label><span>DURATION / S</span><input id="montage-duration" type="number" min="5" max="120" step="1" value="' + montageSettings.durationSeconds + '"></label>' +
+      '<label><span>SEED</span><input id="montage-seed" type="number" min="0" max="4294967295" step="1" value="' + montageSettings.seed + '"></label>' +
       '<label><span>VIDEO LAYER</span><select id="montage-track">' + montageTrackOptions + '</select></label>' +
-      '<label class="montage-new-realisation"><input id="montage-new-realisation" type="checkbox" checked><span>CREATE A SEPARATE REALISATION</span></label>' +
+      '<label class="montage-new-realisation"><input id="montage-new-realisation" type="checkbox" ' +
+      (montageSettings.createRealisation ? "checked" : "") + '><span>CREATE A SEPARATE REALISATION</span></label>' +
       '<button data-action="generate-auto-montage" ' + (visualSources.length ? "" : "disabled") + '>GENERATE EDITABLE CUTS</button>' +
       '<small>Selected sources are used when marked in MEDIA; otherwise all visual sources are included. By default, the result is a clean new realisation sharing the original assets. Reuse the seed to reproduce a cut plan.</small>' +
       '</div></details></div>' +
@@ -1685,11 +1694,12 @@
     }
     else if (action === "generate-auto-montage") {
       try {
-        const style = root.querySelector("#montage-style")?.value || "balanced";
-        const durationSeconds = Number(root.querySelector("#montage-duration")?.value || 30);
-        const seed = Number(root.querySelector("#montage-seed")?.value || 42);
-        const videoTrackIndex = Number(root.querySelector("#montage-track")?.value || 0);
+        const style = root.querySelector("#montage-style")?.value || montageSettings.style;
+        const durationSeconds = Number(root.querySelector("#montage-duration")?.value || montageSettings.durationSeconds);
+        const seed = Number(root.querySelector("#montage-seed")?.value ?? montageSettings.seed);
+        const videoTrackIndex = Number(root.querySelector("#montage-track")?.value ?? montageSettings.videoTrackIndex);
         const createRealisation = root.querySelector("#montage-new-realisation")?.checked !== false;
+        montageSettings = { style, durationSeconds, seed, videoTrackIndex, createRealisation };
         const selectedVideoTrack = project.composition.timeline.tracks.filter((item) => item.kind === "video")[videoTrackIndex];
         const trackId = createRealisation ? undefined : selectedVideoTrack && selectedVideoTrack.id;
         const assetIds = montageAssetIds.size
@@ -1726,8 +1736,9 @@
     }
     else if (action === "generate-auto-color-effect") {
       try {
-        const style = root.querySelector("#auto-color-style")?.value || "warm-memory";
-        const seed = Number(root.querySelector("#auto-color-seed")?.value || 42);
+        const style = root.querySelector("#auto-color-style")?.value || autoColorSettings.style;
+        const seed = Number(root.querySelector("#auto-color-seed")?.value ?? autoColorSettings.seed);
+        autoColorSettings = { style, seed };
         if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
           throw new Error("Auto color seed must be an integer between 0 and 4294967295.");
         }
@@ -1860,6 +1871,20 @@
     } else if (target.id === "compare-realisation-select") {
       compareRealisationId = target.value;
       render();
+    } else if (target.id === "montage-style") {
+      montageSettings.style = target.value;
+    } else if (target.id === "montage-duration") {
+      montageSettings.durationSeconds = Number(target.value);
+    } else if (target.id === "montage-seed") {
+      montageSettings.seed = Number(target.value);
+    } else if (target.id === "montage-track") {
+      montageSettings.videoTrackIndex = Number(target.value);
+    } else if (target.id === "montage-new-realisation") {
+      montageSettings.createRealisation = target.checked;
+    } else if (target.id === "auto-color-style") {
+      autoColorSettings.style = target.value;
+    } else if (target.id === "auto-color-seed") {
+      autoColorSettings.seed = Number(target.value);
     } else if (target.dataset.nodePosition && target.dataset.nodeId) {
       const node = project.composition.graph.nodes.find((item) => item.id === target.dataset.nodeId);
       if (!node) return;
