@@ -30,6 +30,18 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("data-action=\"set-workspace-panel\""));
   assert.ok(app.includes("data-action=\"zoom-in\""));
   assert.ok(app.includes("timelineZoom"));
+  assert.ok(app.includes("function renderGraphNode"));
+  assert.ok(app.includes("data-graph-node=\"true\""));
+  assert.ok(app.includes("data-action=\"graph-zoom-in\""));
+  assert.ok(app.includes("function fitGraphViewport"));
+  assert.ok(app.includes("function updateGraphWireGeometry"));
+  assert.ok(app.includes("window.addEventListener(\"pointermove\""));
+  assert.ok(app.includes("data-node-position"));
+  assert.ok(app.includes("case \"move-graph-node\"") === false);
+  assert.ok(core.includes("case \"move-graph-node\""));
+  assert.ok(css.includes(".graph-viewport{"));
+  assert.ok(css.includes(".graph-wire{"));
+  assert.ok(css.includes(".graph-node.is-selected"));
   assert.ok(css.includes("@media(max-width:900px)"));
   assert.ok(css.includes(".workspace-tabs"));
   assert.ok(css.includes("[data-active-panel=\"inspector\"]"));
