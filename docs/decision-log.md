@@ -1,0 +1,55 @@
+# Decision Log
+
+Decisions are recorded with status and rationale. Reversing a confirmed decision requires an explicit review entry.
+
+## D-001 — Local-first media processing
+**Status:** Confirmed  
+**Decision:** Media import, preview, editing, persistence and export run on the user's device. No cloud media upload or remote rendering dependency.  
+**Rationale:** Privacy, ownership, offline capability and predictable creative control.  
+**Consequences:** Browser memory/storage limits and codec support must be treated as first-class engineering constraints.
+
+## D-002 — Hybrid editing model
+**Status:** Confirmed  
+**Decision:** Conventional multitrack timeline and node-based composition are two views over one shared project/composition model.  
+**Rationale:** Preserve familiar editing actions while allowing experimental graph-based relationships.  
+**Consequences:** Timeline and graph must not maintain separate render state.
+
+## D-003 — Experimental-first first version
+**Status:** Confirmed  
+**Decision:** The first usable version prioritizes experimental composition, multiple realisations and visual exploration.  
+**Rationale:** This is the project's defining difference, not an afterthought.  
+**Consequences:** The first vertical slice must prove shared source material and distinct editable realisations, while retaining a functional timeline.
+
+## D-004 — Non-destructive source model
+**Status:** Confirmed  
+**Decision:** Original media is immutable from the editor's perspective. Transformations are represented as editable operations and graph state.  
+**Rationale:** Preserve provenance and enable alternate interpretations.  
+**Consequences:** Missing source media must not erase edit structure.
+
+## D-005 — Capability-based rendering
+**Status:** Confirmed as architectural direction  
+**Decision:** WebCodecs, WebGPU, OPFS and File System Access are optional capabilities selected after runtime detection.  
+**Rationale:** Browser support and codec support vary.  
+**Consequences:** Preview, editing and export capability must be reported separately.
+
+## D-006 — Initial implementation stack
+**Status:** Proposed for M1  
+**Decision:** TypeScript + Vite + React shell; framework-independent project/composition core; worker-based processing; IndexedDB metadata and OPFS cache where supported.  
+**Rationale:** Practical browser application foundation without coupling the editing model to the UI framework.  
+**Review required:** Confirm after a minimal build and browser capability spike.
+
+## D-007 — Shared graph is canonical
+**Status:** Confirmed architectural invariant  
+**Decision:** Timeline clips, node operations and composition outputs resolve through one project model.  
+**Rationale:** Prevent disconnected editing subsystems and inconsistent preview/export behavior.  
+**Consequences:** Every editing action becomes a project command/transaction.
+
+## Open decisions for M1/M2
+
+- Exact graph library strategy: custom typed graph model versus adopting a focused library.
+- Rendering implementation: Canvas2D baseline, WebGL backend and the scope of optional WebGPU.
+- Container mux/demux dependency and licensing.
+- Project package format and relinking UX.
+- Minimum supported browser/version matrix.
+- First supported import/export codec and container combinations.
+- Whether proxies are generated automatically or only on request.
