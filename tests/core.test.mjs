@@ -891,11 +891,18 @@ test("auto montage defaults to a clean new realization while sharing original so
   assert.equal(generated.reduce((sum, clip) => sum + clip.durationTicks, 0), secondsToTicks(10));
   assert.ok(generated.every((clip) => clip.generation.runId === "montage-new-realisation"));
   assert.equal(store.project.composition.timeline.tracks.find((item) => item.kind === "audio").clips.length, 0);
-  assert.ok(store.project.composition.graph.nodes.some((node) => node.type === "source" && node.assetId === video.id));
-  assert.ok(store.project.composition.graph.nodes.some((node) => node.type === "source" && node.assetId === still.id));
+  const generatedVideoSource = store.project.composition.graph.nodes.find((node) =>
+    node.type === "source" && node.assetId === video.id
+  );
+  const generatedStillSource = store.project.composition.graph.nodes.find((node) =>
+    node.type === "source" && node.assetId === still.id
+  );
+  assert.ok(generatedVideoSource);
+  assert.ok(generatedStillSource);
+  assert.notEqual(generatedVideoSource.id, videoNode.id);
   assert.equal(store.project.composition.graph.nodes.filter((node) => node.type === "color-adjust").length, 0);
   assert.ok(store.project.composition.graph.connections.some((edge) =>
-    edge.from.nodeId === videoNode.id && edge.to.nodeId === store.project.composition.graph.outputNodeId
+    edge.from.nodeId === generatedVideoSource.id && edge.to.nodeId === store.project.composition.graph.outputNodeId
   ));
   assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(1)).video.length, 1);
   assert.ok(store.project.provenance.some((record) => record.operationType === "create-realisation" &&
