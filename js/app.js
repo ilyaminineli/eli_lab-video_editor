@@ -28,6 +28,8 @@
   let mediaQuery = "";
   let relinkId = null;
   let lastPreviewKey = "uninitialised";
+  let compareEnabled = false;
+  let compareRealisationId = null;
 
   const importInput = document.createElement("input");
   importInput.type = "file";
@@ -77,6 +79,16 @@
     return project.composition.timeline.tracks.flatMap((track) => track.clips);
   }
 
+  function previewForEvaluation(evaluation, fallbackAsset) {
+    const clip = evaluation.video.at(-1) || evaluation.audio.at(-1) || null;
+    const asset = clip ? clip.asset : fallbackAsset;
+    return {
+      clip: clip ? clip.clip : null,
+      asset,
+      sourceTime: clip ? ticksToSeconds(clip.sourceTimeTicks) : 0
+    };
+  }
+
   function derive() {
     const activeAsset = project.assets.find((item) => item.id === activeAssetId) || null;
     const activeClip = allClips().find((clip) => clip.id === activeClipId) || null;
@@ -85,24 +97,35 @@
     const timelineClipAtPlayhead = allClips().find((clip) =>
       playheadTicks >= clip.startTicks && playheadTicks < clip.startTicks + clip.durationTicks
     ) || null;
-    const compositionClip = evaluation.video.at(-1) || evaluation.audio.at(-1) || null;
-    const previewAsset = compositionClip
-      ? compositionClip.asset
-      : (totalClips === 0
-        ? activeAsset
-        : (timelineClipAtPlayhead ? project.assets.find((asset) => asset.id === timelineClipAtPlayhead.assetId) || null : null));
-    const previewClip = compositionClip ? compositionClip.clip : timelineClipAtPlayhead;
-    const previewSourceTime = compositionClip ? ticksToSeconds(compositionClip.sourceTimeTicks) : 0;
+    const activePreview = previewForEvaluation(
+      evaluation,
+      totalClips === 0 ? activeAsset : (timelineClipAtPlayhead ? project.assets.find((asset) => asset.id === timelineClipAtPlayhead.assetId) || null : null)
+    );
     const timelineEndTicks = Math.max(
       secondsToTicks(15),
       ...allClips().map((clip) => clip.startTicks + clip.durationTicks)
     );
     const sources = project.composition.graph.nodes.filter((node) => node.type === "source");
     const validation = validateGraph(project.composition.graph);
+    const activeRealisation = project.realisations.find((item) => item.id === project.activeRealisationId) || project.realisations[0] || null;
+    const compareRealisation = project.realisations.find((item) =>
+      item.id !== project.activeRealisationId && item.id === compareRealisationId
+    ) || project.realisations.find((item) => item.id !== project.activeRealisationId) || null;
+    const compareEvaluation = compareRealisation
+      ? evaluateCompositionAtTime(project, playheadTicks, compareRealisation.composition)
+      : null;
+    const comparisonPreview = compareEvaluation ? previewForEvaluation(compareEvaluation, null) : null;
     return {
       activeAsset, activeClip, totalClips, evaluation, timelineClipAtPlayhead,
-      compositionClip, previewAsset, previewClip, previewSourceTime,
-      timelineEndTicks, sources, validation
+      compositionClip: activePreview.clip,
+      previewAsset: activePreview.asset,
+      previewClip: activePreview.clip,
+      previewSourceTime: activePreview.sourceTime,
+      timelineEndTicks, sources, validation, activeRealisation,
+      compareRealisation, compareEvaluation,
+      comparePreviewAsset: comparisonPreview ? comparisonPreview.asset : null,
+      comparePreviewClip: comparisonPreview ? comparisonPreview.clip : null,
+      comparePreviewSourceTime: comparisonPreview ? comparisonPreview.sourceTime : 0
     };
   }
 
@@ -138,35 +161,54 @@
       '<div class="asset-list">' + body + '</div><div class="foot">SOURCE FILES ARE NEVER UPLOADED.</div></aside>';
   }
 
-  function renderViewer(view) {
-    const asset = view.previewAsset;
+  function renderPreviewContent(asset, clip, sourceTime, mediaId, controls, allowEmptyDemo) {
     const runtime = asset ? files.get(asset.id) : null;
-    let media = "";
     if (asset && runtime && asset.availability === "available") {
       if (asset.kind === "video") {
-        media = '<video id="editor-preview-video" src="' + esc(runtime.objectUrl) + '" controls playsinline preload="metadata"></video>';
-      } else if (asset.kind === "audio") {
-        media = '<div class="audio-preview"><b>AUDIO<br>SOURCE</b><audio id="editor-preview-audio" src="' + esc(runtime.objectUrl) + '" controls preload="metadata"></audio></div>';
-      } else {
-        media = '<img src="' + esc(runtime.objectUrl) + '" alt="' + esc(asset.displayName) + '">';
+        return '<video id="' + mediaId + '" data-source-time="' + sourceTime + '" src="' + esc(runtime.objectUrl) + '"' +
+          (controls ? " controls" : " muted") + ' playsinline preload="metadata"></video>';
       }
-    } else {
-      const title = asset ? "SOURCE OFFLINE" : (view.totalClips ? "NO ACTIVE CLIP" : "READY FOR MATERIAL");
-      const detail = asset
-        ? "Relink this source to preview the composition."
-        : (view.totalClips ? "Move the playhead over a clip to preview it." : "Import a local file to begin building your composition.");
-      media = !asset && view.totalClips === 0
-        ? '<div class="viewer-empty-wrap"><button class="viewer-empty-action" data-action="import"><span class="viewer-empty-mark">＋</span><b>' + title + '</b><small>' + detail + '</small><em>SELECT LOCAL MEDIA</em></button><button class="demo-load" data-action="demo">LOAD SAMPLE SESSION <span>↗</span></button></div>'
-        : '<div class="placeholder"><span>／</span><b>' + title + '</b><small>' + detail + '</small></div>';
+      if (asset.kind === "audio") {
+        return '<div class="audio-preview"><b>AUDIO<br>SOURCE</b><audio id="' + mediaId + '" data-source-time="' + sourceTime +
+          '" src="' + esc(runtime.objectUrl) + '"' + (controls ? " controls" : "") + ' preload="metadata"></audio></div>';
+      }
+      return '<img src="' + esc(runtime.objectUrl) + '" alt="' + esc(asset.displayName) + '">';
     }
+    const title = asset ? "SOURCE OFFLINE" : (clip ? "NO ACTIVE CLIP" : "NO MATERIAL AT THIS TIME");
+    const detail = asset ? "Relink this source to preview the composition." : "Move the playhead to a clip to preview this realisation.";
+    if (allowEmptyDemo && !asset && !clip) {
+      return '<div class="viewer-empty-wrap"><button class="viewer-empty-action" data-action="import"><span class="viewer-empty-mark">＋</span><b>READY FOR MATERIAL</b><small>Import a local file to begin building your composition.</small><em>SELECT LOCAL MEDIA</em></button><button class="demo-load" data-action="demo">LOAD SAMPLE SESSION <span>↗</span></button></div>';
+    }
+    return '<div class="placeholder"><span>／</span><b>' + title + '</b><small>' + detail + '</small></div>';
+  }
+
+  function renderViewer(view) {
+    const asset = view.previewAsset;
     const info = view.compositionClip ? "TIMELINE COMPOSITION" : (view.totalClips ? "NO ACTIVE CLIP" : "SOURCE MONITOR");
     const dimensions = asset && asset.metadata.width
       ? asset.metadata.width + " × " + asset.metadata.height
       : (asset ? asset.metadata.mimeType : "1920 × 1080");
-    return '<section class="panel viewer">' + heading("02", "PROGRAM VIEWER", info) +
-      '<div class="stage">' + media + '</div><div class="viewer-meta"><span>' + esc(asset ? asset.displayName : "—") +
-      '</span><span>' + esc(dimensions) + '</span><span>' +
-      (view.compositionClip ? "COMPOSITION OUTPUT" : "SOURCE PREVIEW") + '</span></div></section>';
+    let stages;
+    let metadata;
+    if (compareEnabled && view.compareRealisation) {
+      const compareOptions = project.realisations
+        .filter((item) => item.id !== project.activeRealisationId)
+        .map((item) => '<option value="' + esc(item.id) + '" ' + (item.id === view.compareRealisation.id ? "selected" : "") + '>' + esc(item.name) + '</option>').join("");
+      stages = '<div class="realisation-compare">' +
+        '<section class="compare-pane"><div class="compare-pane-label"><span>A / ACTIVE</span><b>' + esc(view.activeRealisation ? view.activeRealisation.name : "ACTIVE") + '</b></div>' +
+        '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, true) + '</div></section>' +
+        '<section class="compare-pane"><div class="compare-pane-label"><span>B / COMPARISON</span><select id="compare-realisation-select">' + compareOptions + '</select></div>' +
+        '<div class="stage">' + renderPreviewContent(view.comparePreviewAsset, view.comparePreviewClip, view.comparePreviewSourceTime, "editor-compare-video", false, false) + '</div></section></div>';
+      metadata = '<span>' + esc(asset ? asset.displayName : "—") + '</span><span>A/B · SAME PROJECT TIME</span><span>' + esc(dimensions) + '</span>';
+    } else {
+      stages = '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, view.totalClips === 0) + '</div>';
+      metadata = '<span>' + esc(asset ? asset.displayName : "—") + '</span><span>' + esc(dimensions) + '</span><span>' +
+        (view.compositionClip ? "COMPOSITION OUTPUT" : "SOURCE PREVIEW") + '</span>';
+    }
+    const compareButton = '<button class="viewer-compare-toggle" data-action="toggle-compare" ' +
+      (project.realisations.length < 2 ? "disabled" : "") + '>' + (compareEnabled ? "EXIT A/B" : "A/B COMPARE") + '</button>';
+    return '<section class="panel viewer">' + heading("02", "PROGRAM VIEWER", compareEnabled && view.compareRealisation ? "A/B COMPARISON" : info) +
+      compareButton + stages + '<div class="viewer-meta">' + metadata + '</div></section>';
   }
 
   function renderGraph(view) {
@@ -248,11 +290,17 @@
     lastPreviewKey = (view.previewAsset ? view.previewAsset.id : "none") + "|" + (view.previewClip ? view.previewClip.id : "source");
     root.querySelector(".shell")?.remove();
     const savedOptions = saved.map((item) => '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>').join("");
+    const realisationOptions = project.realisations.map((item) =>
+      '<option value="' + esc(item.id) + '" ' + (item.id === project.activeRealisationId ? "selected" : "") + '>' + esc(item.name) + '</option>'
+    ).join("");
     const shell = document.createElement("main");
     shell.className = "shell";
     shell.innerHTML =
       '<header class="topbar"><div class="brand"><b>ELI</b><span>LAB / VIDEO EDITOR</span></div>' +
       '<div class="actions"><input aria-label="Project name" class="project-name" id="project-name" value="' + esc(project.name) + '">' +
+      '<select id="realisation-select" aria-label="Active realisation">' + realisationOptions + '</select>' +
+      '<button class="primary" data-action="create-realisation" ' + (busy ? "disabled" : "") + '>＋ VARIATION</button>' +
+      '<button data-action="toggle-compare" ' + (project.realisations.length < 2 ? "disabled" : "") + '>' + (compareEnabled ? "EXIT A/B" : "A/B COMPARE") + '</button>' +
       '<button data-action="undo" ' + (!store.canUndo ? "disabled" : "") + '>UNDO</button>' +
       '<button data-action="redo" ' + (!store.canRedo ? "disabled" : "") + '>REDO</button>' +
       '<select id="open-saved" aria-label="Open local project"><option value="">OPEN LOCAL</option>' + savedOptions + '</select>' +
@@ -271,26 +319,39 @@
     syncViewer(view, Boolean(resumePlayback));
   }
 
+  function seekMedia(media, target, resumePlayback) {
+    if (!media || !Number.isFinite(target)) return;
+    const seek = () => {
+      if (Math.abs(media.currentTime - target) > 0.2) {
+        try { media.currentTime = target; } catch (_) {}
+      }
+      if (resumePlayback && typeof media.play === "function") void media.play().catch(() => {});
+    };
+    if (media.readyState >= 1) seek();
+    else media.addEventListener("loadedmetadata", seek, { once: true });
+  }
+
   function syncViewer(view, resumePlayback) {
-    const runtime = view.previewAsset ? files.get(view.previewAsset.id) : null;
-    const media = root.querySelector("#editor-preview-video, #editor-preview-audio");
-    if (!media || !runtime || !view.previewClip) return;
-    const target = view.previewSourceTime;
-    media.addEventListener("loadedmetadata", function seekInitial() {
-      if (Number.isFinite(target) && Math.abs(media.currentTime - target) > 0.15) {
-        try { media.currentTime = target; } catch (_) {}
-      }
-      if (resumePlayback && typeof media.play === "function") void media.play().catch(() => {});
-    }, { once: true });
-    if (media.readyState >= 1) {
-      if (Number.isFinite(target) && Math.abs(media.currentTime - target) > 0.3) {
-        try { media.currentTime = target; } catch (_) {}
-      }
-      if (resumePlayback && typeof media.play === "function") void media.play().catch(() => {});
-    }
-    media.addEventListener("timeupdate", () => {
-      updatePlayheadFromSource(view.previewClip, media.currentTime);
+    const primary = root.querySelector("#editor-preview-video, #editor-preview-audio");
+    const compare = root.querySelector("#editor-compare-video, #editor-compare-audio");
+    seekMedia(primary, view.previewSourceTime, resumePlayback);
+    seekMedia(compare, view.comparePreviewSourceTime, resumePlayback);
+    if (!primary || !view.previewClip) return;
+    primary.addEventListener("timeupdate", () => {
+      updatePlayheadFromSource(view.previewClip, primary.currentTime);
     });
+    if (compare && compare.tagName === "VIDEO") {
+      primary.addEventListener("play", () => void compare.play().catch(() => {}));
+      primary.addEventListener("pause", () => compare.pause());
+      primary.addEventListener("timeupdate", () => {
+        const current = derive();
+        const target = current.comparePreviewSourceTime;
+        if (Number.isFinite(target) && Math.abs(compare.currentTime - target) > 0.35) {
+          try { compare.currentTime = target; } catch (_) {}
+        }
+      });
+      if (resumePlayback) void compare.play().catch(() => {});
+    }
   }
 
   function setMessage(text) {
@@ -635,6 +696,26 @@
     else if (action === "redo") store.redo();
     else if (action === "save") void save();
     else if (action === "export") exportJson();
+    else if (action === "create-realisation") {
+      const previousId = project.activeRealisationId;
+      compareRealisationId = previousId;
+      compareEnabled = true;
+      activeClipId = null;
+      activeAssetId = null;
+      try {
+        store.dispatch({ type: "create-realisation" });
+        setMessage("NEW REALISATION CREATED · SOURCE ASSETS SHARED");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "COULD NOT CREATE REALISATION");
+      }
+    }
+    else if (action === "toggle-compare") {
+      compareEnabled = !compareEnabled;
+      if (compareEnabled && !compareRealisationId) {
+        compareRealisationId = project.realisations.find((item) => item.id !== project.activeRealisationId)?.id || null;
+      }
+      render();
+    }
     else if (action === "demo") void loadDemoSession();
     else if (action === "start") { playheadTicks = 0; render(); }
     else if (action === "select-asset") {
@@ -661,6 +742,18 @@
       catch (error) { setMessage(error instanceof Error ? error.message : "RENAME FAILED"); }
     } else if (target.id === "open-saved") {
       void openSaved(target.value);
+    } else if (target.id === "realisation-select") {
+      activeAssetId = null;
+      activeClipId = null;
+      try {
+        store.dispatch({ type: "switch-realisation", realisationId: target.value });
+        setMessage("ACTIVE REALISATION · " + (project.realisations.find((item) => item.id === target.value)?.name || ""));
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "SWITCH FAILED");
+      }
+    } else if (target.id === "compare-realisation-select") {
+      compareRealisationId = target.value;
+      render();
     } else if (target.id === "playhead") {
       playheadTicks = Number(target.value);
       render();
