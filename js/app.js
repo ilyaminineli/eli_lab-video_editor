@@ -213,7 +213,7 @@
         '<div class="stage">' + renderPreviewContent(view.comparePreviewAsset, view.comparePreviewClip, view.comparePreviewSourceTime, "editor-compare-video", false, false, view.compareEvaluation, "editor-compare-compositor", view.compareHasVisualTimeline) + '</div></section></div>';
       metadata = '<span>' + esc(asset ? asset.displayName : "—") + '</span><span>A/B · SAME PROJECT TIME</span><span>' + esc(dimensions) + '</span>';
     } else {
-      stages = '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, view.totalClips === 0, view.evaluation, "editor-compositor") + '</div>';
+      stages = '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, view.totalClips === 0, view.evaluation, "editor-compositor", view.hasVisualTimeline) + '</div>';
       metadata = '<span>' + esc(asset ? asset.displayName : "—") + '</span><span>' + esc(dimensions) + '</span><span>' +
         (view.compositionClip ? "COMPOSITION OUTPUT" : "SOURCE PREVIEW") + '</span>';
     }
