@@ -334,6 +334,23 @@
     };
   }
 
+  function deriveMontageCandidateSeed(seed, candidateIndex) {
+    if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
+      throw new RangeError("Montage seed must be an unsigned 32-bit integer.");
+    }
+    if (!Number.isInteger(candidateIndex) || candidateIndex < 0 || candidateIndex > 3) {
+      throw new RangeError("Montage candidate index must be between 0 and 3.");
+    }
+    if (candidateIndex === 0) return seed;
+    const token = "eli_lab:auto-montage:v1:candidate:" + candidateIndex;
+    let hash = (seed ^ 0x811C9DC5) >>> 0;
+    for (let index = 0; index < token.length; index += 1) {
+      hash ^= token.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash >>> 0;
+  }
+
   const AUTO_COLOR_STYLES = Object.freeze({
     "warm-memory": Object.freeze({
       brightness: [0.98, 1.05], contrast: [1.02, 1.16], saturation: [0.88, 1.08], hue: [5, 18]
@@ -484,59 +501,14 @@
       }
       case "generate-auto-montage": {
         const createRealisation = command.createRealisation !== false;
-        let composition = project.composition;
-        let realisations = project.realisations;
-        let activeRealisationId = project.activeRealisationId;
-        const provenance = [...project.provenance];
-        let track;
-        let name;
-
-        if (createRealisation) {
-          const cloned = cloneCompositionForRealisation(project.composition);
-          const sourceAndOutputNodes = cloned.graph.nodes.filter((node) =>
-            node.type === "source" || node.type === "output"
-          );
-          const retainedNodeIds = new Set(sourceAndOutputNodes.map((node) => node.id));
-          composition = {
-            ...cloned,
-            graph: {
-              ...cloned.graph,
-              nodes: sourceAndOutputNodes,
-              connections: sourceAndOutputNodes
-                .filter((node) => node.type === "source")
-                .map((node) => createSourceConnection(node, cloned.graph.outputNodeId))
-            },
-            timeline: {
-              tracks: cloned.timeline.tracks.map((item) => ({ ...item, clips: [] }))
-            }
-          };
-          let sequence = project.realisations.length + 1;
-          name = "AUTO MONTAGE " + String(sequence).padStart(2, "0");
-          while (project.realisations.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
-            sequence += 1;
-            name = "AUTO MONTAGE " + String(sequence).padStart(2, "0");
-          }
-          composition = { ...composition, name };
-          activeRealisationId = createId("realisation");
-          realisations = [...realisations, {
-            id: activeRealisationId,
-            name,
-            composition,
-            createdAt: new Date().toISOString()
-          }];
-          provenance.push(makeProvenanceRecord(project, "create-realisation",
-            [project.composition.id], [activeRealisationId], {
-              sourceRealisationId: project.activeRealisationId,
-              name,
-              generatorId: "auto-montage"
-            }));
-          const videoTracks = composition.timeline.tracks.filter((item) => item.kind === "video");
-          const index = Number.isInteger(command.videoTrackIndex) ? command.videoTrackIndex : 0;
-          track = videoTracks[index];
-        } else {
-          track = composition.timeline.tracks.find((item) => item.id === command.trackId);
+        const candidateCount = command.candidateCount === undefined ? 1 : command.candidateCount;
+        if (!Number.isInteger(candidateCount) || candidateCount < 1 || candidateCount > 4) {
+          throw new Error("Auto montage candidate count must be between 1 and 4.");
         }
-        if (!track || track.kind !== "video") throw new Error("Auto montage requires a video track.");
+        if (candidateCount > 1 && !createRealisation) {
+          throw new Error("Multiple montage candidates require separate realisations so each cut remains independently editable.");
+        }
+
         const ids = Array.isArray(command.assetIds) ? [...new Set(command.assetIds)] : [];
         if (!ids.length || ids.length > 128) throw new Error("Choose between 1 and 128 visual source assets for auto montage.");
         const selectedAssets = ids.map((id) => project.assets.find((asset) => asset.id === id));
@@ -548,57 +520,155 @@
           throw new Error("Auto montage cannot use missing or offline source assets. Relink them first.");
         }
         const frameTicks = frameDurationTicks(project.settings.frameRate);
-        const plan = generateMontagePlan(selectedAssets, {
-          frameTicks,
-          targetDurationTicks: command.targetDurationTicks,
-          seed: command.seed,
-          style: command.style
-        });
         const runId = command.runId || createId("generation");
-        const baseStartTicks = createRealisation ? 0 : appendStartTicks(track);
-        const sourceNodes = new Map(composition.graph.nodes
-          .filter((node) => node.type === "source")
-          .map((node) => [node.assetId, node]));
-        const clips = plan.map((placement, index) => {
-          const asset = selectedAssets.find((item) => item.id === placement.assetId);
-          const source = sourceNodes.get(asset.id);
-          if (!source) throw new Error("Auto montage source node is missing for " + asset.displayName + ".");
-          return {
-            ...createClip(asset.id, source.id, baseStartTicks + placement.startTicks, placement.durationTicks),
-            sourceInTicks: placement.sourceInTicks,
-            sourceOutTicks: placement.sourceOutTicks,
-            generation: {
-              generatorId: "auto-montage",
-              generatorVersion: 1,
-              runId,
-              seed: command.seed,
-              style: command.style || "balanced",
-              sequenceIndex: index,
-              targetDurationTicks: command.targetDurationTicks
-            }
-          };
-        });
-        const tracks = composition.timeline.tracks.map((item) => item.id === track.id
-          ? { ...item, clips: [...item.clips, ...clips].sort((left, right) => left.startTicks - right.startTicks) }
-          : item);
-        const nextComposition = { ...composition, timeline: { tracks } };
-        const record = makeProvenanceRecord(project, "generate-auto-montage",
-          selectedAssets.map((asset) => asset.id), clips.map((clip) => clip.id), {
-            runId, seed: command.seed, style: command.style || "balanced",
-            targetDurationTicks: command.targetDurationTicks, frameTicks,
-            generatedClipCount: clips.length, trackId: track.id,
-            createRealisation, realisationId: createRealisation ? activeRealisationId : undefined
+        const batchSeed = command.seed;
+        const provenance = [...project.provenance];
+        let realisations = [...project.realisations];
+        let activeRealisationId = project.activeRealisationId;
+        let activeComposition = project.composition;
+        let firstGeneratedClip = null;
+        let totalGeneratedClipCount = 0;
+
+        for (let candidateIndex = 0; candidateIndex < candidateCount; candidateIndex += 1) {
+          const candidateSeed = deriveMontageCandidateSeed(batchSeed, candidateIndex);
+          const plan = generateMontagePlan(selectedAssets, {
+            frameTicks,
+            targetDurationTicks: command.targetDurationTicks,
+            seed: candidateSeed,
+            style: command.style
           });
-        provenance.push(record);
+
+          let composition = project.composition;
+          let track;
+          let realisationId = project.activeRealisationId;
+          let name;
+
+          if (createRealisation) {
+            const cloned = cloneCompositionForRealisation(project.composition);
+            const sourceAndOutputNodes = cloned.graph.nodes.filter((node) =>
+              node.type === "source" || node.type === "output"
+            );
+            composition = {
+              ...cloned,
+              graph: {
+                ...cloned.graph,
+                nodes: sourceAndOutputNodes,
+                connections: sourceAndOutputNodes
+                  .filter((node) => node.type === "source")
+                  .map((node) => createSourceConnection(node, cloned.graph.outputNodeId))
+              },
+              timeline: {
+                tracks: cloned.timeline.tracks.map((item) => ({ ...item, clips: [] }))
+              }
+            };
+
+            let sequence = project.realisations.length + candidateIndex + 1;
+            const candidateLabel = candidateCount > 1
+              ? " · CANDIDATE " + String(candidateIndex + 1).padStart(2, "0")
+              : "";
+            name = "AUTO MONTAGE " + String(sequence).padStart(2, "0") + candidateLabel;
+            while (realisations.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+              sequence += 1;
+              name = "AUTO MONTAGE " + String(sequence).padStart(2, "0") + candidateLabel;
+            }
+            composition = { ...composition, name };
+            realisationId = createId("realisation");
+            provenance.push(makeProvenanceRecord(project, "create-realisation",
+              [project.composition.id], [realisationId], {
+                sourceRealisationId: project.activeRealisationId,
+                name,
+                generatorId: "auto-montage",
+                runId,
+                candidateIndex,
+                candidateCount,
+                batchSeed,
+                candidateSeed
+              }));
+            const videoTracks = composition.timeline.tracks.filter((item) => item.kind === "video");
+            const index = Number.isInteger(command.videoTrackIndex) ? command.videoTrackIndex : 0;
+            track = videoTracks[index];
+          } else {
+            track = composition.timeline.tracks.find((item) => item.id === command.trackId);
+          }
+          if (!track || track.kind !== "video") throw new Error("Auto montage requires a video track.");
+
+          const baseStartTicks = createRealisation ? 0 : appendStartTicks(track);
+          const sourceNodes = new Map(composition.graph.nodes
+            .filter((node) => node.type === "source")
+            .map((node) => [node.assetId, node]));
+          const clips = plan.map((placement, index) => {
+            const asset = selectedAssets.find((item) => item.id === placement.assetId);
+            const source = sourceNodes.get(asset.id);
+            if (!source) throw new Error("Auto montage source node is missing for " + asset.displayName + ".");
+            return {
+              ...createClip(asset.id, source.id, baseStartTicks + placement.startTicks, placement.durationTicks),
+              sourceInTicks: placement.sourceInTicks,
+              sourceOutTicks: placement.sourceOutTicks,
+              generation: {
+                generatorId: "auto-montage",
+                generatorVersion: 1,
+                runId,
+                seed: candidateSeed,
+                batchSeed,
+                candidateIndex,
+                candidateCount,
+                style: command.style || "balanced",
+                sequenceIndex: index,
+                targetDurationTicks: command.targetDurationTicks
+              }
+            };
+          });
+          const tracks = composition.timeline.tracks.map((item) => item.id === track.id
+            ? { ...item, clips: [...item.clips, ...clips].sort((left, right) => left.startTicks - right.startTicks) }
+            : item);
+          const nextComposition = { ...composition, timeline: { tracks } };
+          const record = makeProvenanceRecord(project, "generate-auto-montage",
+            selectedAssets.map((asset) => asset.id), clips.map((clip) => clip.id), {
+              runId,
+              seed: candidateSeed,
+              batchSeed,
+              candidateSeed,
+              candidateIndex,
+              candidateCount,
+              style: command.style || "balanced",
+              targetDurationTicks: command.targetDurationTicks,
+              frameTicks,
+              generatedClipCount: clips.length,
+              trackId: track.id,
+              createRealisation,
+              realisationId: createRealisation ? realisationId : undefined
+            });
+          provenance.push(record);
+          totalGeneratedClipCount += clips.length;
+          if (!firstGeneratedClip) firstGeneratedClip = clips[0] || null;
+
+          if (createRealisation) {
+            realisations.push({
+              id: realisationId,
+              name,
+              composition: nextComposition,
+              createdAt: new Date().toISOString()
+            });
+            if (candidateIndex === 0) {
+              activeRealisationId = realisationId;
+              activeComposition = nextComposition;
+              firstGeneratedClip = clips[0] || null;
+            }
+          } else {
+            activeComposition = nextComposition;
+          }
+        }
+
         return touch(project, {
-          composition: nextComposition,
-          realisations: createRealisation
-            ? realisations.map((item) => item.id === activeRealisationId ? { ...item, composition: nextComposition } : item)
-            : project.realisations,
+          composition: activeComposition,
+          realisations: createRealisation ? realisations : project.realisations,
           activeRealisationId,
           provenance,
-          editorState: { ...project.editorState, selectedAssetId: clips[0] ? clips[0].assetId : undefined,
-            selectedClipId: clips[0] ? clips[0].id : undefined }
+          editorState: {
+            ...project.editorState,
+            selectedAssetId: firstGeneratedClip ? firstGeneratedClip.assetId : undefined,
+            selectedClipId: firstGeneratedClip ? firstGeneratedClip.id : undefined
+          }
         });
       }
       case "add-video-track": {
@@ -1266,7 +1336,7 @@
     frameDurationTicks, formatTimecode, createProject, normalizeProjectForReopen,
     parseProjectDocument, validateGraph, createSourceConnection, reduceProject,
     ProjectStore, createClip, appendStartTicks, evaluateCompositionAtTime, ProjectRepository,
-    generateMontagePlan, MONTAGE_STYLES, generateAutoColorParameters, AUTO_COLOR_STYLES,
+    generateMontagePlan, deriveMontageCandidateSeed, MONTAGE_STYLES, generateAutoColorParameters, AUTO_COLOR_STYLES,
     DEFAULT_CLIP_VISUAL, CLIP_BLEND_MODES, CLIP_FIT_MODES, normalizeClipVisual
   };
   root.ELIEditorCore = api;
