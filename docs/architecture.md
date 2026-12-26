@@ -54,6 +54,12 @@ Video tracks are stored in bottom-to-top order in the composition timeline. The 
 
 The program viewer uses a Canvas2D compositor for timeline output. It draws image and video sources into the project canvas in evaluator order, fitting each source into the project frame. Source video elements remain browser-managed local object URLs and are cached per timeline clip and preview surface; they are not persisted as project data. The playhead clock drives video seeking and playback-rate mapping. In A/B mode, the active and comparison realisations are evaluated independently at the same project time and drawn to separate canvases.
 
+### M2.4 — Typed clip-local processing nodes
+
+The first executable graph operation is color-adjust. Each node belongs to a timeline clip instance (not the shared asset), stores versioned parameters (brightness, contrast, saturation and hue), and is connected through typed image ports. The original direct source-to-output connection remains as the base route; the processing route is additive and clip-scoped. The evaluator resolves the node parameters for each active clip, and the Canvas2D backend applies them through its filter pipeline. Commands add, update and remove nodes, with validation, provenance and undo/redo. Realisation cloning remaps each operation's owning clip ID.
+
+The graph overview currently lists the processing nodes but is not yet a spatial connection editor. Multiple operation nodes can be stored per clip; their current evaluation order is the order in which they appear in the composition graph. This first pass uses browser CSS filter semantics and is a preview operation, not a color-managed grading pipeline.
+
 Audio preview remains outside this compositor. This slice does not claim synchronized multi-track audio mixing; that remains M5.
 
 ### M2.3 — Per-clip visual parameters
