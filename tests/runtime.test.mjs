@@ -36,6 +36,10 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("id=\"timeline-place-track\""));
   assert.ok(app.includes("nextTimelineScroll"));
   assert.ok(app.includes("timelineViewport.scrollLeft"));
+  assert.ok(app.includes("timelineViewport.scrollTop"));
+  assert.ok(app.includes("scrollLeft + viewportWidth * 0.5 - trackLabelWidth"));
+  assert.ok(app.includes("width - trackLabelWidth - 160"));
+  assert.ok(app.includes("labelWidth + ticksToSeconds(playheadTicks) * timelineZoom"));
   assert.ok(app.includes("id=\"montage-candidates\""));
   assert.ok(app.includes("candidateCount"));
   assert.ok(app.includes("timelineZoom"));
