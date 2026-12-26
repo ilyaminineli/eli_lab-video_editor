@@ -416,14 +416,17 @@
         const source = project.composition.graph.nodes.find((node) => node.id === clip.sourceNodeId);
         if (!source || source.type !== "source") throw new Error("Clip source node is invalid.");
         const existing = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === clip.id);
-        const sourcePosition = source.position || { x: 40, y: 90 };
+        const previous = existing.at(-1);
+        const previousPosition = previous && previous.position
+          ? previous.position
+          : (source.position || { x: 40, y: 90 });
         const node = {
           id: createId("node"), type: "color-adjust", version: 1, clipId: clip.id,
           name: "COLOR / " + String(existing.length + 1).padStart(2, "0"),
           parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 },
           position: {
-            x: Math.min(9800, Math.max(280, sourcePosition.x + 240) + existing.length * 220),
-            y: sourcePosition.y
+            x: Math.min(9800, Math.max(280, previousPosition.x + 240)),
+            y: previousPosition.y
           }
         };
         const graphNodes = [...project.composition.graph.nodes, node];
