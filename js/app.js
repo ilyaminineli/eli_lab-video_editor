@@ -1,0 +1,736 @@
+(function () {
+  "use strict";
+
+  const Core = window.ELIEditorCore;
+  const root = document.getElementById("root");
+  if (!Core || !root) {
+    document.body.innerHTML = '<main style="padding:24px;color:#dedfda;background:#101111;font:14px Arial">ELI LAB could not initialise. Check that js/core.js and js/app.js are beside index.html.</main>';
+    return;
+  }
+
+  const {
+    ProjectStore, ProjectRepository, createProject, createId, createClip,
+    appendStartTicks, secondsToTicks, ticksToSeconds, frameDurationTicks,
+    formatTimecode, evaluateCompositionAtTime, validateGraph,
+    normalizeProjectForReopen, parseProjectDocument
+  } = Core;
+
+  const repository = new ProjectRepository();
+  const store = new ProjectStore(createProject());
+  const files = new Map();
+  let project = store.project;
+  let activeAssetId = null;
+  let activeClipId = null;
+  let playheadTicks = 0;
+  let saved = [];
+  let message = "LOCAL SESSION · NOT SAVED";
+  let busy = false;
+  let mediaQuery = "";
+  let relinkId = null;
+
+  const importInput = document.createElement("input");
+  importInput.type = "file";
+  importInput.accept = "video/*,audio/*,image/*";
+  importInput.multiple = true;
+  importInput.hidden = true;
+  importInput.id = "import-files";
+  const openInput = document.createElement("input");
+  openInput.type = "file";
+  openInput.accept = ".json,application/json";
+  openInput.hidden = true;
+  openInput.id = "open-project";
+  const relinkInput = document.createElement("input");
+  relinkInput.type = "file";
+  relinkInput.accept = "video/*,audio/*,image/*";
+  relinkInput.hidden = true;
+  relinkInput.id = "relink-file";
+  root.append(importInput, openInput, relinkInput);
+
+  store.subscribe((next) => {
+    project = next;
+    render();
+  });
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+  }
+
+  function bytes(size) {
+    if (size < 1024) return size + " B";
+    if (size < 1024 * 1024) return (size / 1024).toFixed(1) + " KB";
+    return (size / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function heading(index, title, info) {
+    return '<div class="heading"><div><span>' + index + '</span><b>' + title + '</b></div>' +
+      (info ? '<small>' + esc(info) + '</small>' : "") + '</div>';
+  }
+
+  function prop(label, value) {
+    return '<div class="prop"><span>' + esc(label) + '</span><b title="' + esc(value) + '">' + esc(value) + '</b></div>';
+  }
+
+  function allClips() {
+    return project.composition.timeline.tracks.flatMap((track) => track.clips);
+  }
+
+  function derive() {
+    const activeAsset = project.assets.find((item) => item.id === activeAssetId) || null;
+    const activeClip = allClips().find((clip) => clip.id === activeClipId) || null;
+    const totalClips = allClips().length;
+    const evaluation = evaluateCompositionAtTime(project, playheadTicks);
+    const timelineClipAtPlayhead = allClips().find((clip) =>
+      playheadTicks >= clip.startTicks && playheadTicks < clip.startTicks + clip.durationTicks
+    ) || null;
+    const compositionClip = evaluation.video.at(-1) || evaluation.audio.at(-1) || null;
+    const previewAsset = compositionClip
+      ? compositionClip.asset
+      : (totalClips === 0
+        ? activeAsset
+        : (timelineClipAtPlayhead ? project.assets.find((asset) => asset.id === timelineClipAtPlayhead.assetId) || null : null));
+    const previewClip = compositionClip ? compositionClip.clip : timelineClipAtPlayhead;
+    const previewSourceTime = compositionClip ? ticksToSeconds(compositionClip.sourceTimeTicks) : 0;
+    const timelineEndTicks = Math.max(
+      secondsToTicks(15),
+      ...allClips().map((clip) => clip.startTicks + clip.durationTicks)
+    );
+    const sources = project.composition.graph.nodes.filter((node) => node.type === "source");
+    const validation = validateGraph(project.composition.graph);
+    return {
+      activeAsset, activeClip, totalClips, evaluation, timelineClipAtPlayhead,
+      compositionClip, previewAsset, previewClip, previewSourceTime,
+      timelineEndTicks, sources, validation
+    };
+  }
+
+  function renderMediaBin(view) {
+    const filteredAssets = project.assets.filter((asset) =>
+      asset.displayName.toLowerCase().includes(mediaQuery.trim().toLowerCase())
+    );
+    let body = "";
+    if (!project.assets.length) {
+      body = '<div class="empty">Your source bin is empty.<small>Bring in video, audio or still images to begin a composition.</small></div>';
+    } else if (!filteredAssets.length) {
+      body = '<div class="empty">No matching sources.<small>Try another filename.</small></div>';
+    } else {
+      body = filteredAssets.map((asset) => {
+        const kind = asset.kind === "video" ? "V" : asset.kind === "audio" ? "A" : "I";
+        return '<article class="asset ' + (asset.id === activeAssetId ? "selected" : "") + '">' +
+          '<button class="asset-main" draggable="true" data-drag-asset="' + esc(asset.id) + '" data-action="select-asset" data-id="' + esc(asset.id) + '">' +
+          '<span class="kind ' + esc(asset.kind) + '">' + kind + '</span>' +
+          '<span class="asset-label"><b title="' + esc(asset.displayName) + '">' + esc(asset.displayName) + '</b>' +
+          '<small>' + asset.kind.toUpperCase() + ' · ' + bytes(asset.sourceReference.size) + '</small></span>' +
+          '<i class="' + (asset.availability === "available" ? "online" : "offline") + '"></i></button>' +
+          '<div class="asset-links">' +
+          (asset.availability === "missing"
+            ? '<button data-action="relink" data-id="' + esc(asset.id) + '">RELINK SOURCE</button>'
+            : '<button data-action="add-asset" data-id="' + esc(asset.id) + '">＋ TIMELINE</button>') +
+          '</div></article>';
+      }).join("");
+    }
+    return '<aside class="panel media">' + heading("01", "SOURCE BIN", project.assets.length + " ITEMS") +
+      '<button class="import" data-action="import"><span>＋</span> IMPORT MEDIA <kbd>⌘ I</kbd></button>' +
+      '<label class="media-search-wrap"><span>⌕</span><input class="media-search" id="media-search" value="' + esc(mediaQuery) +
+      '" placeholder="Find source…" aria-label="Filter media sources"></label>' +
+      '<div class="asset-list">' + body + '</div><div class="foot">SOURCE FILES ARE NEVER UPLOADED.</div></aside>';
+  }
+
+  function renderViewer(view) {
+    const asset = view.previewAsset;
+    const runtime = asset ? files.get(asset.id) : null;
+    let media = "";
+    if (asset && runtime && asset.availability === "available") {
+      if (asset.kind === "video") {
+        media = '<video id="editor-preview-video" src="' + esc(runtime.objectUrl) + '" controls playsinline preload="metadata"></video>';
+      } else if (asset.kind === "audio") {
+        media = '<div class="audio-preview"><b>AUDIO<br>SOURCE</b><audio id="editor-preview-audio" src="' + esc(runtime.objectUrl) + '" controls preload="metadata"></audio></div>';
+      } else {
+        media = '<img src="' + esc(runtime.objectUrl) + '" alt="' + esc(asset.displayName) + '">';
+      }
+    } else {
+      const title = asset ? "SOURCE OFFLINE" : (view.totalClips ? "NO ACTIVE CLIP" : "READY FOR MATERIAL");
+      const detail = asset
+        ? "Relink this source to preview the composition."
+        : (view.totalClips ? "Move the playhead over a clip to preview it." : "Import a local file to begin building your composition.");
+      media = !asset && view.totalClips === 0
+        ? '<div class="viewer-empty-wrap"><button class="viewer-empty-action" data-action="import"><span class="viewer-empty-mark">＋</span><b>' + title + '</b><small>' + detail + '</small><em>SELECT LOCAL MEDIA</em></button><button class="demo-load" data-action="demo">LOAD SAMPLE SESSION <span>↗</span></button></div>'
+        : '<div class="placeholder"><span>／</span><b>' + title + '</b><small>' + detail + '</small></div>';
+    }
+    const info = view.compositionClip ? "TIMELINE COMPOSITION" : (view.totalClips ? "NO ACTIVE CLIP" : "SOURCE MONITOR");
+    const dimensions = asset && asset.metadata.width
+      ? asset.metadata.width + " × " + asset.metadata.height
+      : (asset ? asset.metadata.mimeType : "1920 × 1080");
+    return '<section class="panel viewer">' + heading("02", "PROGRAM VIEWER", info) +
+      '<div class="stage">' + media + '</div><div class="viewer-meta"><span>' + esc(asset ? asset.displayName : "—") +
+      '</span><span>' + esc(dimensions) + '</span><span>' +
+      (view.compositionClip ? "COMPOSITION OUTPUT" : "SOURCE PREVIEW") + '</span></div></section>';
+  }
+
+  function renderGraph(view) {
+    const nodes = view.sources.length
+      ? view.sources.map((node, index) => {
+        const asset = project.assets.find((item) => item.id === node.assetId);
+        return '<button class="node source-node ' + (asset && asset.id === activeAssetId ? "node-active" : "") +
+          '" data-action="select-asset" data-id="' + esc(asset ? asset.id : "") + '">' +
+          '<small>SRC / ' + String(index + 1).padStart(2, "0") + '</small><b>' +
+          esc(asset ? asset.displayName : "Missing source") + '</b><em>' + node.mediaType.toUpperCase() + ' · CONNECTED</em></button>';
+      }).join("")
+      : '<small class="muted">SOURCE NODES APPEAR AFTER IMPORT.</small>';
+    return '<section class="panel graph">' + heading("03", "NODE OVERVIEW", view.validation.valid ? "GRAPH VALID" : "GRAPH ERROR") +
+      '<div class="graph-view"><div class="sources">' + nodes + '</div><div class="edge"><span>' +
+      project.composition.graph.connections.length + ' CONNECTIONS</span><i></i></div>' +
+      '<div class="node output"><small>OUT / 01</small><b>COMPOSITION OUTPUT</b><em>VIDEO + AUDIO</em></div></div>' +
+      '<div class="graph-foot">SHARED PROJECT MODEL · ' + view.validation.errors.length + ' VALIDATION ERRORS</div></section>';
+  }
+
+  function renderInspector(view) {
+    if (view.activeClip) {
+      const clip = view.activeClip;
+      const asset = project.assets.find((item) => item.id === clip.assetId);
+      return '<div class="inspect"><small>TIMELINE CLIP / EDITABLE</small><h2>' + esc(asset ? asset.displayName : "Unknown source") + '</h2>' +
+        prop("START", ticksToSeconds(clip.startTicks).toFixed(2) + " s") +
+        prop("DURATION", ticksToSeconds(clip.durationTicks).toFixed(2) + " s") +
+        prop("SOURCE IN", ticksToSeconds(clip.sourceInTicks).toFixed(2) + " s") +
+        '<div class="edit-row"><span>MOVE</span><button data-action="move" data-delta="-1">−1s</button><button data-action="move" data-delta="1">＋1s</button></div>' +
+        '<div class="edit-row"><span>TRIM END</span><button data-action="trim" data-delta="-1">−1s</button><button data-action="trim" data-delta="1">＋1s</button></div></div>';
+    }
+    if (view.activeAsset) {
+      const asset = view.activeAsset;
+      return '<div class="inspect"><small>SOURCE ASSET / ' + asset.kind.toUpperCase() + '</small><h2>' + esc(asset.displayName) + '</h2>' +
+        prop("FORMAT", asset.metadata.mimeType || "UNKNOWN") +
+        prop("SIZE", bytes(asset.sourceReference.size)) +
+        prop("DIMENSIONS", asset.metadata.width ? asset.metadata.width + " × " + asset.metadata.height : "—") +
+        prop("DURATION", asset.metadata.durationTicks ? ticksToSeconds(asset.metadata.durationTicks).toFixed(2) + " s" : "—") +
+        prop("STATUS", asset.availability.toUpperCase()) +
+        (asset.availability === "available" ? '<button class="primary wide" data-action="add-asset" data-id="' + esc(asset.id) + '">ADD TO TIMELINE</button>' : "") +
+        '</div>';
+    }
+    return '<div class="empty">Select a source or timeline clip to inspect its properties.</div>';
+  }
+
+  function renderTimeline(view) {
+    const rate = project.settings.frameRate;
+    const tracks = project.composition.timeline.tracks.map((track) => {
+      const end = track.clips.reduce((value, clip) => Math.max(value, clip.startTicks + clip.durationTicks), secondsToTicks(15));
+      const width = Math.max(900, ticksToSeconds(end) * 60 + 240);
+      const ticks = Array.from({ length: Math.ceil(width / 300) }, (_, index) =>
+        '<span class="tick" style="left:' + (index * 300) + 'px">' + String(index * 5).padStart(2, "0") + 's</span>'
+      ).join("");
+      const clips = track.clips.map((clip) => {
+        const asset = project.assets.find((item) => item.id === clip.assetId);
+        return '<button draggable="true" data-drag-clip="' + esc(clip.id) + '" data-action="select-clip" data-id="' + esc(clip.id) +
+          '" class="clip ' + (activeClipId === clip.id ? "clip-active" : "") + '" style="left:' +
+          (ticksToSeconds(clip.startTicks) * 60) + 'px;width:' + Math.max(70, ticksToSeconds(clip.durationTicks) * 60) + 'px">' +
+          '<b>' + esc(asset ? asset.displayName : "Missing source") + '</b><small>' +
+          ticksToSeconds(clip.durationTicks).toFixed(1) + 's</small></button>';
+      }).join("");
+      return '<div class="track-row"><div class="track-name"><i class="' + track.kind + '"></i>' + esc(track.name) + '</div>' +
+        '<div class="lane" data-track-id="' + esc(track.id) + '" style="min-width:' + width + 'px">' +
+        ticks + '<span class="timeline-playhead" style="left:' + (ticksToSeconds(playheadTicks) * 60) + 'px"></span>' +
+        clips + (track.clips.length ? "" : '<span class="lane-empty">DROP A SOURCE HERE OR USE THE MEDIA BIN</span>') +
+        '</div></div>';
+    }).join("");
+    return '<section class="panel timeline">' + heading("05", "TIMELINE",
+      rate.numerator + "/" + rate.denominator + " FPS · " + project.settings.canvas.width + " × " + project.settings.canvas.height) +
+      '<div class="timeline-transport"><button data-action="start">⟲ START</button>' +
+      '<output id="timecode">' + formatTimecode(playheadTicks, rate) + '</output>' +
+      '<input id="playhead" aria-label="Timeline playhead" type="range" min="0" max="' + view.timelineEndTicks +
+      '" step="' + frameDurationTicks(rate) + '" value="' + Math.min(playheadTicks, view.timelineEndTicks) + '">' +
+      '<span id="timeline-duration">' + ticksToSeconds(view.timelineEndTicks).toFixed(2) + ' s</span></div>' +
+      '<div class="tracks">' + tracks + '</div></section>';
+  }
+
+  function render() {
+    const view = derive();
+    root.querySelector(".shell")?.remove();
+    const savedOptions = saved.map((item) => '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>').join("");
+    const shell = document.createElement("main");
+    shell.className = "shell";
+    shell.innerHTML =
+      '<header class="topbar"><div class="brand"><b>ELI</b><span>LAB / VIDEO EDITOR</span></div>' +
+      '<div class="actions"><input aria-label="Project name" class="project-name" id="project-name" value="' + esc(project.name) + '">' +
+      '<button data-action="undo" ' + (!store.canUndo ? "disabled" : "") + '>UNDO</button>' +
+      '<button data-action="redo" ' + (!store.canRedo ? "disabled" : "") + '>REDO</button>' +
+      '<select id="open-saved" aria-label="Open local project"><option value="">OPEN LOCAL</option>' + savedOptions + '</select>' +
+      '<button class="primary" data-action="save" ' + (busy ? "disabled" : "") + '>SAVE</button>' +
+      '<button data-action="export">EXPORT JSON</button><button data-action="open-json">OPEN JSON</button></div>' +
+      '<div class="local"><i></i> LOCAL ONLY</div></header>' +
+      '<section class="workspace">' + renderMediaBin(view) +
+      '<section class="center">' + renderViewer(view) + renderGraph(view) + '</section>' +
+      '<aside class="panel inspector">' + heading("04", "INSPECTOR", view.activeClip ? "CLIP" : view.activeAsset ? "SOURCE" : "—") +
+      renderInspector(view) +
+      '<div class="unfixed"><small>UNFIXED / PRINCIPLE 01</small><b>IDENTITY ≠ REALISATION</b><p>Source material remains intact. Every edit is an interpretation, not an overwrite.</p></div></aside>' +
+      '</section>' + renderTimeline(view) +
+      '<footer class="status"><span id="status-message">' + esc(message) + '</span><span>' +
+      project.assets.length + ' SOURCES · ' + view.totalClips + ' CLIPS</span><span>SCHEMA ' + project.schemaVersion + '.0</span></footer>';
+    root.insertBefore(shell, importInput);
+    syncViewer(view);
+  }
+
+  function syncViewer(view) {
+    const runtime = view.previewAsset ? files.get(view.previewAsset.id) : null;
+    const media = root.querySelector("#editor-preview-video, #editor-preview-audio");
+    if (!media || !runtime || !view.previewClip) return;
+    const target = view.previewSourceTime;
+    media.addEventListener("loadedmetadata", function seekInitial() {
+      if (Number.isFinite(target) && Math.abs(media.currentTime - target) > 0.15) {
+        try { media.currentTime = target; } catch (_) {}
+      }
+    }, { once: true });
+    if (media.readyState >= 1 && Number.isFinite(target) && Math.abs(media.currentTime - target) > 0.3) {
+      try { media.currentTime = target; } catch (_) {}
+    }
+    media.addEventListener("timeupdate", () => {
+      updatePlayheadFromSource(view.previewClip, media.currentTime);
+    });
+  }
+
+  function setMessage(text) {
+    message = text;
+    const node = root.querySelector("#status-message");
+    if (node) node.textContent = text;
+  }
+
+  function refreshTransport() {
+    const timecode = root.querySelector("#timecode");
+    const slider = root.querySelector("#playhead");
+    if (timecode) timecode.textContent = formatTimecode(playheadTicks, project.settings.frameRate);
+    if (slider) slider.value = String(Math.min(playheadTicks, Number(slider.max)));
+    root.querySelectorAll(".timeline-playhead").forEach((marker) => {
+      marker.style.left = (ticksToSeconds(playheadTicks) * 60) + "px";
+    });
+  }
+
+  function updatePlayheadFromSource(clip, sourceSeconds) {
+    const sourceTicks = secondsToTicks(sourceSeconds);
+    const elapsedSourceTicks = Math.max(0, sourceTicks - clip.sourceInTicks);
+    const elapsedProjectTicks = elapsedSourceTicks * clip.playbackRate.denominator / clip.playbackRate.numerator;
+    playheadTicks = Math.max(clip.startTicks, Math.min(clip.startTicks + clip.durationTicks,
+      Math.round(clip.startTicks + elapsedProjectTicks)));
+    refreshTransport();
+  }
+
+  async function refreshSaved() {
+    try { saved = await repository.list(); } catch (_) { saved = []; }
+  }
+
+  function clearRuntime() {
+    for (const entry of files.values()) URL.revokeObjectURL(entry.objectUrl);
+    files.clear();
+  }
+
+  function sourceNode(asset) {
+    const sources = project.composition.graph.nodes.filter((node) => node.type === "source");
+    return {
+      id: createId("node"), type: "source", version: 1, assetId: asset.id,
+      mediaType: asset.kind === "audio" ? "audio" : "video",
+      position: { x: 40, y: 90 + sources.length * 116 }
+    };
+  }
+
+  function mediaKind(file) {
+    if (file.type.startsWith("video/")) return "video";
+    if (file.type.startsWith("audio/")) return "audio";
+    if (file.type.startsWith("image/")) return "image";
+    return undefined;
+  }
+
+  function probeImage(url, mimeType) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve({
+        mimeType, width: image.naturalWidth, height: image.naturalHeight,
+        durationTicks: secondsToTicks(5)
+      });
+      image.onerror = () => reject(new Error("Could not read this image file."));
+      image.src = url;
+    });
+  }
+
+  function probeAV(url, kind, mimeType) {
+    return new Promise((resolve, reject) => {
+      const media = kind === "video" ? document.createElement("video") : new Audio();
+      media.preload = "metadata";
+      media.onloadedmetadata = () => {
+        const durationTicks = Number.isFinite(media.duration) && media.duration >= 0
+          ? Math.max(secondsToTicks(media.duration), 1) : undefined;
+        const video = media instanceof HTMLVideoElement ? media : null;
+        resolve({
+          mimeType,
+          ...(durationTicks === undefined ? {} : { durationTicks }),
+          ...(video ? { width: video.videoWidth, height: video.videoHeight } : {})
+        });
+        media.removeAttribute("src");
+        media.load();
+      };
+      media.onerror = () => reject(new Error("Could not read metadata from " + kind + " file."));
+      media.src = url;
+    });
+  }
+
+  async function probeMediaFile(file) {
+    const kind = mediaKind(file);
+    if (!kind) throw new Error("Unsupported media type: " + (file.type || file.name));
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const metadata = kind === "image"
+        ? await probeImage(objectUrl, file.type)
+        : await probeAV(objectUrl, kind, file.type);
+      return {
+        file, objectUrl,
+        asset: {
+          id: createId("asset"), kind, displayName: file.name,
+          sourceReference: { kind: "local-file", fileName: file.name, size: file.size, lastModified: file.lastModified },
+          availability: "available", metadata, createdAt: new Date().toISOString()
+        }
+      };
+    } catch (error) {
+      URL.revokeObjectURL(objectUrl);
+      throw error;
+    }
+  }
+
+  async function importFiles(list) {
+    busy = true;
+    render();
+    let count = 0;
+    for (const file of Array.from(list)) {
+      try {
+        const result = await probeMediaFile(file);
+        store.dispatch({ type: "add-asset", asset: result.asset, sourceNode: sourceNode(result.asset) });
+        files.set(result.asset.id, { file: result.file, objectUrl: result.objectUrl });
+        activeAssetId = result.asset.id;
+        activeClipId = null;
+        count++;
+      } catch (error) {
+        setMessage(file.name + " · " + (error instanceof Error ? error.message : "IMPORT FAILED"));
+      }
+    }
+    busy = false;
+    if (count) setMessage("IMPORTED " + count + " LOCAL SOURCE" + (count === 1 ? "" : "S"));
+    render();
+  }
+
+  function addToTimeline(asset) {
+    const track = project.composition.timeline.tracks.find((item) => item.kind === (asset.kind === "audio" ? "audio" : "video"));
+    const node = project.composition.graph.nodes.find((item) => item.type === "source" && item.assetId === asset.id);
+    if (!track || !node) { setMessage("NO COMPATIBLE TRACK OR SOURCE NODE"); return; }
+    const duration = Math.max(asset.metadata.durationTicks || secondsToTicks(5), 1);
+    const clip = createClip(asset.id, node.id, appendStartTicks(track), duration);
+    store.dispatch({ type: "add-clip", clip, trackId: track.id });
+    activeAssetId = asset.id;
+    activeClipId = clip.id;
+    setMessage("SOURCE PLACED ON " + track.name.toUpperCase());
+  }
+
+  async function loadDemoSession() {
+    if (project.assets.length || busy) return;
+    busy = true;
+    render();
+    const samples = [
+      { name: "01 — FORM / INTERRUPTION.svg", background: "#c9d7bb", ink: "#172019", accent: "#ef694f", title: "FORM", subtitle: "A STUDY IN INTERRUPTION", motif: "circle" },
+      { name: "02 — BODY / SIGNAL.svg", background: "#d9c8ae", ink: "#25211d", accent: "#7c8f6c", title: "BODY", subtitle: "SIGNAL WITHOUT A FIXED SHAPE", motif: "bars" },
+      { name: "03 — TRACE / MEMORY.svg", background: "#b9c9d0", ink: "#17232a", accent: "#d4ef73", title: "TRACE", subtitle: "NOTHING IS REALLY ERASED", motif: "rings" }
+    ];
+    try {
+      let startTicks = 0;
+      let firstAssetId = null;
+      let firstClipId = null;
+      for (let index = 0; index < samples.length; index++) {
+        const sample = samples[index];
+        const motif = sample.motif === "circle"
+          ? '<circle cx="760" cy="390" r="220" fill="none" stroke="' + sample.accent + '" stroke-width="72"/><path d="M160 720 L1180 180" stroke="' + sample.ink + '" stroke-width="3"/>'
+          : sample.motif === "bars"
+            ? '<path d="M180 170 H1160 M180 260 H980 M180 350 H1100 M180 440 H840 M180 530 H1120 M180 620 H940" stroke="' + sample.accent + '" stroke-width="42"/><rect x="820" y="160" width="260" height="470" fill="none" stroke="' + sample.ink + '" stroke-width="3"/>'
+            : '<circle cx="820" cy="390" r="250" fill="none" stroke="' + sample.accent + '" stroke-width="2"/><circle cx="820" cy="390" r="170" fill="none" stroke="' + sample.ink + '" stroke-width="2"/><circle cx="820" cy="390" r="90" fill="' + sample.accent + '"/>';
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="' + sample.background + '"/>' + motif +
+          '<text x="92" y="120" fill="' + sample.ink + '" font-family="Arial,sans-serif" font-size="18" letter-spacing="7">ELI LAB / MATERIAL STUDIES — 2026</text>' +
+          '<text x="92" y="600" fill="' + sample.ink + '" font-family="Arial,sans-serif" font-size="112" font-weight="700" letter-spacing="-5">' + sample.title + '</text>' +
+          '<text x="98" y="646" fill="' + sample.ink + '" font-family="Arial,sans-serif" font-size="16" letter-spacing="5">' + sample.subtitle + '</text>' +
+          '<text x="1188" y="665" text-anchor="end" fill="' + sample.ink + '" font-family="Arial,sans-serif" font-size="13" letter-spacing="3">0' + (index + 1) + ' / 03</text></svg>';
+        const file = new File([svg], sample.name, { type: "image/svg+xml", lastModified: Date.now() });
+        const result = await probeMediaFile(file);
+        const node = {
+          id: createId("node"), type: "source", version: 1, assetId: result.asset.id,
+          mediaType: "video", position: { x: 40, y: 90 + index * 116 }
+        };
+        store.dispatch({ type: "add-asset", asset: result.asset, sourceNode: node });
+        files.set(result.asset.id, { file: result.file, objectUrl: result.objectUrl });
+        const videoTrack = project.composition.timeline.tracks.find((track) => track.kind === "video");
+        if (!videoTrack) throw new Error("Demo video track is unavailable.");
+        const clip = createClip(result.asset.id, node.id, startTicks, result.asset.metadata.durationTicks || secondsToTicks(5));
+        store.dispatch({ type: "add-clip", clip, trackId: videoTrack.id });
+        startTicks += clip.durationTicks;
+        if (index === 0) { firstAssetId = result.asset.id; firstClipId = clip.id; }
+      }
+      store.dispatch({ type: "rename-project", name: "UNFIXED — Material Study 01" });
+      activeAssetId = firstAssetId;
+      activeClipId = firstClipId;
+      playheadTicks = 0;
+      setMessage("SAMPLE SESSION LOADED · REPLACE OR EXTEND WITH YOUR OWN MATERIAL");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "COULD NOT LOAD SAMPLE SESSION");
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function dropOnTimeline(kind, id, trackId, startTicks) {
+    try {
+      if (kind === "clip") {
+        const sourceTrack = project.composition.timeline.tracks.find((track) => track.clips.some((clip) => clip.id === id));
+        if (!sourceTrack || sourceTrack.id !== trackId) {
+          throw new Error("Cross-track moves are not available yet; move clips within their current track.");
+        }
+        store.dispatch({ type: "move-clip", clipId: id, startTicks });
+        activeClipId = id;
+        setMessage("CLIP MOVED · CHANGE RECORDED IN PROJECT HISTORY");
+        return;
+      }
+      const asset = project.assets.find((item) => item.id === id);
+      const track = project.composition.timeline.tracks.find((item) => item.id === trackId);
+      const node = project.composition.graph.nodes.find((item) => item.type === "source" && item.assetId === id);
+      if (!asset || !track || !node) throw new Error("Dropped source is no longer available.");
+      if ((asset.kind === "audio") !== (track.kind === "audio")) throw new Error("This source cannot be placed on that track.");
+      const duration = Math.max(asset.metadata.durationTicks || secondsToTicks(5), 1);
+      const clip = createClip(asset.id, node.id, startTicks, duration);
+      store.dispatch({ type: "add-clip", clip, trackId });
+      activeAssetId = asset.id;
+      activeClipId = clip.id;
+      playheadTicks = startTicks;
+      setMessage("SOURCE PLACED AT " + ticksToSeconds(startTicks).toFixed(2) + " S");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "TIMELINE DROP FAILED");
+    }
+  }
+
+  async function save() {
+    busy = true;
+    render();
+    try {
+      await repository.save(project);
+      await refreshSaved();
+      setMessage("SAVED TO THIS BROWSER · " + new Date().toLocaleTimeString());
+    } catch (error) {
+      setMessage((error instanceof Error ? error.message : "SAVE FAILED") + " · USE EXPORT JSON AS A PORTABLE COPY");
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  async function openSaved(id) {
+    if (!id) return;
+    busy = true;
+    render();
+    try {
+      const stored = await repository.get(id);
+      if (!stored) throw new Error("Saved project not found.");
+      clearRuntime();
+      store.replace(normalizeProjectForReopen(stored));
+      activeAssetId = null;
+      activeClipId = null;
+      setMessage("OPENED · RELINK LOCAL MEDIA TO PREVIEW");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "OPEN FAILED");
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function exportJson() {
+    const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = project.name.trim().replace(/[^a-z0-9-_]+/gi, "-") + ".eliproject.json";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage("PROJECT JSON EXPORTED · SOURCE MEDIA STAYS LOCAL");
+  }
+
+  async function openJson(file) {
+    if (!file) return;
+    try {
+      const parsed = parseProjectDocument(await file.text());
+      clearRuntime();
+      store.replace(parsed);
+      activeAssetId = null;
+      activeClipId = null;
+      await repository.save(parsed);
+      await refreshSaved();
+      setMessage("PROJECT OPENED · RELINK SOURCES TO PREVIEW");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "INVALID PROJECT FILE");
+    } finally {
+      render();
+    }
+  }
+
+  async function relink(file) {
+    const id = relinkId;
+    const existing = project.assets.find((asset) => asset.id === id);
+    if (!file || !id || !existing) return;
+    try {
+      const result = await probeMediaFile(file);
+      if (result.asset.kind !== existing.kind) {
+        URL.revokeObjectURL(result.objectUrl);
+        throw new Error("Selected media type does not match the missing source.");
+      }
+      const previous = files.get(id);
+      if (previous) URL.revokeObjectURL(previous.objectUrl);
+      files.set(id, { file: result.file, objectUrl: result.objectUrl });
+      store.dispatch({
+        type: "relink-asset", assetId: id,
+        sourceReference: result.asset.sourceReference, metadata: result.asset.metadata
+      });
+      activeAssetId = id;
+      setMessage("SOURCE RELINKED · " + file.name);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "RELINK FAILED");
+    } finally {
+      relinkId = null;
+      render();
+    }
+  }
+
+  function trim(clip, delta) {
+    const next = Math.max(1, clip.durationTicks + secondsToTicks(delta));
+    try { store.dispatch({ type: "trim-clip", clipId: clip.id, durationTicks: next }); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "TRIM FAILED"); }
+  }
+
+  function move(clip, delta) {
+    const next = Math.max(0, clip.startTicks + secondsToTicks(delta));
+    try { store.dispatch({ type: "move-clip", clipId: clip.id, startTicks: next }); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "MOVE FAILED"); }
+  }
+
+  root.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button || button.disabled) return;
+    const action = button.dataset.action;
+    const id = button.dataset.id;
+    if (action === "import") importInput.click();
+    else if (action === "open-json") openInput.click();
+    else if (action === "undo") store.undo();
+    else if (action === "redo") store.redo();
+    else if (action === "save") void save();
+    else if (action === "export") exportJson();
+    else if (action === "demo") void loadDemoSession();
+    else if (action === "start") { playheadTicks = 0; render(); }
+    else if (action === "select-asset") {
+      activeAssetId = id || null; activeClipId = null; render();
+    } else if (action === "select-clip") {
+      const clip = allClips().find((item) => item.id === id);
+      if (clip) { activeClipId = clip.id; activeAssetId = clip.assetId; playheadTicks = clip.startTicks; render(); }
+    } else if (action === "add-asset") {
+      const asset = project.assets.find((item) => item.id === id);
+      if (asset) addToTimeline(asset);
+    } else if (action === "relink") {
+      relinkId = id; relinkInput.click();
+    } else if (action === "move" || action === "trim") {
+      const clip = allClips().find((item) => item.id === activeClipId);
+      if (clip) action === "move" ? move(clip, Number(button.dataset.delta)) : trim(clip, Number(button.dataset.delta));
+    }
+  });
+
+  root.addEventListener("change", (event) => {
+    const target = event.target;
+    if (target.id === "project-name") {
+      const name = target.value.trim() || "Untitled composition";
+      try { store.dispatch({ type: "rename-project", name }); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "RENAME FAILED"); }
+    } else if (target.id === "open-saved") {
+      void openSaved(target.value);
+    } else if (target.id === "playhead") {
+      playheadTicks = Number(target.value);
+      render();
+    }
+  });
+
+  root.addEventListener("input", (event) => {
+    const target = event.target;
+    if (target.id === "media-search") {
+      const start = target.selectionStart;
+      mediaQuery = target.value;
+      const list = root.querySelector(".asset-list");
+      if (list) list.innerHTML = renderMediaBin(derive()).match(/<div class="asset-list">([\s\S]*?)<\/div><div class="foot">/)[1];
+      const refreshed = root.querySelector("#media-search");
+      if (refreshed) { refreshed.focus(); refreshed.setSelectionRange(start, start); }
+    } else if (target.id === "playhead") {
+      playheadTicks = Number(target.value);
+      refreshTransport();
+    }
+  });
+
+  root.addEventListener("dragstart", (event) => {
+    const source = event.target.closest("[data-drag-asset]");
+    const clip = event.target.closest("[data-drag-clip]");
+    if (source) {
+      event.dataTransfer.setData("application/x-eli-asset", source.dataset.dragAsset);
+      event.dataTransfer.effectAllowed = "copy";
+    } else if (clip) {
+      event.dataTransfer.setData("application/x-eli-clip", clip.dataset.dragClip);
+      event.dataTransfer.effectAllowed = "move";
+    }
+  });
+
+  root.addEventListener("dragover", (event) => {
+    const lane = event.target.closest(".lane");
+    if (!lane) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = event.dataTransfer.types.includes("application/x-eli-asset") ? "copy" : "move";
+  });
+
+  root.addEventListener("drop", (event) => {
+    const lane = event.target.closest(".lane");
+    if (!lane) return;
+    event.preventDefault();
+    const assetId = event.dataTransfer.getData("application/x-eli-asset");
+    const clipId = event.dataTransfer.getData("application/x-eli-clip");
+    const rect = lane.getBoundingClientRect();
+    const rawTicks = secondsToTicks(Math.max(0, (event.clientX - rect.left) / 60));
+    const frameTicks = frameDurationTicks(project.settings.frameRate);
+    const startTicks = Math.round(rawTicks / frameTicks) * frameTicks;
+    if (assetId) dropOnTimeline("asset", assetId, lane.dataset.trackId, startTicks);
+    else if (clipId) dropOnTimeline("clip", clipId, lane.dataset.trackId, startTicks);
+  });
+
+  importInput.addEventListener("change", () => {
+    if (importInput.files && importInput.files.length) void importFiles(importInput.files);
+    importInput.value = "";
+  });
+  openInput.addEventListener("change", () => {
+    if (openInput.files && openInput.files[0]) void openJson(openInput.files[0]);
+    openInput.value = "";
+  });
+  relinkInput.addEventListener("change", () => {
+    if (relinkInput.files && relinkInput.files[0]) void relink(relinkInput.files[0]);
+    relinkInput.value = "";
+  });
+
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    const isEditable = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+    if ((event.ctrlKey || event.metaKey) && key === "z" && !isEditable) {
+      event.preventDefault();
+      event.shiftKey ? store.redo() : store.undo();
+    } else if ((event.ctrlKey || event.metaKey) && key === "y" && !isEditable) {
+      event.preventDefault();
+      store.redo();
+    } else if ((event.ctrlKey || event.metaKey) && key === "i") {
+      event.preventDefault();
+      importInput.click();
+    }
+  });
+
+  void refreshSaved().then(render);
+  render();
+})();
