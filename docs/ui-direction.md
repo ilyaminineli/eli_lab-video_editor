@@ -64,15 +64,15 @@ The GRAPH panel renders the actual typed composition graph. Nodes have saved pos
 
 Selecting a source, Color node or output opens contextual properties in the existing Inspector. Color nodes remain clip-local; their parameters affect only the timeline clip instance that owns the node. Graph pan/zoom/fit are transient view controls.
 
-The TIMELINE panel is now a focused compact workspace. On desktop, the timeline remains persistent. At compact widths, the fifth panel tab expands it without replacing the rest of the application. The timeline exposes explicit move and end-trim grips, frame snapping, lane scrubbing, playhead-aware source placement and compatible video-layer moves. The ruler, grid, clip placement and gestures share one zoom scale.
+The TIMELINE panel is a focused compact workspace, not a miniature dock. On desktop, the timeline remains persistent. At compact widths, the fifth panel tab gives it the available application height while the title/transport remain accessible and the track lanes scroll independently. The timeline exposes explicit move and end-trim grips, frame snapping, lane scrubbing, playhead-aware source placement with a compatible target-track selector, and compatible video-layer moves. FIT and CENTER controls, persistent scroll position and drag-edge auto-scroll complete the navigation loop. The ruler, grid, clip placement and gestures share one zoom scale.
 
-Auto Montage creates ordinary source-linked clips from a deterministic seeded cut plan. By default, it creates a clean new realisation while retaining shared source assets; appending to the active realisation is explicit. Auto Color creates a real editable clip-local Color node from a deterministic style recipe and seed. Neither generator flattens its result or silently overwrites source media.
+Auto Montage creates ordinary source-linked clips from a deterministic seeded cut plan. By default, it creates a clean new realisation while retaining shared source assets; appending to the active realisation is explicit. A 1–4 candidate batch creates separate realisations with deterministic derived seeds, allowing several arrangements to coexist without a winner-ranking. Auto Color creates a real editable clip-local Color node from a deterministic style recipe and seed. Neither generator flattens its result or silently overwrites source media.
 
 ## Generative workflow
 
 Auto Montage and Auto Color follow the same interface rule: the user sees a recipe, source scope and seed before applying it. The result is a real set of timeline clips or graph nodes. The default montage branch preserves the active edit; append is a deliberate choice. Generated values remain inspectable and editable in the Inspector.
 
-See [generative workflows](generative-workflows.md) for the candidate, provenance and future audio-analysis contract.
+See [generative workflows](generative-workflows.md) for candidate lineage and the future audio-analysis contract. See [automation model](automation-model.md) for the proposed path from Auto Color into target-safe animated FX.
 
 ## Responsive workstation pass
 
