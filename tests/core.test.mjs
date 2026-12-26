@@ -5,6 +5,7 @@ import { ProjectStore, createClip } from "../.test-build/core/commands.js";
 import { validateGraph } from "../.test-build/core/graph.js";
 import { frameDurationTicks, secondsToTicks, ticksToSeconds } from "../.test-build/core/time.js";
 import { TICKS_PER_SECOND } from "../.test-build/core/types.js";
+import { evaluateCompositionAtTime } from "../.test-build/core/evaluator.js";
 
 function sampleAsset(id = "asset_test", kind = "video") {
   return {
@@ -119,4 +120,55 @@ test("project JSON parser accepts the supported schema and rejects unknown schem
   const project = createProject();
   assert.equal(parseProjectDocument(JSON.stringify(project)).id, project.id);
   assert.throws(() => parseProjectDocument(JSON.stringify({ ...project, schemaVersion: 99 })), /Unsupported project schema/);
+});
+
+
+test("composition evaluator selects the active connected video source at project time", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const start = secondsToTicks(2);
+  const clip = createClip("asset_test", node.id, start, secondsToTicks(4));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+
+  const before = evaluateCompositionAtTime(store.project, start - 1);
+  const active = evaluateCompositionAtTime(store.project, start + secondsToTicks(1));
+  const after = evaluateCompositionAtTime(store.project, start + secondsToTicks(4));
+
+  assert.equal(before.video.length, 0);
+  assert.equal(active.video.length, 1);
+  assert.equal(active.video[0].asset.id, "asset_test");
+  assert.equal(active.video[0].sourceTimeTicks, secondsToTicks(1));
+  assert.equal(after.video.length, 0);
+});
+
+test("composition evaluator maps project time through the clip playback-rate ratio", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = { ...createClip("asset_test", node.id, 0, secondsToTicks(8)), playbackRate: { numerator: 2, denominator: 1 } };
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+
+  const active = evaluateCompositionAtTime(store.project, secondsToTicks(1));
+  assert.equal(active.video[0].sourceTimeTicks, secondsToTicks(2));
+});
+
+test("composition evaluator excludes offline or disconnected sources", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+
+  const offline = { ...store.project, assets: store.project.assets.map((asset) => ({ ...asset, availability: "missing" })) };
+  assert.equal(evaluateCompositionAtTime(offline, 0).video.length, 0);
+
+  const disconnected = {
+    ...store.project,
+    composition: {
+      ...store.project.composition,
+      graph: { ...store.project.composition.graph, connections: [] },
+    },
+  };
+  assert.equal(evaluateCompositionAtTime(disconnected, 0).video.length, 0);
 });
