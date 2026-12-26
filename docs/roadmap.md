@@ -11,7 +11,7 @@
 - [x] Define project data model.
 - [x] Translate UNFIXED principles into product constraints.
 - [x] Record browser/media capability risks.
-- [ ] Review and approve M0 specification before M1.
+- [x] Review and approve M0 specification before M1.
 
 ## M1 — Application shell and first vertical slice
 
