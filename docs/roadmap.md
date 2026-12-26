@@ -14,7 +14,7 @@
 - [x] Review and approve M0 specification before M1.
 
 ## M1 — Application shell and first vertical slice
-**Status: in progress — first executable slice committed**
+**Status: in progress — first executable slice committed; CI green**
 
 - [x] TypeScript/Vite/React application scaffold and desktop workspace.
 - [x] Framework-independent project core, commands, transactions and undo/redo.
@@ -22,13 +22,14 @@
 - [x] Local video, audio and still-image import with metadata probing.
 - [x] One composition output and source nodes with typed source connections.
 - [x] Basic video/audio timeline tracks, append placement and clip-end trimming.
+- [x] Inspector controls for moving and trimming selected clips.
 - [x] Local source preview and media library.
 - [x] IndexedDB project metadata persistence and JSON project interchange.
 - [x] Missing-source relinking while preserving source/clip/node identity.
 - [x] Core tests for time math, graph validation, commands and project reopen behavior.
+- [x] Dependency-resolved TypeScript check and Vite production build confirmed green in GitHub Actions run #20.
 - [ ] Composition-time preview evaluated from timeline + graph (viewer currently previews a selected source).
-- [ ] Interactive clip movement/placement and a full browser persistence/relink integration test.
-- [ ] Dependency-resolved Vite production build confirmed green in CI.
+- [ ] Drag-based clip placement and browser persistence/relink integration test.
 
 **Exit:** import a local clip, place it on the timeline, connect it through the graph, preview the composition at project time, save, reopen and retain the edit. The current slice does not yet meet this exit criterion.
 
