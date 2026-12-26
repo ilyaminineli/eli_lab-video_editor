@@ -55,15 +55,16 @@
 - [x] Typed clip-local color-processing nodes with validated parameters, provenance and undo/redo.
 - [x] Graph evaluation exposes node operations to the Canvas2D compositor; realisation cloning remaps node ownership.
 - [x] Responsive five-panel navigation for MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE.
-- [x] Timeline-focused compact workspace with persistent desktop timeline, zoom-aware ruler/grid, lane scrubbing and playhead-aware source placement.
+- [x] Timeline-focused compact workspace with persistent desktop timeline, zoom-aware ruler/grid, lane scrubbing, track-aware playhead placement, FIT/CENTER controls, scroll preservation and drag-edge auto-scroll.
 - [x] Pointer/touch clip move and frame-snapped trim grips; cross-video-layer moves with audio/video type validation.
 - [x] Spatial node canvas with visible typed routes, movable nodes, contextual properties, zoom, pan and fit.
 - [x] Typed graph connection creation, reconnection and removal, including port compatibility, occupied-input, duplicate-edge, clip-ownership and cycle validation.
 - [x] Graph mutations are provenance-tracked and undoable; evaluation follows actual edges and node insertion/removal preserves manually edited route topology.
 - [x] Deterministic Auto Montage creates source-linked editable clips with recipe metadata; new clean realisation is the default and append is explicit.
+- [x] Seeded montage batches produce 1–4 separately editable candidate realisations with deterministic candidate seeds, lineage metadata and atomic undo.
 - [x] Deterministic Auto Color recipes create editable clip-local graph operations with versioned style/seed metadata.
 - [ ] Viewer direct manipulation for clip transform handles.
-- [ ] Optional local audio-informed montage timing (beats/phrases/onsets) and broader procedural candidate batches.
+- [ ] Optional local audio-informed montage timing (beats/phrases/onsets), weighted source pools, transitions and event-aware cut planning.
 - [ ] Selective adoption of edits or nodes between realisations.
 
 **M2.1 exit:** create a variation from shared sources, make a different timeline edit, switch between the two, and compare them without losing either state. Core model coverage is in place; direct-browser acceptance of the realisation workflow remains to be completed.
@@ -72,7 +73,7 @@
 
 **M2.3 exit:** edit visual properties on one layer and see those properties apply in the program compositor; compare independent treatments across realisations; save/reopen without losing visual parameters. Model and runtime wiring tests are in place; browser acceptance using overlapping local image/video sources remains pending.
 
-**M2.4 complete (implementation):** the GRAPH panel is a spatial node editor over the canonical typed composition graph. Source, clip-local Color and output nodes use saved positions; port gestures create/reconnect routes; selected wires can be inspected and removed. Core commands validate media types, occupied inputs, clip ownership, duplicate edges and cycles, with provenance and undo/redo. Evaluation follows actual graph routes, and add/remove operations preserve manually edited topology. The responsive workstation now has five panel modes, including a focused TIMELINE view with playhead-aware source placement, lane scrubbing, frame-snapped move/trim and compatible cross-layer moves. Deterministic Auto Montage creates editable source-linked clips in a clean new realisation by default; Auto Color creates editable seeded Color nodes. Automated CI passes; direct browser/touch acceptance remains pending.
+**M2.4 complete (implementation):** the GRAPH panel is a spatial node editor over the canonical typed composition graph. Source, clip-local Color and output nodes use saved positions; port gestures create/reconnect routes; selected wires can be inspected and removed. Core commands validate media types, occupied inputs, clip ownership, duplicate edges and cycles, with provenance and undo/redo. Evaluation follows actual graph routes, and add/remove operations preserve manually edited topology. The responsive workstation now has five panel modes, including a viewport-filling compact TIMELINE view with track-aware playhead placement, lane scrubbing, FIT/CENTER, scroll preservation, drag-edge auto-scroll, frame-snapped move/trim and compatible cross-layer moves. GRAPH connection authoring is complete and validated by the project core. Deterministic Auto Montage creates editable source-linked clips in a clean new realisation by default and can generate 1–4 independent candidates from a reproducible seed batch; Auto Color creates editable seeded Color nodes. Automated CI passes; direct browser/touch acceptance remains pending.
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
