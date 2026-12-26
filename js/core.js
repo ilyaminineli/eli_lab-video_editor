@@ -5,28 +5,47 @@
   const TICKS_PER_SECOND = 141120000;
 
   function createId(prefix) {
-    const uuid = root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : null;
-    return uuid ? prefix + "_" + uuid : prefix + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    const uuid =
+      root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : null;
+    return uuid
+      ? prefix + "_" + uuid
+      : prefix +
+          "_" +
+          Date.now().toString(36) +
+          "_" +
+          Math.random().toString(36).slice(2, 10);
   }
 
   function secondsToTicks(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError("Time must be a finite, non-negative number of seconds.");
+    if (!Number.isFinite(seconds) || seconds < 0)
+      throw new RangeError(
+        "Time must be a finite, non-negative number of seconds.",
+      );
     return Math.round(seconds * TICKS_PER_SECOND);
   }
 
   function ticksToSeconds(ticks) {
-    if (!Number.isSafeInteger(ticks) || ticks < 0) throw new RangeError("Ticks must be a non-negative safe integer.");
+    if (!Number.isSafeInteger(ticks) || ticks < 0)
+      throw new RangeError("Ticks must be a non-negative safe integer.");
     return ticks / TICKS_PER_SECOND;
   }
 
   function frameDurationTicks(frameRate) {
     const numerator = frameRate.numerator;
     const denominator = frameRate.denominator;
-    if (!Number.isInteger(numerator) || numerator <= 0 || !Number.isInteger(denominator) || denominator <= 0) {
+    if (
+      !Number.isInteger(numerator) ||
+      numerator <= 0 ||
+      !Number.isInteger(denominator) ||
+      denominator <= 0
+    ) {
       throw new RangeError("Frame rate must be a positive rational number.");
     }
     const duration = (TICKS_PER_SECOND * denominator) / numerator;
-    if (!Number.isSafeInteger(duration)) throw new RangeError("The selected frame rate cannot be represented exactly in the project timebase.");
+    if (!Number.isSafeInteger(duration))
+      throw new RangeError(
+        "The selected frame rate cannot be represented exactly in the project timebase.",
+      );
     return duration;
   }
 
@@ -39,7 +58,9 @@
     const seconds = totalSeconds % 60;
     const minutes = Math.floor(totalSeconds / 60) % 60;
     const hours = Math.floor(totalSeconds / 3600);
-    return [hours, minutes, seconds, frames].map((part) => String(part).padStart(2, "0")).join(":");
+    return [hours, minutes, seconds, frames]
+      .map((part) => String(part).padStart(2, "0"))
+      .join(":");
   }
 
   function createProject(name) {
@@ -49,16 +70,23 @@
       id: createId("composition"),
       name: "Composition 01",
       graph: {
-        nodes: [{ id: outputNodeId, type: "output", version: 1, position: { x: 590, y: 180 } }],
+        nodes: [
+          {
+            id: outputNodeId,
+            type: "output",
+            version: 1,
+            position: { x: 590, y: 180 },
+          },
+        ],
         connections: [],
-        outputNodeId
+        outputNodeId,
       },
       timeline: {
         tracks: [
           { id: createId("track"), name: "Video 01", kind: "video", clips: [] },
-          { id: createId("track"), name: "Audio 01", kind: "audio", clips: [] }
-        ]
-      }
+          { id: createId("track"), name: "Audio 01", kind: "audio", clips: [] },
+        ],
+      },
     };
     const realisationId = createId("realisation");
     return {
@@ -70,39 +98,58 @@
       settings: {
         canvas: { width: 1920, height: 1080 },
         frameRate: { numerator: 30, denominator: 1 },
-        timebase: TICKS_PER_SECOND
+        timebase: TICKS_PER_SECOND,
       },
       assets: [],
       composition,
-      realisations: [{ id: realisationId, name: "REALISATION 01", composition, createdAt: now }],
+      realisations: [
+        {
+          id: realisationId,
+          name: "REALISATION 01",
+          composition,
+          createdAt: now,
+        },
+      ],
       activeRealisationId: realisationId,
       provenance: [],
-      editorState: { playheadTicks: 0 }
+      editorState: { playheadTicks: 0 },
     };
   }
 
   function migrateProjectDocument(project) {
-    if (!project || typeof project !== "object") throw new Error("Project file is not a JSON object.");
+    if (!project || typeof project !== "object")
+      throw new Error("Project file is not a JSON object.");
     if (project.schemaVersion === 1) {
       const realisationId = createId("realisation");
       const migrated = {
         ...project,
         schemaVersion: PROJECT_SCHEMA_VERSION,
-        realisations: [{
-          id: realisationId,
-          name: "REALISATION 01",
-          composition: project.composition,
-          createdAt: project.createdAt || new Date().toISOString()
-        }],
-        activeRealisationId: realisationId
+        realisations: [
+          {
+            id: realisationId,
+            name: "REALISATION 01",
+            composition: project.composition,
+            createdAt: project.createdAt || new Date().toISOString(),
+          },
+        ],
+        activeRealisationId: realisationId,
       };
       return migrated;
     }
     if (project.schemaVersion !== PROJECT_SCHEMA_VERSION) {
-      throw new Error("Unsupported project schema version: " + String(project.schemaVersion) + ".");
+      throw new Error(
+        "Unsupported project schema version: " +
+          String(project.schemaVersion) +
+          ".",
+      );
     }
-    if (!Array.isArray(project.realisations) || !project.activeRealisationId ||
-        !project.realisations.some((item) => item.id === project.activeRealisationId)) {
+    if (
+      !Array.isArray(project.realisations) ||
+      !project.activeRealisationId ||
+      !project.realisations.some(
+        (item) => item.id === project.activeRealisationId,
+      )
+    ) {
       throw new Error("Project file has an invalid realisation registry.");
     }
     return project;
@@ -112,15 +159,24 @@
     const project = migrateProjectDocument(input);
     return {
       ...project,
-      assets: project.assets.map((asset) => ({ ...asset, availability: "missing" })),
-      editorState: { ...project.editorState, selectedAssetId: undefined }
+      assets: project.assets.map((asset) => ({
+        ...asset,
+        availability: "missing",
+      })),
+      editorState: { ...project.editorState, selectedAssetId: undefined },
     };
   }
 
   function parseProjectDocument(raw) {
     const parsed = JSON.parse(raw);
     const project = migrateProjectDocument(parsed);
-    if (!project.id || !project.name || !project.composition || !Array.isArray(project.assets) || !Array.isArray(project.provenance)) {
+    if (
+      !project.id ||
+      !project.name ||
+      !project.composition ||
+      !Array.isArray(project.assets) ||
+      !Array.isArray(project.provenance)
+    ) {
       throw new Error("Project file is missing required project data.");
     }
     return normalizeProjectForReopen(project);
@@ -130,9 +186,14 @@
     const errors = [];
     const nodeById = new Map();
     const portTypes = (node, direction) => {
-      if (node.type === "source") return direction === "output" ? { media: node.mediaType === "audio" ? "audio" : "video" } : {};
-      if (node.type === "color-adjust") return direction === "input" ? { video: "video" } : { video: "video" };
-      if (node.type === "output") return direction === "input" ? { video: "video", audio: "audio" } : {};
+      if (node.type === "source")
+        return direction === "output"
+          ? { media: node.mediaType === "audio" ? "audio" : "video" }
+          : {};
+      if (node.type === "color-adjust")
+        return direction === "input" ? { video: "video" } : { video: "video" };
+      if (node.type === "output")
+        return direction === "input" ? { video: "video", audio: "audio" } : {};
       return {};
     };
     for (const node of graph.nodes) {
@@ -141,28 +202,42 @@
       if (node.type === "color-adjust") {
         const p = node.parameters || {};
         for (const key of ["brightness", "contrast", "saturation", "hue"]) {
-          if (!Number.isFinite(p[key])) errors.push("Color node has an invalid " + key + " parameter: " + node.id);
+          if (!Number.isFinite(p[key]))
+            errors.push(
+              "Color node has an invalid " + key + " parameter: " + node.id,
+            );
         }
       }
     }
     const output = nodeById.get(graph.outputNodeId);
-    if (!output || output.type !== "output") errors.push("Graph output node is missing or invalid.");
+    if (!output || output.type !== "output")
+      errors.push("Graph output node is missing or invalid.");
     const seenEdges = new Set();
     const seenEdgeIds = new Set();
     const incomingCounts = new Map();
     const outgoingCounts = new Map();
     const sourceClipBranches = new Map();
     const adjacency = new Map();
-    const clips = timeline && Array.isArray(timeline.tracks)
-      ? timeline.tracks.flatMap((track) => track.clips || [])
-      : null;
+    const clips =
+      timeline && Array.isArray(timeline.tracks)
+        ? timeline.tracks.flatMap((track) => track.clips || [])
+        : null;
     for (const edge of graph.connections) {
-      if (!edge.id || seenEdgeIds.has(edge.id)) errors.push("Duplicate or missing connection id: " + String(edge.id));
+      if (!edge.id || seenEdgeIds.has(edge.id))
+        errors.push("Duplicate or missing connection id: " + String(edge.id));
       seenEdgeIds.add(edge.id);
       const source = nodeById.get(edge.from.nodeId);
       const target = nodeById.get(edge.to.nodeId);
-      const edgeKey = edge.from.nodeId + ":" + edge.from.portId + "->" + edge.to.nodeId + ":" + edge.to.portId;
-      if (seenEdges.has(edgeKey)) errors.push("Duplicate connection: " + edgeKey);
+      const edgeKey =
+        edge.from.nodeId +
+        ":" +
+        edge.from.portId +
+        "->" +
+        edge.to.nodeId +
+        ":" +
+        edge.to.portId;
+      if (seenEdges.has(edgeKey))
+        errors.push("Duplicate connection: " + edgeKey);
       seenEdges.add(edgeKey);
       if (!source || !target) {
         errors.push("Connection references a missing node: " + edge.id);
@@ -174,25 +249,52 @@
         errors.push("Connection port type mismatch: " + edge.id);
         continue;
       }
-      if (target.type === "output" && source.type !== "source" && source.type !== "color-adjust") {
+      if (
+        target.type === "output" &&
+        source.type !== "source" &&
+        source.type !== "color-adjust"
+      ) {
         errors.push("Unsupported output connection: " + edge.id);
         continue;
       }
-      if (source.type === "color-adjust" && target.type !== "color-adjust" && target.type !== "output") {
+      if (
+        source.type === "color-adjust" &&
+        target.type !== "color-adjust" &&
+        target.type !== "output"
+      ) {
         errors.push("Unsupported processing connection: " + edge.id);
         continue;
       }
-      if (source.type === "source" && target.type !== "color-adjust" && target.type !== "output") {
+      if (
+        source.type === "source" &&
+        target.type !== "color-adjust" &&
+        target.type !== "output"
+      ) {
         errors.push("Unsupported source connection: " + edge.id);
         continue;
       }
-      if (source.type === "color-adjust" && target.type === "color-adjust" && source.clipId !== target.clipId) {
-        errors.push("Clip-local processing nodes cannot connect across clips: " + edge.id);
+      if (
+        source.type === "color-adjust" &&
+        target.type === "color-adjust" &&
+        source.clipId !== target.clipId
+      ) {
+        errors.push(
+          "Clip-local processing nodes cannot connect across clips: " + edge.id,
+        );
       }
-      if (clips && target.type === "color-adjust" && !clips.some((clip) =>
-        clip.id === target.clipId && clip.sourceNodeId === source.id
-      ) && source.type === "source") {
-        errors.push("Source connection does not belong to the processing node's clip: " + edge.id);
+      if (
+        clips &&
+        target.type === "color-adjust" &&
+        !clips.some(
+          (clip) =>
+            clip.id === target.clipId && clip.sourceNodeId === source.id,
+        ) &&
+        source.type === "source"
+      ) {
+        errors.push(
+          "Source connection does not belong to the processing node's clip: " +
+            edge.id,
+        );
       }
       const inputKey = target.id + ":" + edge.to.portId;
       incomingCounts.set(inputKey, (incomingCounts.get(inputKey) || 0) + 1);
@@ -202,13 +304,22 @@
       const outputKey = source.id + ":" + edge.from.portId;
       outgoingCounts.set(outputKey, (outgoingCounts.get(outputKey) || 0) + 1);
       if (source.type === "color-adjust" && outgoingCounts.get(outputKey) > 1) {
-        errors.push("Processing node output can feed only one downstream node: " + outputKey);
+        errors.push(
+          "Processing node output can feed only one downstream node: " +
+            outputKey,
+        );
       }
       if (source.type === "source" && target.type === "color-adjust") {
         const branchKey = source.id + ":" + target.clipId;
-        sourceClipBranches.set(branchKey, (sourceClipBranches.get(branchKey) || 0) + 1);
+        sourceClipBranches.set(
+          branchKey,
+          (sourceClipBranches.get(branchKey) || 0) + 1,
+        );
         if (sourceClipBranches.get(branchKey) > 1) {
-          errors.push("A source can feed only one first processing node per clip: " + branchKey);
+          errors.push(
+            "A source can feed only one first processing node per clip: " +
+              branchKey,
+          );
         }
       }
       const outgoing = adjacency.get(source.id) || [];
@@ -218,7 +329,10 @@
     const visiting = new Set();
     const visited = new Set();
     function walk(nodeId) {
-      if (visiting.has(nodeId)) { errors.push("Graph contains a cycle at node: " + nodeId); return; }
+      if (visiting.has(nodeId)) {
+        errors.push("Graph contains a cycle at node: " + nodeId);
+        return;
+      }
       if (visited.has(nodeId)) return;
       visiting.add(nodeId);
       for (const next of adjacency.get(nodeId) || []) walk(next);
@@ -233,13 +347,24 @@
     return {
       id: "edge_" + source.id,
       from: { nodeId: source.id, portId: "media" },
-      to: { nodeId: outputNodeId, portId: source.mediaType === "audio" ? "audio" : "video" }
+      to: {
+        nodeId: outputNodeId,
+        portId: source.mediaType === "audio" ? "audio" : "video",
+      },
     };
   }
 
-  function makeProvenanceRecord(project, operationType, inputEntityIds, outputEntityIds, parametersSnapshot) {
+  function makeProvenanceRecord(
+    project,
+    operationType,
+    inputEntityIds,
+    outputEntityIds,
+    parametersSnapshot,
+  ) {
     const parentRecordIds = project.provenance
-      .filter((record) => record.outputEntityIds.some((id) => inputEntityIds.includes(id)))
+      .filter((record) =>
+        record.outputEntityIds.some((id) => inputEntityIds.includes(id)),
+      )
       .map((record) => record.id);
     return {
       id: createId("provenance"),
@@ -250,24 +375,38 @@
       parametersSnapshot,
       author: "user",
       timestamp: new Date().toISOString(),
-      parentRecordIds
+      parentRecordIds,
     };
   }
 
   function touch(project, patch) {
     const next = { ...project, ...patch, updatedAt: new Date().toISOString() };
-    if (Array.isArray(next.realisations) && next.activeRealisationId && next.composition) {
+    if (
+      Array.isArray(next.realisations) &&
+      next.activeRealisationId &&
+      next.composition
+    ) {
       next.realisations = next.realisations.map((item) =>
-        item.id === next.activeRealisationId ? { ...item, composition: next.composition } : item
+        item.id === next.activeRealisationId
+          ? { ...item, composition: next.composition }
+          : item,
       );
     }
     return next;
   }
 
   function cloneCompositionForRealisation(composition) {
-    const nodeIds = new Map(composition.graph.nodes.map((node) => [node.id, createId("node")]));
-    const trackIds = new Map(composition.timeline.tracks.map((track) => [track.id, createId("track")]));
-    const clipIds = new Map(composition.timeline.tracks.flatMap((track) => track.clips.map((clip) => [clip.id, createId("clip")])));
+    const nodeIds = new Map(
+      composition.graph.nodes.map((node) => [node.id, createId("node")]),
+    );
+    const trackIds = new Map(
+      composition.timeline.tracks.map((track) => [track.id, createId("track")]),
+    );
+    const clipIds = new Map(
+      composition.timeline.tracks.flatMap((track) =>
+        track.clips.map((clip) => [clip.id, createId("clip")]),
+      ),
+    );
     return {
       ...composition,
       id: createId("composition"),
@@ -275,13 +414,20 @@
       graph: {
         ...composition.graph,
         outputNodeId: nodeIds.get(composition.graph.outputNodeId),
-        nodes: composition.graph.nodes.map((node) => ({ ...node, id: nodeIds.get(node.id), clipId: node.clipId ? clipIds.get(node.clipId) || node.clipId : undefined, position: { ...node.position } })),
+        nodes: composition.graph.nodes.map((node) => ({
+          ...node,
+          id: nodeIds.get(node.id),
+          clipId: node.clipId
+            ? clipIds.get(node.clipId) || node.clipId
+            : undefined,
+          position: { ...node.position },
+        })),
         connections: composition.graph.connections.map((edge) => ({
           ...edge,
           id: createId("edge"),
           from: { ...edge.from, nodeId: nodeIds.get(edge.from.nodeId) },
-          to: { ...edge.to, nodeId: nodeIds.get(edge.to.nodeId) }
-        }))
+          to: { ...edge.to, nodeId: nodeIds.get(edge.to.nodeId) },
+        })),
       },
       timeline: {
         tracks: composition.timeline.tracks.map((track) => ({
@@ -291,42 +437,60 @@
             ...clip,
             id: clipIds.get(clip.id),
             sourceNodeId: nodeIds.get(clip.sourceNodeId),
-            playbackRate: { ...clip.playbackRate }
-          }))
-        }))
-      }
+            playbackRate: { ...clip.playbackRate },
+          })),
+        })),
+      },
     };
   }
 
-  function updateClip(project, clipId, update, operationType, parametersSnapshot) {
+  function updateClip(
+    project,
+    clipId,
+    update,
+    operationType,
+    parametersSnapshot,
+  ) {
     let found = false;
     const tracks = project.composition.timeline.tracks.map((track) => ({
       ...track,
-      clips: track.clips.map((clip) => {
-        if (clip.id !== clipId) return clip;
-        found = true;
-        return update(clip);
-      }).sort((a, b) => a.startTicks - b.startTicks)
+      clips: track.clips
+        .map((clip) => {
+          if (clip.id !== clipId) return clip;
+          found = true;
+          return update(clip);
+        })
+        .sort((a, b) => a.startTicks - b.startTicks),
     }));
     if (!found) throw new Error("Timeline clip does not exist.");
-    const record = makeProvenanceRecord(project, operationType, [clipId], [clipId], parametersSnapshot);
+    const record = makeProvenanceRecord(
+      project,
+      operationType,
+      [clipId],
+      [clipId],
+      parametersSnapshot,
+    );
     return touch(project, {
       composition: { ...project.composition, timeline: { tracks } },
-      provenance: [...project.provenance, record]
+      provenance: [...project.provenance, record],
     });
   }
 
   const MONTAGE_STYLES = Object.freeze({
     steady: Object.freeze({ minSeconds: 3, maxSeconds: 6, label: "STEADY" }),
-    balanced: Object.freeze({ minSeconds: 1.5, maxSeconds: 4, label: "BALANCED" }),
+    balanced: Object.freeze({
+      minSeconds: 1.5,
+      maxSeconds: 4,
+      label: "BALANCED",
+    }),
     rapid: Object.freeze({ minSeconds: 0.75, maxSeconds: 2, label: "RAPID" }),
-    long: Object.freeze({ minSeconds: 6, maxSeconds: 10, label: "LONG" })
+    long: Object.freeze({ minSeconds: 6, maxSeconds: 10, label: "LONG" }),
   });
 
   function seededRandom(seed) {
     let state = seed >>> 0;
     return function nextRandom() {
-      state = (state + 0x6D2B79F5) >>> 0;
+      state = (state + 0x6d2b79f5) >>> 0;
       let value = state;
       value = Math.imul(value ^ (value >>> 15), value | 1);
       value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
@@ -338,12 +502,16 @@
     if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
       throw new RangeError("Montage seed must be an unsigned 32-bit integer.");
     }
-    if (!Number.isInteger(candidateIndex) || candidateIndex < 0 || candidateIndex > 3) {
+    if (
+      !Number.isInteger(candidateIndex) ||
+      candidateIndex < 0 ||
+      candidateIndex > 3
+    ) {
       throw new RangeError("Montage candidate index must be between 0 and 3.");
     }
     if (candidateIndex === 0) return seed;
     const token = "eli_lab:auto-montage:v1:candidate:" + candidateIndex;
-    let hash = (seed ^ 0x811C9DC5) >>> 0;
+    let hash = (seed ^ 0x811c9dc5) >>> 0;
     for (let index = 0; index < token.length; index += 1) {
       hash ^= token.charCodeAt(index);
       hash = Math.imul(hash, 0x01000193) >>> 0;
@@ -353,27 +521,44 @@
 
   const AUTO_COLOR_STYLES = Object.freeze({
     "warm-memory": Object.freeze({
-      brightness: [0.98, 1.05], contrast: [1.02, 1.16], saturation: [0.88, 1.08], hue: [5, 18]
+      brightness: [0.98, 1.05],
+      contrast: [1.02, 1.16],
+      saturation: [0.88, 1.08],
+      hue: [5, 18],
     }),
     "cool-signal": Object.freeze({
-      brightness: [0.96, 1.04], contrast: [1.06, 1.22], saturation: [0.84, 1.06], hue: [-22, -6]
+      brightness: [0.96, 1.04],
+      contrast: [1.06, 1.22],
+      saturation: [0.84, 1.06],
+      hue: [-22, -6],
     }),
     "mono-study": Object.freeze({
-      brightness: [0.94, 1.06], contrast: [0.92, 1.24], saturation: [0, 0], hue: [0, 0]
+      brightness: [0.94, 1.06],
+      contrast: [0.92, 1.24],
+      saturation: [0, 0],
+      hue: [0, 0],
     }),
     "high-energy": Object.freeze({
-      brightness: [0.98, 1.08], contrast: [1.12, 1.38], saturation: [1.12, 1.55], hue: [-12, 12]
+      brightness: [0.98, 1.08],
+      contrast: [1.12, 1.38],
+      saturation: [1.12, 1.55],
+      hue: [-12, 12],
     }),
     "soft-document": Object.freeze({
-      brightness: [1.01, 1.08], contrast: [0.88, 1.02], saturation: [0.78, 0.96], hue: [-4, 6]
-    })
+      brightness: [1.01, 1.08],
+      contrast: [0.88, 1.02],
+      saturation: [0.78, 0.96],
+      hue: [-4, 6],
+    }),
   });
 
   function generateAutoColorParameters(style, seed) {
     const recipe = AUTO_COLOR_STYLES[style];
     if (!recipe) throw new Error("Unsupported auto color recipe: " + style);
     if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
-      throw new RangeError("Auto color seed must be an unsigned 32-bit integer.");
+      throw new RangeError(
+        "Auto color seed must be an unsigned 32-bit integer.",
+      );
     }
     const random = seededRandom(seed);
     const sample = ([min, max]) => min + random() * (max - min);
@@ -382,7 +567,7 @@
       brightness: rounded(sample(recipe.brightness)),
       contrast: rounded(sample(recipe.contrast)),
       saturation: rounded(sample(recipe.saturation)),
-      hue: rounded(sample(recipe.hue))
+      hue: rounded(sample(recipe.hue)),
     };
   }
 
@@ -394,77 +579,129 @@
     const frameTicks = settings.frameTicks;
     const targetDurationTicks = settings.targetDurationTicks;
     const seed = settings.seed;
-    if (!Number.isSafeInteger(frameTicks) || frameTicks <= 0) throw new RangeError("Montage frame duration must be a positive integer.");
-    if (!Number.isSafeInteger(targetDurationTicks) || targetDurationTicks < frameTicks || targetDurationTicks > secondsToTicks(600)) {
-      throw new RangeError("Montage target duration must be between one frame and 600 seconds.");
+    if (!Number.isSafeInteger(frameTicks) || frameTicks <= 0)
+      throw new RangeError(
+        "Montage frame duration must be a positive integer.",
+      );
+    if (
+      !Number.isSafeInteger(targetDurationTicks) ||
+      targetDurationTicks < frameTicks ||
+      targetDurationTicks > secondsToTicks(600)
+    ) {
+      throw new RangeError(
+        "Montage target duration must be between one frame and 600 seconds.",
+      );
     }
-    if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) throw new RangeError("Montage seed must be an unsigned 32-bit integer.");
-    const eligible = (assets || []).filter((asset) =>
-      asset && (asset.kind === "video" || asset.kind === "image")
+    if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295)
+      throw new RangeError("Montage seed must be an unsigned 32-bit integer.");
+    const eligible = (assets || []).filter(
+      (asset) => asset && (asset.kind === "video" || asset.kind === "image"),
     );
-    if (!eligible.length) throw new Error("Auto montage requires at least one video or still-image source.");
+    if (!eligible.length)
+      throw new Error(
+        "Auto montage requires at least one video or still-image source.",
+      );
     const random = seededRandom(seed);
     const targetFrames = Math.floor(targetDurationTicks / frameTicks);
-    const minFrames = Math.max(1, Math.ceil(secondsToTicks(range.minSeconds) / frameTicks));
-    const maxFrames = Math.max(minFrames, Math.floor(secondsToTicks(range.maxSeconds) / frameTicks));
+    const minFrames = Math.max(
+      1,
+      Math.ceil(secondsToTicks(range.minSeconds) / frameTicks),
+    );
+    const maxFrames = Math.max(
+      minFrames,
+      Math.floor(secondsToTicks(range.maxSeconds) / frameTicks),
+    );
     const placements = [];
     let cursorFrames = 0;
     let previousAssetId = null;
     while (cursorFrames < targetFrames && placements.length < 256) {
-      const candidates = eligible.length > 1
-        ? eligible.filter((asset) => asset.id !== previousAssetId)
-        : eligible;
+      const candidates =
+        eligible.length > 1
+          ? eligible.filter((asset) => asset.id !== previousAssetId)
+          : eligible;
       const asset = candidates[Math.floor(random() * candidates.length)];
       const remainingFrames = targetFrames - cursorFrames;
-      const desiredFrames = minFrames + Math.floor(random() * (maxFrames - minFrames + 1));
+      const desiredFrames =
+        minFrames + Math.floor(random() * (maxFrames - minFrames + 1));
       let availableFrames = Infinity;
       if (asset.kind === "video") {
-        const sourceDuration = Number.isSafeInteger(asset.metadata && asset.metadata.durationTicks) && asset.metadata.durationTicks > 0
-          ? asset.metadata.durationTicks
-          : secondsToTicks(5);
+        const sourceDuration =
+          Number.isSafeInteger(
+            asset.metadata && asset.metadata.durationTicks,
+          ) && asset.metadata.durationTicks > 0
+            ? asset.metadata.durationTicks
+            : secondsToTicks(5);
         availableFrames = Math.floor(sourceDuration / frameTicks);
       }
-      const clipFrames = Math.min(remainingFrames, desiredFrames, availableFrames);
+      const clipFrames = Math.min(
+        remainingFrames,
+        desiredFrames,
+        availableFrames,
+      );
       if (!Number.isFinite(clipFrames) || clipFrames < 1) {
-        throw new Error("A selected video source is shorter than one project frame.");
+        throw new Error(
+          "A selected video source is shorter than one project frame.",
+        );
       }
       const durationTicks = clipFrames * frameTicks;
-      const sourceInFrames = asset.kind === "video" && availableFrames > clipFrames
-        ? Math.floor(random() * (availableFrames - clipFrames + 1))
-        : 0;
+      const sourceInFrames =
+        asset.kind === "video" && availableFrames > clipFrames
+          ? Math.floor(random() * (availableFrames - clipFrames + 1))
+          : 0;
       const sourceInTicks = sourceInFrames * frameTicks;
       placements.push({
         assetId: asset.id,
         startTicks: cursorFrames * frameTicks,
         durationTicks,
         sourceInTicks,
-        sourceOutTicks: sourceInTicks + durationTicks
+        sourceOutTicks: sourceInTicks + durationTicks,
       });
       cursorFrames += clipFrames;
       previousAssetId = asset.id;
     }
-    if (cursorFrames < targetFrames) throw new Error("Auto montage exceeded the safe 256-clip generation limit.");
+    if (cursorFrames < targetFrames)
+      throw new Error(
+        "Auto montage exceeded the safe 256-clip generation limit.",
+      );
     return placements;
   }
 
   function reduceProject(project, command) {
     switch (command.type) {
       case "add-asset": {
-        if (project.assets.some((asset) => asset.id === command.asset.id)) throw new Error("Asset already exists.");
-        if (command.sourceNode.assetId !== command.asset.id) throw new Error("Source node does not reference the imported asset.");
+        if (project.assets.some((asset) => asset.id === command.asset.id))
+          throw new Error("Asset already exists.");
+        if (command.sourceNode.assetId !== command.asset.id)
+          throw new Error("Source node does not reference the imported asset.");
         const graph = {
           ...project.composition.graph,
           nodes: [...project.composition.graph.nodes, command.sourceNode],
-          connections: [...project.composition.graph.connections, createSourceConnection(command.sourceNode, project.composition.graph.outputNodeId)]
+          connections: [
+            ...project.composition.graph.connections,
+            createSourceConnection(
+              command.sourceNode,
+              project.composition.graph.outputNodeId,
+            ),
+          ],
         };
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
-        const record = makeProvenanceRecord(project, "import-source", [], [command.asset.id], { kind: command.asset.kind, fileName: command.asset.displayName });
+        const record = makeProvenanceRecord(
+          project,
+          "import-source",
+          [],
+          [command.asset.id],
+          { kind: command.asset.kind, fileName: command.asset.displayName },
+        );
         return touch(project, {
           assets: [...project.assets, command.asset],
           composition: { ...project.composition, graph },
           provenance: [...project.provenance, record],
-          editorState: { ...project.editorState, selectedAssetId: command.asset.id, selectedClipId: undefined }
+          editorState: {
+            ...project.editorState,
+            selectedAssetId: command.asset.id,
+            selectedClipId: undefined,
+          },
         });
       }
       case "relink-asset": {
@@ -472,52 +709,121 @@
         const assets = project.assets.map((asset) => {
           if (asset.id !== command.assetId) return asset;
           found = true;
-          return { ...asset, sourceReference: command.sourceReference, metadata: command.metadata, availability: "available" };
+          return {
+            ...asset,
+            sourceReference: command.sourceReference,
+            metadata: command.metadata,
+            availability: "available",
+          };
         });
         if (!found) throw new Error("Asset to relink does not exist.");
-        const record = makeProvenanceRecord(project, "relink-source", [command.assetId], [command.assetId], { fileName: command.sourceReference.fileName });
-        return touch(project, { assets, provenance: [...project.provenance, record] });
+        const record = makeProvenanceRecord(
+          project,
+          "relink-source",
+          [command.assetId],
+          [command.assetId],
+          { fileName: command.sourceReference.fileName },
+        );
+        return touch(project, {
+          assets,
+          provenance: [...project.provenance, record],
+        });
       }
       case "add-clip": {
-        const track = project.composition.timeline.tracks.find((item) => item.id === command.trackId);
+        const track = project.composition.timeline.tracks.find(
+          (item) => item.id === command.trackId,
+        );
         if (!track) throw new Error("Timeline track does not exist.");
-        const asset = project.assets.find((item) => item.id === command.clip.assetId);
+        const asset = project.assets.find(
+          (item) => item.id === command.clip.assetId,
+        );
         if (!asset) throw new Error("Clip asset does not exist.");
-        const node = project.composition.graph.nodes.find((item) => item.id === command.clip.sourceNodeId);
-        if (!node || node.type !== "source" || node.assetId !== asset.id) throw new Error("Clip source node is invalid.");
-        if ((asset.kind === "audio") !== (track.kind === "audio")) throw new Error("Asset kind does not match the selected track.");
-        if (command.clip.durationTicks <= 0 || command.clip.startTicks < 0) throw new Error("Clip timing must be positive.");
-        const tracks = project.composition.timeline.tracks.map((item) => item.id === track.id
-          ? { ...item, clips: [...item.clips, command.clip].sort((a, b) => a.startTicks - b.startTicks) }
-          : item);
-        const record = makeProvenanceRecord(project, "place-clip", [asset.id, node.id], [command.clip.id], {
-          trackId: track.id, startTicks: command.clip.startTicks, durationTicks: command.clip.durationTicks
-        });
+        const node = project.composition.graph.nodes.find(
+          (item) => item.id === command.clip.sourceNodeId,
+        );
+        if (!node || node.type !== "source" || node.assetId !== asset.id)
+          throw new Error("Clip source node is invalid.");
+        if ((asset.kind === "audio") !== (track.kind === "audio"))
+          throw new Error("Asset kind does not match the selected track.");
+        if (command.clip.durationTicks <= 0 || command.clip.startTicks < 0)
+          throw new Error("Clip timing must be positive.");
+        const tracks = project.composition.timeline.tracks.map((item) =>
+          item.id === track.id
+            ? {
+                ...item,
+                clips: [...item.clips, command.clip].sort(
+                  (a, b) => a.startTicks - b.startTicks,
+                ),
+              }
+            : item,
+        );
+        const record = makeProvenanceRecord(
+          project,
+          "place-clip",
+          [asset.id, node.id],
+          [command.clip.id],
+          {
+            trackId: track.id,
+            startTicks: command.clip.startTicks,
+            durationTicks: command.clip.durationTicks,
+          },
+        );
         return touch(project, {
           composition: { ...project.composition, timeline: { tracks } },
           provenance: [...project.provenance, record],
-          editorState: { ...project.editorState, selectedAssetId: asset.id, selectedClipId: command.clip.id }
+          editorState: {
+            ...project.editorState,
+            selectedAssetId: asset.id,
+            selectedClipId: command.clip.id,
+          },
         });
       }
       case "generate-auto-montage": {
         const createRealisation = command.createRealisation !== false;
-        const candidateCount = command.candidateCount === undefined ? 1 : command.candidateCount;
-        if (!Number.isInteger(candidateCount) || candidateCount < 1 || candidateCount > 4) {
-          throw new Error("Auto montage candidate count must be between 1 and 4.");
+        const candidateCount =
+          command.candidateCount === undefined ? 1 : command.candidateCount;
+        if (
+          !Number.isInteger(candidateCount) ||
+          candidateCount < 1 ||
+          candidateCount > 4
+        ) {
+          throw new Error(
+            "Auto montage candidate count must be between 1 and 4.",
+          );
         }
         if (candidateCount > 1 && !createRealisation) {
-          throw new Error("Multiple montage candidates require separate realisations so each cut remains independently editable.");
+          throw new Error(
+            "Multiple montage candidates require separate realisations so each cut remains independently editable.",
+          );
         }
 
-        const ids = Array.isArray(command.assetIds) ? [...new Set(command.assetIds)] : [];
-        if (!ids.length || ids.length > 128) throw new Error("Choose between 1 and 128 visual source assets for auto montage.");
-        const selectedAssets = ids.map((id) => project.assets.find((asset) => asset.id === id));
-        if (selectedAssets.some((asset) => !asset)) throw new Error("An auto montage source asset no longer exists.");
-        if (selectedAssets.some((asset) => asset.kind !== "video" && asset.kind !== "image")) {
-          throw new Error("Auto montage currently accepts video and still-image sources only.");
+        const ids = Array.isArray(command.assetIds)
+          ? [...new Set(command.assetIds)]
+          : [];
+        if (!ids.length || ids.length > 128)
+          throw new Error(
+            "Choose between 1 and 128 visual source assets for auto montage.",
+          );
+        const selectedAssets = ids.map((id) =>
+          project.assets.find((asset) => asset.id === id),
+        );
+        if (selectedAssets.some((asset) => !asset))
+          throw new Error("An auto montage source asset no longer exists.");
+        if (
+          selectedAssets.some(
+            (asset) => asset.kind !== "video" && asset.kind !== "image",
+          )
+        ) {
+          throw new Error(
+            "Auto montage currently accepts video and still-image sources only.",
+          );
         }
-        if (selectedAssets.some((asset) => asset.availability !== "available")) {
-          throw new Error("Auto montage cannot use missing or offline source assets. Relink them first.");
+        if (
+          selectedAssets.some((asset) => asset.availability !== "available")
+        ) {
+          throw new Error(
+            "Auto montage cannot use missing or offline source assets. Relink them first.",
+          );
         }
         const frameTicks = frameDurationTicks(project.settings.frameRate);
         const runId = command.runId || createId("generation");
@@ -529,13 +835,20 @@
         let firstGeneratedClip = null;
         let totalGeneratedClipCount = 0;
 
-        for (let candidateIndex = 0; candidateIndex < candidateCount; candidateIndex += 1) {
-          const candidateSeed = deriveMontageCandidateSeed(batchSeed, candidateIndex);
+        for (
+          let candidateIndex = 0;
+          candidateIndex < candidateCount;
+          candidateIndex += 1
+        ) {
+          const candidateSeed = deriveMontageCandidateSeed(
+            batchSeed,
+            candidateIndex,
+          );
           const plan = generateMontagePlan(selectedAssets, {
             frameTicks,
             targetDurationTicks: command.targetDurationTicks,
             seed: candidateSeed,
-            style: command.style
+            style: command.style,
           });
 
           let composition = project.composition;
@@ -545,8 +858,8 @@
 
           if (createRealisation) {
             const cloned = cloneCompositionForRealisation(project.composition);
-            const sourceAndOutputNodes = cloned.graph.nodes.filter((node) =>
-              node.type === "source" || node.type === "output"
+            const sourceAndOutputNodes = cloned.graph.nodes.filter(
+              (node) => node.type === "source" || node.type === "output",
             );
             composition = {
               ...cloned,
@@ -555,53 +868,99 @@
                 nodes: sourceAndOutputNodes,
                 connections: sourceAndOutputNodes
                   .filter((node) => node.type === "source")
-                  .map((node) => createSourceConnection(node, cloned.graph.outputNodeId))
+                  .map((node) =>
+                    createSourceConnection(node, cloned.graph.outputNodeId),
+                  ),
               },
               timeline: {
-                tracks: cloned.timeline.tracks.map((item) => ({ ...item, clips: [] }))
-              }
+                tracks: cloned.timeline.tracks.map((item) => ({
+                  ...item,
+                  clips: [],
+                })),
+              },
             };
 
             let sequence = project.realisations.length + candidateIndex + 1;
-            const candidateLabel = candidateCount > 1
-              ? " · CANDIDATE " + String(candidateIndex + 1).padStart(2, "0")
-              : "";
-            name = "AUTO MONTAGE " + String(sequence).padStart(2, "0") + candidateLabel;
-            while (realisations.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+            const candidateLabel =
+              candidateCount > 1
+                ? " · CANDIDATE " + String(candidateIndex + 1).padStart(2, "0")
+                : "";
+            name =
+              "AUTO MONTAGE " +
+              String(sequence).padStart(2, "0") +
+              candidateLabel;
+            while (
+              realisations.some(
+                (item) => item.name.toLowerCase() === name.toLowerCase(),
+              )
+            ) {
               sequence += 1;
-              name = "AUTO MONTAGE " + String(sequence).padStart(2, "0") + candidateLabel;
+              name =
+                "AUTO MONTAGE " +
+                String(sequence).padStart(2, "0") +
+                candidateLabel;
             }
             composition = { ...composition, name };
             realisationId = createId("realisation");
-            provenance.push(makeProvenanceRecord(project, "create-realisation",
-              [project.composition.id], [realisationId], {
-                sourceRealisationId: project.activeRealisationId,
-                name,
-                generatorId: "auto-montage",
-                runId,
-                candidateIndex,
-                candidateCount,
-                batchSeed,
-                candidateSeed
-              }));
-            const videoTracks = composition.timeline.tracks.filter((item) => item.kind === "video");
-            const index = Number.isInteger(command.videoTrackIndex) ? command.videoTrackIndex : 0;
+            provenance.push(
+              makeProvenanceRecord(
+                project,
+                "create-realisation",
+                [project.composition.id],
+                [realisationId],
+                {
+                  sourceRealisationId: project.activeRealisationId,
+                  name,
+                  generatorId: "auto-montage",
+                  runId,
+                  candidateIndex,
+                  candidateCount,
+                  batchSeed,
+                  candidateSeed,
+                },
+              ),
+            );
+            const videoTracks = composition.timeline.tracks.filter(
+              (item) => item.kind === "video",
+            );
+            const index = Number.isInteger(command.videoTrackIndex)
+              ? command.videoTrackIndex
+              : 0;
             track = videoTracks[index];
           } else {
-            track = composition.timeline.tracks.find((item) => item.id === command.trackId);
+            track = composition.timeline.tracks.find(
+              (item) => item.id === command.trackId,
+            );
           }
-          if (!track || track.kind !== "video") throw new Error("Auto montage requires a video track.");
+          if (!track || track.kind !== "video")
+            throw new Error("Auto montage requires a video track.");
 
-          const baseStartTicks = createRealisation ? 0 : appendStartTicks(track);
-          const sourceNodes = new Map(composition.graph.nodes
-            .filter((node) => node.type === "source")
-            .map((node) => [node.assetId, node]));
+          const baseStartTicks = createRealisation
+            ? 0
+            : appendStartTicks(track);
+          const sourceNodes = new Map(
+            composition.graph.nodes
+              .filter((node) => node.type === "source")
+              .map((node) => [node.assetId, node]),
+          );
           const clips = plan.map((placement, index) => {
-            const asset = selectedAssets.find((item) => item.id === placement.assetId);
+            const asset = selectedAssets.find(
+              (item) => item.id === placement.assetId,
+            );
             const source = sourceNodes.get(asset.id);
-            if (!source) throw new Error("Auto montage source node is missing for " + asset.displayName + ".");
+            if (!source)
+              throw new Error(
+                "Auto montage source node is missing for " +
+                  asset.displayName +
+                  ".",
+              );
             return {
-              ...createClip(asset.id, source.id, baseStartTicks + placement.startTicks, placement.durationTicks),
+              ...createClip(
+                asset.id,
+                source.id,
+                baseStartTicks + placement.startTicks,
+                placement.durationTicks,
+              ),
               sourceInTicks: placement.sourceInTicks,
               sourceOutTicks: placement.sourceOutTicks,
               generation: {
@@ -614,16 +973,27 @@
                 candidateCount,
                 style: command.style || "balanced",
                 sequenceIndex: index,
-                targetDurationTicks: command.targetDurationTicks
-              }
+                targetDurationTicks: command.targetDurationTicks,
+              },
             };
           });
-          const tracks = composition.timeline.tracks.map((item) => item.id === track.id
-            ? { ...item, clips: [...item.clips, ...clips].sort((left, right) => left.startTicks - right.startTicks) }
-            : item);
+          const tracks = composition.timeline.tracks.map((item) =>
+            item.id === track.id
+              ? {
+                  ...item,
+                  clips: [...item.clips, ...clips].sort(
+                    (left, right) => left.startTicks - right.startTicks,
+                  ),
+                }
+              : item,
+          );
           const nextComposition = { ...composition, timeline: { tracks } };
-          const record = makeProvenanceRecord(project, "generate-auto-montage",
-            selectedAssets.map((asset) => asset.id), clips.map((clip) => clip.id), {
+          const record = makeProvenanceRecord(
+            project,
+            "generate-auto-montage",
+            selectedAssets.map((asset) => asset.id),
+            clips.map((clip) => clip.id),
+            {
               runId,
               seed: candidateSeed,
               batchSeed,
@@ -636,8 +1006,9 @@
               generatedClipCount: clips.length,
               trackId: track.id,
               createRealisation,
-              realisationId: createRealisation ? realisationId : undefined
-            });
+              realisationId: createRealisation ? realisationId : undefined,
+            },
+          );
           provenance.push(record);
           totalGeneratedClipCount += clips.length;
           if (!firstGeneratedClip) firstGeneratedClip = clips[0] || null;
@@ -647,7 +1018,7 @@
               id: realisationId,
               name,
               composition: nextComposition,
-              createdAt: new Date().toISOString()
+              createdAt: new Date().toISOString(),
             });
             if (candidateIndex === 0) {
               activeRealisationId = realisationId;
@@ -666,136 +1037,251 @@
           provenance,
           editorState: {
             ...project.editorState,
-            selectedAssetId: firstGeneratedClip ? firstGeneratedClip.assetId : undefined,
-            selectedClipId: firstGeneratedClip ? firstGeneratedClip.id : undefined
-          }
+            selectedAssetId: firstGeneratedClip
+              ? firstGeneratedClip.assetId
+              : undefined,
+            selectedClipId: firstGeneratedClip
+              ? firstGeneratedClip.id
+              : undefined,
+          },
         });
       }
       case "add-video-track": {
-        const videoTracks = project.composition.timeline.tracks.filter((track) => track.kind === "video");
+        const videoTracks = project.composition.timeline.tracks.filter(
+          (track) => track.kind === "video",
+        );
         const track = {
           id: createId("track"),
           name: "Video " + String(videoTracks.length + 1).padStart(2, "0"),
           kind: "video",
-          clips: []
+          clips: [],
         };
         const tracks = [...project.composition.timeline.tracks];
-        const firstAudioIndex = tracks.findIndex((item) => item.kind === "audio");
+        const firstAudioIndex = tracks.findIndex(
+          (item) => item.kind === "audio",
+        );
         if (firstAudioIndex < 0) tracks.push(track);
         else tracks.splice(firstAudioIndex, 0, track);
-        const record = makeProvenanceRecord(project, "add-video-layer", [], [track.id], {
-          trackId: track.id, name: track.name, layerOrder: videoTracks.length
-        });
+        const record = makeProvenanceRecord(
+          project,
+          "add-video-layer",
+          [],
+          [track.id],
+          {
+            trackId: track.id,
+            name: track.name,
+            layerOrder: videoTracks.length,
+          },
+        );
         return touch(project, {
-          composition: { ...project.composition, timeline: { ...project.composition.timeline, tracks } },
-          provenance: [...project.provenance, record]
+          composition: {
+            ...project.composition,
+            timeline: { ...project.composition.timeline, tracks },
+          },
+          provenance: [...project.provenance, record],
         });
       }
       case "set-clip-visual": {
         const patch = command.patch || {};
         const allowed = new Set([
-          "x", "y", "scaleX", "scaleY", "rotation", "opacity",
-          "cropLeft", "cropTop", "cropRight", "cropBottom", "fitMode", "blendMode"
+          "x",
+          "y",
+          "scaleX",
+          "scaleY",
+          "rotation",
+          "opacity",
+          "cropLeft",
+          "cropTop",
+          "cropRight",
+          "cropBottom",
+          "fitMode",
+          "blendMode",
         ]);
         const visual = normalizeClipVisual(
-          project.composition.timeline.tracks.flatMap((track) => track.clips).find((clip) => clip.id === command.clipId)?.visual
+          project.composition.timeline.tracks
+            .flatMap((track) => track.clips)
+            .find((clip) => clip.id === command.clipId)?.visual,
         );
         for (const [key, value] of Object.entries(patch)) {
-          if (!allowed.has(key)) throw new Error("Unsupported visual parameter: " + key);
+          if (!allowed.has(key))
+            throw new Error("Unsupported visual parameter: " + key);
           if (["fitMode", "blendMode"].includes(key)) {
-            if (typeof value !== "string") throw new Error("Visual mode must be a string.");
-            if (key === "fitMode" && !CLIP_FIT_MODES.includes(value)) throw new Error("Unsupported fit mode: " + value);
-            if (key === "blendMode" && !CLIP_BLEND_MODES.includes(value)) throw new Error("Unsupported blend mode: " + value);
+            if (typeof value !== "string")
+              throw new Error("Visual mode must be a string.");
+            if (key === "fitMode" && !CLIP_FIT_MODES.includes(value))
+              throw new Error("Unsupported fit mode: " + value);
+            if (key === "blendMode" && !CLIP_BLEND_MODES.includes(value))
+              throw new Error("Unsupported blend mode: " + value);
           } else {
-            if (!Number.isFinite(value)) throw new Error("Visual parameters must be finite numbers.");
-            if ((key === "scaleX" || key === "scaleY") && (value < 0.001 || value > 100)) throw new Error("Scale must be between 0.1% and 10000%.");
-            if (key === "opacity" && (value < 0 || value > 1)) throw new Error("Opacity must be between 0 and 1.");
-            if (key.startsWith("crop") && (value < 0 || value > 0.95)) throw new Error("Crop values must be between 0 and 0.95.");
-            if ((key === "x" || key === "y") && (value < -100000 || value > 100000)) throw new Error("Position is outside the supported canvas range.");
-            if (key === "rotation" && Math.abs(value) > 36000) throw new Error("Rotation is outside the supported range.");
+            if (!Number.isFinite(value))
+              throw new Error("Visual parameters must be finite numbers.");
+            if (
+              (key === "scaleX" || key === "scaleY") &&
+              (value < 0.001 || value > 100)
+            )
+              throw new Error("Scale must be between 0.1% and 10000%.");
+            if (key === "opacity" && (value < 0 || value > 1))
+              throw new Error("Opacity must be between 0 and 1.");
+            if (key.startsWith("crop") && (value < 0 || value > 0.95))
+              throw new Error("Crop values must be between 0 and 0.95.");
+            if (
+              (key === "x" || key === "y") &&
+              (value < -100000 || value > 100000)
+            )
+              throw new Error(
+                "Position is outside the supported canvas range.",
+              );
+            if (key === "rotation" && Math.abs(value) > 36000)
+              throw new Error("Rotation is outside the supported range.");
           }
           visual[key] = value;
         }
-        if (visual.cropLeft + visual.cropRight >= 0.99 || visual.cropTop + visual.cropBottom >= 0.99) {
-          throw new Error("Opposing crop edges must leave at least 1% of the source visible.");
+        if (
+          visual.cropLeft + visual.cropRight >= 0.99 ||
+          visual.cropTop + visual.cropBottom >= 0.99
+        ) {
+          throw new Error(
+            "Opposing crop edges must leave at least 1% of the source visible.",
+          );
         }
-        return updateClip(project, command.clipId, (clip) => ({ ...clip, visual }), "set-clip-visual", patch);
+        return updateClip(
+          project,
+          command.clipId,
+          (clip) => ({ ...clip, visual }),
+          "set-clip-visual",
+          patch,
+        );
       }
       case "add-color-operation": {
-        const clip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((item) => item.id === command.clipId);
+        const clip = project.composition.timeline.tracks
+          .flatMap((track) => track.clips)
+          .find((item) => item.id === command.clipId);
         if (!clip) throw new Error("Timeline clip does not exist.");
         const asset = project.assets.find((item) => item.id === clip.assetId);
-        if (!asset || asset.kind === "audio") throw new Error("Color operations require a visual clip.");
-        const source = project.composition.graph.nodes.find((node) => node.id === clip.sourceNodeId);
-        if (!source || source.type !== "source") throw new Error("Clip source node is invalid.");
-        const existing = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === clip.id);
-        const existingPath = resolveClipProcessingPath(project.composition, source.id, clip.id, "video") || [];
+        if (!asset || asset.kind === "audio")
+          throw new Error("Color operations require a visual clip.");
+        const source = project.composition.graph.nodes.find(
+          (node) => node.id === clip.sourceNodeId,
+        );
+        if (!source || source.type !== "source")
+          throw new Error("Clip source node is invalid.");
+        const existing = project.composition.graph.nodes.filter(
+          (node) => node.type === "color-adjust" && node.clipId === clip.id,
+        );
+        const existingPath =
+          resolveClipProcessingPath(
+            project.composition,
+            source.id,
+            clip.id,
+            "video",
+          ) || [];
         const previous = existingPath.at(-1) || source;
-        const previousPosition = previous.position || source.position || { x: 40, y: 90 };
+        const previousPosition = previous.position ||
+          source.position || { x: 40, y: 90 };
         const node = {
-          id: createId("node"), type: "color-adjust", version: 1, clipId: clip.id,
+          id: createId("node"),
+          type: "color-adjust",
+          version: 1,
+          clipId: clip.id,
           name: "COLOR / " + String(existing.length + 1).padStart(2, "0"),
           parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 },
           position: {
             x: Math.min(9800, Math.max(280, previousPosition.x + 240)),
-            y: previousPosition.y
-          }
+            y: previousPosition.y,
+          },
         };
-        const outputNode = project.composition.graph.nodes.find((item) => item.id === project.composition.graph.outputNodeId);
+        const outputNode = project.composition.graph.nodes.find(
+          (item) => item.id === project.composition.graph.outputNodeId,
+        );
         let connections = project.composition.graph.connections;
         if (previous.type === "color-adjust") {
-          connections = connections.filter((edge) =>
-            !(edge.from.nodeId === previous.id && edge.to.nodeId === outputNode.id && edge.to.portId === "video")
+          connections = connections.filter(
+            (edge) =>
+              !(
+                edge.from.nodeId === previous.id &&
+                edge.to.nodeId === outputNode.id &&
+                edge.to.portId === "video"
+              ),
           );
         }
         connections = [
           ...connections,
           {
             id: createId("edge"),
-            from: { nodeId: previous.id, portId: previous.type === "source" ? "media" : "video" },
-            to: { nodeId: node.id, portId: "video" }
+            from: {
+              nodeId: previous.id,
+              portId: previous.type === "source" ? "media" : "video",
+            },
+            to: { nodeId: node.id, portId: "video" },
           },
           {
             id: createId("edge"),
             from: { nodeId: node.id, portId: "video" },
-            to: { nodeId: outputNode.id, portId: "video" }
-          }
+            to: { nodeId: outputNode.id, portId: "video" },
+          },
         ];
         const minimumOutputX = Math.min(10000, node.position.x + 240);
         const graph = {
           ...project.composition.graph,
           nodes: [...project.composition.graph.nodes, node].map((item) =>
-            item.id === outputNode.id && (!item.position || !Number.isFinite(item.position.x) || item.position.x < minimumOutputX)
-              ? { ...item, position: { ...(item.position || { y: 180 }), x: minimumOutputX } }
-              : item
+            item.id === outputNode.id &&
+            (!item.position ||
+              !Number.isFinite(item.position.x) ||
+              item.position.x < minimumOutputX)
+              ? {
+                  ...item,
+                  position: {
+                    ...(item.position || { y: 180 }),
+                    x: minimumOutputX,
+                  },
+                }
+              : item,
           ),
-          connections
+          connections,
         };
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
-        const record = makeProvenanceRecord(project, "add-color-operation", [clip.id, source.id], [node.id], { clipId: clip.id, nodeType: node.type });
+        const record = makeProvenanceRecord(
+          project,
+          "add-color-operation",
+          [clip.id, source.id],
+          [node.id],
+          { clipId: clip.id, nodeType: node.type },
+        );
         return touch(project, {
           composition: { ...project.composition, graph },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "generate-auto-color-effect": {
-        const clip = project.composition.timeline.tracks.flatMap((track) => track.clips)
+        const clip = project.composition.timeline.tracks
+          .flatMap((track) => track.clips)
           .find((item) => item.id === command.clipId);
         if (!clip) throw new Error("Timeline clip does not exist.");
         const asset = project.assets.find((item) => item.id === clip.assetId);
-        if (!asset || asset.kind === "audio") throw new Error("Auto color effects require a visual clip.");
-        const source = project.composition.graph.nodes.find((node) => node.id === clip.sourceNodeId);
-        if (!source || source.type !== "source") throw new Error("Clip source node is invalid.");
+        if (!asset || asset.kind === "audio")
+          throw new Error("Auto color effects require a visual clip.");
+        const source = project.composition.graph.nodes.find(
+          (node) => node.id === clip.sourceNodeId,
+        );
+        if (!source || source.type !== "source")
+          throw new Error("Clip source node is invalid.");
         const style = command.style || "warm-memory";
         const seed = command.seed;
         const parameters = generateAutoColorParameters(style, seed);
-        const existing = project.composition.graph.nodes.filter((node) =>
-          node.type === "color-adjust" && node.clipId === clip.id
+        const existing = project.composition.graph.nodes.filter(
+          (node) => node.type === "color-adjust" && node.clipId === clip.id,
         );
-        const existingPath = resolveClipProcessingPath(project.composition, source.id, clip.id, "video") || [];
+        const existingPath =
+          resolveClipProcessingPath(
+            project.composition,
+            source.id,
+            clip.id,
+            "video",
+          ) || [];
         const previous = existingPath.at(-1) || source;
-        const previousPosition = previous.position || source.position || { x: 40, y: 90 };
+        const previousPosition = previous.position ||
+          source.position || { x: 40, y: 90 };
         const node = {
           id: command.nodeId || createId("node"),
           type: "color-adjust",
@@ -807,53 +1293,80 @@
             generatorId: "auto-color",
             generatorVersion: 1,
             seed,
-            style
+            style,
           },
           position: {
             x: Math.min(9800, Math.max(280, previousPosition.x + 240)),
-            y: previousPosition.y
-          }
+            y: previousPosition.y,
+          },
         };
-        const outputNode = project.composition.graph.nodes.find((item) => item.id === project.composition.graph.outputNodeId);
+        const outputNode = project.composition.graph.nodes.find(
+          (item) => item.id === project.composition.graph.outputNodeId,
+        );
         let connections = project.composition.graph.connections;
         if (previous.type === "color-adjust") {
-          connections = connections.filter((edge) =>
-            !(edge.from.nodeId === previous.id && edge.to.nodeId === outputNode.id && edge.to.portId === "video")
+          connections = connections.filter(
+            (edge) =>
+              !(
+                edge.from.nodeId === previous.id &&
+                edge.to.nodeId === outputNode.id &&
+                edge.to.portId === "video"
+              ),
           );
         }
         connections = [
           ...connections,
           {
             id: createId("edge"),
-            from: { nodeId: previous.id, portId: previous.type === "source" ? "media" : "video" },
-            to: { nodeId: node.id, portId: "video" }
+            from: {
+              nodeId: previous.id,
+              portId: previous.type === "source" ? "media" : "video",
+            },
+            to: { nodeId: node.id, portId: "video" },
           },
           {
             id: createId("edge"),
             from: { nodeId: node.id, portId: "video" },
-            to: { nodeId: outputNode.id, portId: "video" }
-          }
+            to: { nodeId: outputNode.id, portId: "video" },
+          },
         ];
         const minimumOutputX = Math.min(10000, node.position.x + 240);
         const graph = {
           ...project.composition.graph,
           nodes: [...project.composition.graph.nodes, node].map((item) =>
-            item.id === outputNode.id && (!item.position || !Number.isFinite(item.position.x) || item.position.x < minimumOutputX)
-              ? { ...item, position: { ...(item.position || { y: 180 }), x: minimumOutputX } }
-              : item
+            item.id === outputNode.id &&
+            (!item.position ||
+              !Number.isFinite(item.position.x) ||
+              item.position.x < minimumOutputX)
+              ? {
+                  ...item,
+                  position: {
+                    ...(item.position || { y: 180 }),
+                    x: minimumOutputX,
+                  },
+                }
+              : item,
           ),
-          connections
+          connections,
         };
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
-        const record = makeProvenanceRecord(project, "generate-auto-color-effect",
-          [clip.id, source.id], [node.id], {
-            generatorId: "auto-color", generatorVersion: 1,
-            style, seed, parameters
-          });
+        const record = makeProvenanceRecord(
+          project,
+          "generate-auto-color-effect",
+          [clip.id, source.id],
+          [node.id],
+          {
+            generatorId: "auto-color",
+            generatorVersion: 1,
+            style,
+            seed,
+            parameters,
+          },
+        );
         return touch(project, {
           composition: { ...project.composition, graph },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "connect-graph-ports": {
@@ -862,243 +1375,448 @@
         const edge = {
           id: command.edgeId || createId("edge"),
           from: { nodeId: from.nodeId, portId: from.portId },
-          to: { nodeId: to.nodeId, portId: to.portId }
+          to: { nodeId: to.nodeId, portId: to.portId },
         };
         const graph = {
           ...project.composition.graph,
-          connections: [...project.composition.graph.connections, edge]
+          connections: [...project.composition.graph.connections, edge],
         };
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
-        const record = makeProvenanceRecord(project, "connect-graph-ports",
-          [edge.from.nodeId, edge.to.nodeId], [edge.id], edge);
+        const record = makeProvenanceRecord(
+          project,
+          "connect-graph-ports",
+          [edge.from.nodeId, edge.to.nodeId],
+          [edge.id],
+          edge,
+        );
         return touch(project, {
           composition: { ...project.composition, graph },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "reconnect-graph-connection": {
-        const existing = project.composition.graph.connections.find((edge) => edge.id === command.edgeId);
+        const existing = project.composition.graph.connections.find(
+          (edge) => edge.id === command.edgeId,
+        );
         if (!existing) throw new Error("Graph connection does not exist.");
         const from = command.from || existing.from;
         const to = command.to || existing.to;
         const replacement = {
           ...existing,
           from: { nodeId: from.nodeId, portId: from.portId },
-          to: { nodeId: to.nodeId, portId: to.portId }
+          to: { nodeId: to.nodeId, portId: to.portId },
         };
         const graph = {
           ...project.composition.graph,
           connections: project.composition.graph.connections.map((edge) =>
-            edge.id === existing.id ? replacement : edge
-          )
+            edge.id === existing.id ? replacement : edge,
+          ),
         };
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
-        const record = makeProvenanceRecord(project, "reconnect-graph-connection",
-          [existing.id, replacement.from.nodeId, replacement.to.nodeId], [existing.id], replacement);
+        const record = makeProvenanceRecord(
+          project,
+          "reconnect-graph-connection",
+          [existing.id, replacement.from.nodeId, replacement.to.nodeId],
+          [existing.id],
+          replacement,
+        );
         return touch(project, {
           composition: { ...project.composition, graph },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "remove-graph-connection": {
-        const existing = project.composition.graph.connections.find((edge) => edge.id === command.edgeId);
+        const existing = project.composition.graph.connections.find(
+          (edge) => edge.id === command.edgeId,
+        );
         if (!existing) throw new Error("Graph connection does not exist.");
         const graph = {
           ...project.composition.graph,
-          connections: project.composition.graph.connections.filter((edge) => edge.id !== existing.id)
+          connections: project.composition.graph.connections.filter(
+            (edge) => edge.id !== existing.id,
+          ),
         };
-        const record = makeProvenanceRecord(project, "remove-graph-connection",
-          [existing.id, existing.from.nodeId, existing.to.nodeId], [existing.id], existing);
+        const record = makeProvenanceRecord(
+          project,
+          "remove-graph-connection",
+          [existing.id, existing.from.nodeId, existing.to.nodeId],
+          [existing.id],
+          existing,
+        );
         return touch(project, {
           composition: { ...project.composition, graph },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "move-graph-node": {
-        const node = project.composition.graph.nodes.find((item) => item.id === command.nodeId);
-        if (!node || !["source", "color-adjust", "output"].includes(node.type)) {
+        const node = project.composition.graph.nodes.find(
+          (item) => item.id === command.nodeId,
+        );
+        if (
+          !node ||
+          !["source", "color-adjust", "output"].includes(node.type)
+        ) {
           throw new Error("Movable graph node does not exist.");
         }
         const next = command.position || {};
-        if (!Number.isFinite(next.x) || !Number.isFinite(next.y) ||
-            next.x < 0 || next.y < 0 || next.x > 10000 || next.y > 10000) {
-          throw new Error("Graph node position must use finite coordinates between 0 and 10000.");
+        if (
+          !Number.isFinite(next.x) ||
+          !Number.isFinite(next.y) ||
+          next.x < 0 ||
+          next.y < 0 ||
+          next.x > 10000 ||
+          next.y > 10000
+        ) {
+          throw new Error(
+            "Graph node position must use finite coordinates between 0 and 10000.",
+          );
         }
         const position = { x: Math.round(next.x), y: Math.round(next.y) };
         const graph = {
           ...project.composition.graph,
           nodes: project.composition.graph.nodes.map((item) =>
-            item.id === node.id ? { ...item, position } : item
-          )
+            item.id === node.id ? { ...item, position } : item,
+          ),
         };
-        const record = makeProvenanceRecord(project, "move-graph-node", [node.id], [node.id], position);
+        const record = makeProvenanceRecord(
+          project,
+          "move-graph-node",
+          [node.id],
+          [node.id],
+          position,
+        );
         return touch(project, {
           composition: { ...project.composition, graph },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "set-node-parameters": {
-        const node = project.composition.graph.nodes.find((item) => item.id === command.nodeId);
-        if (!node || node.type !== "color-adjust") throw new Error("Editable color node does not exist.");
+        const node = project.composition.graph.nodes.find(
+          (item) => item.id === command.nodeId,
+        );
+        if (!node || node.type !== "color-adjust")
+          throw new Error("Editable color node does not exist.");
         const patch = command.patch || {};
-        const allowed = new Set(["brightness", "contrast", "saturation", "hue"]);
+        const allowed = new Set([
+          "brightness",
+          "contrast",
+          "saturation",
+          "hue",
+        ]);
         const parameters = { ...(node.parameters || {}) };
         for (const [key, value] of Object.entries(patch)) {
-          if (!allowed.has(key)) throw new Error("Unsupported color parameter: " + key);
-          if (!Number.isFinite(value)) throw new Error("Color parameters must be finite numbers.");
-          if (key === "hue" ? (value < -360 || value > 360) : (value < 0 || value > 4)) {
-            throw new Error("Color parameter is outside its supported range: " + key);
+          if (!allowed.has(key))
+            throw new Error("Unsupported color parameter: " + key);
+          if (!Number.isFinite(value))
+            throw new Error("Color parameters must be finite numbers.");
+          if (
+            key === "hue" ? value < -360 || value > 360 : value < 0 || value > 4
+          ) {
+            throw new Error(
+              "Color parameter is outside its supported range: " + key,
+            );
           }
           parameters[key] = value;
         }
         const graph = {
           ...project.composition.graph,
-          nodes: project.composition.graph.nodes.map((item) => item.id === node.id ? { ...item, parameters } : item)
+          nodes: project.composition.graph.nodes.map((item) =>
+            item.id === node.id ? { ...item, parameters } : item,
+          ),
         };
-        const record = makeProvenanceRecord(project, "set-node-parameters", [node.id], [node.id], patch);
+        const record = makeProvenanceRecord(
+          project,
+          "set-node-parameters",
+          [node.id],
+          [node.id],
+          patch,
+        );
         return touch(project, {
           composition: { ...project.composition, graph },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "remove-graph-node": {
-        const node = project.composition.graph.nodes.find((item) => item.id === command.nodeId);
-        if (!node || node.type !== "color-adjust") throw new Error("Removable processing node does not exist.");
-        const incoming = project.composition.graph.connections.filter((edge) => edge.to.nodeId === node.id);
-        const outgoing = project.composition.graph.connections.filter((edge) => edge.from.nodeId === node.id);
-        let connections = project.composition.graph.connections.filter((edge) =>
-          edge.from.nodeId !== node.id && edge.to.nodeId !== node.id
+        const node = project.composition.graph.nodes.find(
+          (item) => item.id === command.nodeId,
+        );
+        if (!node || node.type !== "color-adjust")
+          throw new Error("Removable processing node does not exist.");
+        const incoming = project.composition.graph.connections.filter(
+          (edge) => edge.to.nodeId === node.id,
+        );
+        const outgoing = project.composition.graph.connections.filter(
+          (edge) => edge.from.nodeId === node.id,
+        );
+        let connections = project.composition.graph.connections.filter(
+          (edge) => edge.from.nodeId !== node.id && edge.to.nodeId !== node.id,
         );
         if (incoming.length === 1 && outgoing.length === 1) {
           const from = incoming[0].from;
           const to = outgoing[0].to;
-          const duplicate = connections.some((edge) =>
-            edge.from.nodeId === from.nodeId && edge.from.portId === from.portId &&
-            edge.to.nodeId === to.nodeId && edge.to.portId === to.portId
+          const duplicate = connections.some(
+            (edge) =>
+              edge.from.nodeId === from.nodeId &&
+              edge.from.portId === from.portId &&
+              edge.to.nodeId === to.nodeId &&
+              edge.to.portId === to.portId,
           );
           if (!duplicate) {
-            connections = [...connections, {
-              id: outgoing[0].id,
-              from: { ...from },
-              to: { ...to }
-            }];
+            connections = [
+              ...connections,
+              {
+                id: outgoing[0].id,
+                from: { ...from },
+                to: { ...to },
+              },
+            ];
           }
         }
         const graph = {
           ...project.composition.graph,
-          nodes: project.composition.graph.nodes.filter((item) => item.id !== node.id),
-          connections
+          nodes: project.composition.graph.nodes.filter(
+            (item) => item.id !== node.id,
+          ),
+          connections,
         };
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
-        const record = makeProvenanceRecord(project, "remove-graph-node", [node.id, node.clipId],
-          [node.id], { nodeType: node.type, reconnectedIncoming: incoming.length === 1 && outgoing.length === 1 });
+        const record = makeProvenanceRecord(
+          project,
+          "remove-graph-node",
+          [node.id, node.clipId],
+          [node.id],
+          {
+            nodeType: node.type,
+            reconnectedIncoming: incoming.length === 1 && outgoing.length === 1,
+          },
+        );
         return touch(project, {
           composition: { ...project.composition, graph },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "move-clip": {
-        if (!Number.isSafeInteger(command.startTicks) || command.startTicks < 0) throw new Error("Clip start must be a non-negative integer tick value.");
-        const sourceTrack = project.composition.timeline.tracks.find((track) => track.clips.some((clip) => clip.id === command.clipId));
+        if (!Number.isSafeInteger(command.startTicks) || command.startTicks < 0)
+          throw new Error(
+            "Clip start must be a non-negative integer tick value.",
+          );
+        const sourceTrack = project.composition.timeline.tracks.find((track) =>
+          track.clips.some((clip) => clip.id === command.clipId),
+        );
         if (!sourceTrack) throw new Error("Timeline clip does not exist.");
-        const targetTrack = project.composition.timeline.tracks.find((track) => track.id === (command.trackId || sourceTrack.id));
-        if (!targetTrack) throw new Error("Target timeline track does not exist.");
-        if (targetTrack.kind !== sourceTrack.kind) throw new Error("Clips cannot move between video and audio track types.");
-        const clip = sourceTrack.clips.find((item) => item.id === command.clipId);
+        const targetTrack = project.composition.timeline.tracks.find(
+          (track) => track.id === (command.trackId || sourceTrack.id),
+        );
+        if (!targetTrack)
+          throw new Error("Target timeline track does not exist.");
+        if (targetTrack.kind !== sourceTrack.kind)
+          throw new Error(
+            "Clips cannot move between video and audio track types.",
+          );
+        const clip = sourceTrack.clips.find(
+          (item) => item.id === command.clipId,
+        );
         const movedClip = { ...clip, startTicks: command.startTicks };
         const tracks = project.composition.timeline.tracks.map((track) => {
           if (track.id === sourceTrack.id && track.id === targetTrack.id) {
-            return { ...track, clips: track.clips.map((item) => item.id === clip.id ? movedClip : item).sort((a, b) => a.startTicks - b.startTicks) };
+            return {
+              ...track,
+              clips: track.clips
+                .map((item) => (item.id === clip.id ? movedClip : item))
+                .sort((a, b) => a.startTicks - b.startTicks),
+            };
           }
-          if (track.id === sourceTrack.id) return { ...track, clips: track.clips.filter((item) => item.id !== clip.id) };
-          if (track.id === targetTrack.id) return { ...track, clips: [...track.clips, movedClip].sort((a, b) => a.startTicks - b.startTicks) };
+          if (track.id === sourceTrack.id)
+            return {
+              ...track,
+              clips: track.clips.filter((item) => item.id !== clip.id),
+            };
+          if (track.id === targetTrack.id)
+            return {
+              ...track,
+              clips: [...track.clips, movedClip].sort(
+                (a, b) => a.startTicks - b.startTicks,
+              ),
+            };
           return track;
         });
-        const record = makeProvenanceRecord(project, "move-clip", [clip.id], [clip.id], {
-          fromTrackId: sourceTrack.id, toTrackId: targetTrack.id, startTicks: command.startTicks
-        });
+        const record = makeProvenanceRecord(
+          project,
+          "move-clip",
+          [clip.id],
+          [clip.id],
+          {
+            fromTrackId: sourceTrack.id,
+            toTrackId: targetTrack.id,
+            startTicks: command.startTicks,
+          },
+        );
         return touch(project, {
           composition: { ...project.composition, timeline: { tracks } },
-          provenance: [...project.provenance, record]
+          provenance: [...project.provenance, record],
         });
       }
       case "trim-clip": {
-        if (!Number.isSafeInteger(command.durationTicks) || command.durationTicks <= 0) throw new Error("Clip duration must be a positive integer tick value.");
-        const clip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((item) => item.id === command.clipId);
+        if (
+          !Number.isSafeInteger(command.durationTicks) ||
+          command.durationTicks <= 0
+        )
+          throw new Error(
+            "Clip duration must be a positive integer tick value.",
+          );
+        const clip = project.composition.timeline.tracks
+          .flatMap((track) => track.clips)
+          .find((item) => item.id === command.clipId);
         if (!clip) throw new Error("Timeline clip does not exist.");
         const asset = project.assets.find((item) => item.id === clip.assetId);
-        if (asset && asset.kind === "video" && Number.isSafeInteger(asset.metadata.durationTicks) &&
-            clip.sourceInTicks + command.durationTicks > asset.metadata.durationTicks) {
-          throw new Error("Trim would extend beyond the source video duration.");
+        if (
+          asset &&
+          asset.kind === "video" &&
+          Number.isSafeInteger(asset.metadata.durationTicks) &&
+          clip.sourceInTicks + command.durationTicks >
+            asset.metadata.durationTicks
+        ) {
+          throw new Error(
+            "Trim would extend beyond the source video duration.",
+          );
         }
-        return updateClip(project, command.clipId, (item) => ({
-          ...item, durationTicks: command.durationTicks, sourceOutTicks: item.sourceInTicks + command.durationTicks
-        }), "trim-clip", { durationTicks: command.durationTicks });
+        return updateClip(
+          project,
+          command.clipId,
+          (item) => ({
+            ...item,
+            durationTicks: command.durationTicks,
+            sourceOutTicks: item.sourceInTicks + command.durationTicks,
+          }),
+          "trim-clip",
+          { durationTicks: command.durationTicks },
+        );
       }
       case "create-realisation": {
         const id = createId("realisation");
         const number = project.realisations.length + 1;
-        const name = command.name && command.name.trim() ? command.name.trim() : "REALISATION " + String(number).padStart(2, "0");
-        if (project.realisations.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+        const name =
+          command.name && command.name.trim()
+            ? command.name.trim()
+            : "REALISATION " + String(number).padStart(2, "0");
+        if (
+          project.realisations.some(
+            (item) => item.name.toLowerCase() === name.toLowerCase(),
+          )
+        ) {
           throw new Error("A realisation with that name already exists.");
         }
         const composition = cloneCompositionForRealisation(project.composition);
-        const record = makeProvenanceRecord(project, "create-realisation", [project.composition.id], [id], {
-          sourceRealisationId: project.activeRealisationId,
-          name
-        });
+        const record = makeProvenanceRecord(
+          project,
+          "create-realisation",
+          [project.composition.id],
+          [id],
+          {
+            sourceRealisationId: project.activeRealisationId,
+            name,
+          },
+        );
         return touch(project, {
           composition,
-          realisations: [...project.realisations, { id, name, composition, createdAt: new Date().toISOString() }],
+          realisations: [
+            ...project.realisations,
+            { id, name, composition, createdAt: new Date().toISOString() },
+          ],
           activeRealisationId: id,
           provenance: [...project.provenance, record],
-          editorState: { ...project.editorState, selectedClipId: undefined }
+          editorState: { ...project.editorState, selectedClipId: undefined },
         });
       }
       case "switch-realisation": {
-        const target = project.realisations.find((item) => item.id === command.realisationId);
+        const target = project.realisations.find(
+          (item) => item.id === command.realisationId,
+        );
         if (!target) throw new Error("Realisation does not exist.");
         if (target.id === project.activeRealisationId) return project;
-        const record = makeProvenanceRecord(project, "switch-realisation", [project.activeRealisationId], [target.id], {
-          fromRealisationId: project.activeRealisationId,
-          toRealisationId: target.id
-        });
+        const record = makeProvenanceRecord(
+          project,
+          "switch-realisation",
+          [project.activeRealisationId],
+          [target.id],
+          {
+            fromRealisationId: project.activeRealisationId,
+            toRealisationId: target.id,
+          },
+        );
         return touch(project, {
           composition: target.composition,
           activeRealisationId: target.id,
           provenance: [...project.provenance, record],
-          editorState: { ...project.editorState, selectedClipId: undefined }
+          editorState: { ...project.editorState, selectedClipId: undefined },
         });
       }
       case "rename-realisation": {
         const name = command.name.trim();
         if (!name) throw new Error("Realisation name cannot be empty.");
-        if (project.realisations.some((item) => item.id !== command.realisationId && item.name.toLowerCase() === name.toLowerCase())) {
+        if (
+          project.realisations.some(
+            (item) =>
+              item.id !== command.realisationId &&
+              item.name.toLowerCase() === name.toLowerCase(),
+          )
+        ) {
           throw new Error("A realisation with that name already exists.");
         }
-        if (!project.realisations.some((item) => item.id === command.realisationId)) throw new Error("Realisation does not exist.");
-        const realisations = project.realisations.map((item) => item.id === command.realisationId ? { ...item, name } : item);
-        const record = makeProvenanceRecord(project, "rename-realisation", [command.realisationId], [command.realisationId], { name });
-        return touch(project, { realisations, provenance: [...project.provenance, record] });
+        if (
+          !project.realisations.some(
+            (item) => item.id === command.realisationId,
+          )
+        )
+          throw new Error("Realisation does not exist.");
+        const realisations = project.realisations.map((item) =>
+          item.id === command.realisationId ? { ...item, name } : item,
+        );
+        const record = makeProvenanceRecord(
+          project,
+          "rename-realisation",
+          [command.realisationId],
+          [command.realisationId],
+          { name },
+        );
+        return touch(project, {
+          realisations,
+          provenance: [...project.provenance, record],
+        });
       }
       case "rename-project": {
         const name = command.name.trim();
         if (!name) throw new Error("Project name cannot be empty.");
         return touch(project, { name });
       }
-      default: throw new Error("Unsupported project command: " + command.type);
+      default:
+        throw new Error("Unsupported project command: " + command.type);
     }
   }
 
   class ProjectStore {
-    constructor(project) { this.current = project; this.past = []; this.future = []; this.listeners = new Set(); }
-    get project() { return this.current; }
-    get canUndo() { return this.past.length > 0; }
-    get canRedo() { return this.future.length > 0; }
-    subscribe(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+    constructor(project) {
+      this.current = project;
+      this.past = [];
+      this.future = [];
+      this.listeners = new Set();
+    }
+    get project() {
+      return this.current;
+    }
+    get canUndo() {
+      return this.past.length > 0;
+    }
+    get canRedo() {
+      return this.future.length > 0;
+    }
+    subscribe(listener) {
+      this.listeners.add(listener);
+      return () => this.listeners.delete(listener);
+    }
     dispatch(command) {
       const next = reduceProject(this.current, command);
       this.past.push(this.current);
@@ -1123,51 +1841,99 @@
       this.emit();
       return this.current;
     }
-    replace(project) { this.current = project; this.past = []; this.future = []; this.emit(); }
-    emit() { for (const listener of this.listeners) listener(this.current); }
+    replace(project) {
+      this.current = project;
+      this.past = [];
+      this.future = [];
+      this.emit();
+    }
+    emit() {
+      for (const listener of this.listeners) listener(this.current);
+    }
   }
 
   const DEFAULT_CLIP_VISUAL = Object.freeze({
-    x: 0, y: 0,
-    scaleX: 1, scaleY: 1,
+    x: 0,
+    y: 0,
+    scaleX: 1,
+    scaleY: 1,
     rotation: 0,
     opacity: 1,
-    cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0,
+    cropLeft: 0,
+    cropTop: 0,
+    cropRight: 0,
+    cropBottom: 0,
     fitMode: "contain",
-    blendMode: "source-over"
+    blendMode: "source-over",
   });
 
   const CLIP_BLEND_MODES = Object.freeze([
-    "source-over", "multiply", "screen", "overlay", "darken", "lighten",
-    "color-dodge", "color-burn", "hard-light", "soft-light", "difference",
-    "exclusion", "hue", "saturation", "color", "luminosity"
+    "source-over",
+    "multiply",
+    "screen",
+    "overlay",
+    "darken",
+    "lighten",
+    "color-dodge",
+    "color-burn",
+    "hard-light",
+    "soft-light",
+    "difference",
+    "exclusion",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
   ]);
 
-  const CLIP_FIT_MODES = Object.freeze(["contain", "cover", "stretch", "native"]);
+  const CLIP_FIT_MODES = Object.freeze([
+    "contain",
+    "cover",
+    "stretch",
+    "native",
+  ]);
 
   function normalizeClipVisual(visual) {
     const value = { ...DEFAULT_CLIP_VISUAL, ...(visual || {}) };
-    if (value.blendMode && !CLIP_BLEND_MODES.includes(value.blendMode)) value.blendMode = "source-over";
-    if (value.fitMode && !CLIP_FIT_MODES.includes(value.fitMode)) value.fitMode = "contain";
+    if (value.blendMode && !CLIP_BLEND_MODES.includes(value.blendMode))
+      value.blendMode = "source-over";
+    if (value.fitMode && !CLIP_FIT_MODES.includes(value.fitMode))
+      value.fitMode = "contain";
     return value;
   }
 
   function createClip(assetId, sourceNodeId, startTicks, durationTicks) {
     return {
-      id: createId("clip"), assetId, sourceNodeId, startTicks, durationTicks,
-      sourceInTicks: 0, sourceOutTicks: durationTicks, playbackRate: { numerator: 1, denominator: 1 },
-      visual: { ...DEFAULT_CLIP_VISUAL }
+      id: createId("clip"),
+      assetId,
+      sourceNodeId,
+      startTicks,
+      durationTicks,
+      sourceInTicks: 0,
+      sourceOutTicks: durationTicks,
+      playbackRate: { numerator: 1, denominator: 1 },
+      visual: { ...DEFAULT_CLIP_VISUAL },
     };
   }
 
   function appendStartTicks(track) {
-    return track.clips.reduce((end, clip) => Math.max(end, clip.startTicks + clip.durationTicks), 0);
+    return track.clips.reduce(
+      (end, clip) => Math.max(end, clip.startTicks + clip.durationTicks),
+      0,
+    );
   }
 
-  function resolveClipProcessingPath(composition, sourceNodeId, clipId, trackKind) {
+  function resolveClipProcessingPath(
+    composition,
+    sourceNodeId,
+    clipId,
+    trackKind,
+  ) {
     const outputNodeId = composition.graph.outputNodeId;
     const edges = composition.graph.connections;
-    const nodes = new Map(composition.graph.nodes.map((node) => [node.id, node]));
+    const nodes = new Map(
+      composition.graph.nodes.map((node) => [node.id, node]),
+    );
     const outgoing = new Map();
     for (const edge of edges) {
       const group = outgoing.get(edge.from.nodeId) || [];
@@ -1188,8 +1954,13 @@
           }
           continue;
         }
-        if (target.type !== "color-adjust" || target.clipId !== clipId ||
-            edge.from.portId !== (nodeId === sourceNodeId ? "media" : "video") || edge.to.portId !== "video") continue;
+        if (
+          target.type !== "color-adjust" ||
+          target.clipId !== clipId ||
+          edge.from.portId !== (nodeId === sourceNodeId ? "media" : "video") ||
+          edge.to.portId !== "video"
+        )
+          continue;
         const nextOperations = [...operations, target];
         const result = walk(target.id, nextOperations, nextVisited);
         if (result) candidates.push(result);
@@ -1199,26 +1970,45 @@
       return candidates[0];
     };
     const route = walk(sourceNodeId, [], new Set());
-    return route ? route.map((node) => ({
-      ...node,
-      parameters: { ...(node.parameters || {}) }
-    })) : null;
+    return route
+      ? route.map((node) => ({
+          ...node,
+          parameters: { ...(node.parameters || {}) },
+        }))
+      : null;
   }
 
-  function evaluateCompositionAtTime(project, playheadTicks, compositionOverride) {
-    if (!Number.isSafeInteger(playheadTicks) || playheadTicks < 0) throw new RangeError("Playhead must be a non-negative safe integer tick value.");
+  function evaluateCompositionAtTime(
+    project,
+    playheadTicks,
+    compositionOverride,
+  ) {
+    if (!Number.isSafeInteger(playheadTicks) || playheadTicks < 0)
+      throw new RangeError(
+        "Playhead must be a non-negative safe integer tick value.",
+      );
     const composition = compositionOverride || project.composition;
     const assets = new Map(project.assets.map((asset) => [asset.id, asset]));
-    const sourceNodes = new Map(composition.graph.nodes.filter((node) => node.type === "source").map((node) => [node.id, node]));
+    const sourceNodes = new Map(
+      composition.graph.nodes
+        .filter((node) => node.type === "source")
+        .map((node) => [node.id, node]),
+    );
     const videoLayerOrder = new Map(
-      composition.timeline.tracks.filter((track) => track.kind === "video").map((track, index) => [track.id, index])
+      composition.timeline.tracks
+        .filter((track) => track.kind === "video")
+        .map((track, index) => [track.id, index]),
     );
     const resolveTrack = (trackKind) => {
       const evaluated = [];
       for (const track of composition.timeline.tracks) {
         if (track.kind !== trackKind) continue;
         const active = track.clips
-          .filter((clip) => playheadTicks >= clip.startTicks && playheadTicks < clip.startTicks + clip.durationTicks)
+          .filter(
+            (clip) =>
+              playheadTicks >= clip.startTicks &&
+              playheadTicks < clip.startTicks + clip.durationTicks,
+          )
           .sort((left, right) => right.startTicks - left.startTicks)[0];
         if (!active) continue;
         const asset = assets.get(active.assetId);
@@ -1228,44 +2018,77 @@
         if (asset.availability !== "available") continue;
         if (trackKind === "audio" && asset.kind !== "audio") continue;
         if (trackKind === "video" && asset.kind === "audio") continue;
-        const operations = resolveClipProcessingPath(composition, sourceNode.id, active.id, trackKind);
+        const operations = resolveClipProcessingPath(
+          composition,
+          sourceNode.id,
+          active.id,
+          trackKind,
+        );
         if (!operations) continue;
         const elapsed = playheadTicks - active.startTicks;
         const rate = active.playbackRate;
-        const sourceTimeTicks = active.sourceInTicks + Math.round(elapsed * rate.numerator / rate.denominator);
-        if (sourceTimeTicks < active.sourceOutTicks) evaluated.push({
-          clip: active, asset, sourceTimeTicks, trackId: track.id, trackName: track.name,
-          layerIndex: trackKind === "video" ? videoLayerOrder.get(track.id) : undefined,
-          visual: normalizeClipVisual(active.visual),
-          operations
-        });
+        const sourceTimeTicks =
+          active.sourceInTicks +
+          Math.round((elapsed * rate.numerator) / rate.denominator);
+        if (sourceTimeTicks < active.sourceOutTicks)
+          evaluated.push({
+            clip: active,
+            asset,
+            sourceTimeTicks,
+            trackId: track.id,
+            trackName: track.name,
+            layerIndex:
+              trackKind === "video" ? videoLayerOrder.get(track.id) : undefined,
+            visual: normalizeClipVisual(active.visual),
+            operations,
+          });
       }
       return evaluated;
     };
-    return { playheadTicks, video: resolveTrack("video"), audio: resolveTrack("audio") };
+    return {
+      playheadTicks,
+      video: resolveTrack("video"),
+      audio: resolveTrack("audio"),
+    };
   }
 
   function requestResult(request) {
     return new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error("IndexedDB request failed."));
+      request.onerror = () =>
+        reject(request.error || new Error("IndexedDB request failed."));
     });
   }
 
   class ProjectRepository {
-    constructor() { this.databasePromise = null; }
+    constructor() {
+      this.databasePromise = null;
+    }
     openDatabase() {
-      if (!("indexedDB" in root)) return Promise.reject(new Error("This browser does not provide IndexedDB project storage."));
+      if (!("indexedDB" in root))
+        return Promise.reject(
+          new Error("This browser does not provide IndexedDB project storage."),
+        );
       if (!this.databasePromise) {
         this.databasePromise = new Promise((resolve, reject) => {
           const request = root.indexedDB.open("eli-lab-video-editor", 1);
           request.onupgradeneeded = () => {
             const database = request.result;
-            if (!database.objectStoreNames.contains("projects")) database.createObjectStore("projects", { keyPath: "id" });
+            if (!database.objectStoreNames.contains("projects"))
+              database.createObjectStore("projects", { keyPath: "id" });
           };
           request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error || new Error("Could not open local project storage."));
-          request.onblocked = () => reject(new Error("Project storage is blocked by another open editor tab."));
+          request.onerror = () =>
+            reject(
+              request.error ||
+                new Error("Could not open local project storage."),
+            );
+          request.onblocked = () =>
+            reject(
+              new Error(
+                "Project storage is blocked by another open editor tab.",
+              ),
+            );
         }).catch((error) => {
           this.databasePromise = null;
           throw error;
@@ -1279,14 +2102,21 @@
         const parsed = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed : [];
       } catch (_) {
-        throw new Error("Local browser storage is unavailable. Use EXPORT JSON to keep a portable project copy.");
+        throw new Error(
+          "Local browser storage is unavailable. Use EXPORT JSON to keep a portable project copy.",
+        );
       }
     }
     writeLocalProjects(projects) {
       try {
-        root.localStorage.setItem("eli-lab-video-editor:projects", JSON.stringify(projects));
+        root.localStorage.setItem(
+          "eli-lab-video-editor:projects",
+          JSON.stringify(projects),
+        );
       } catch (_) {
-        throw new Error("Browser storage is unavailable or full. Use EXPORT JSON to keep a portable project copy.");
+        throw new Error(
+          "Browser storage is unavailable or full. Use EXPORT JSON to keep a portable project copy.",
+        );
       }
     }
     async save(project) {
@@ -1296,8 +2126,14 @@
         transaction.objectStore("projects").put(project);
         await new Promise((resolve, reject) => {
           transaction.oncomplete = resolve;
-          transaction.onerror = () => reject(transaction.error || new Error("Could not save the project."));
-          transaction.onabort = () => reject(transaction.error || new Error("Project save was cancelled."));
+          transaction.onerror = () =>
+            reject(
+              transaction.error || new Error("Could not save the project."),
+            );
+          transaction.onabort = () =>
+            reject(
+              transaction.error || new Error("Project save was cancelled."),
+            );
         });
       } catch (_) {
         const projects = this.readLocalProjects();
@@ -1311,7 +2147,9 @@
       try {
         const database = await this.openDatabase();
         const transaction = database.transaction("projects", "readonly");
-        const result = await requestResult(transaction.objectStore("projects").get(id));
+        const result = await requestResult(
+          transaction.objectStore("projects").get(id),
+        );
         if (result) return result;
       } catch (_) {}
       return this.readLocalProjects().find((item) => item.id === id);
@@ -1320,9 +2158,13 @@
       try {
         const database = await this.openDatabase();
         const transaction = database.transaction("projects", "readonly");
-        const projects = await requestResult(transaction.objectStore("projects").getAll());
+        const projects = await requestResult(
+          transaction.objectStore("projects").getAll(),
+        );
         if (projects.length) {
-          return projects.map(({ id, name, updatedAt }) => ({ id, name, updatedAt })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+          return projects
+            .map(({ id, name, updatedAt }) => ({ id, name, updatedAt }))
+            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
         }
       } catch (_) {}
       return this.readLocalProjects()
@@ -1332,12 +2174,33 @@
   }
 
   const api = {
-    PROJECT_SCHEMA_VERSION, TICKS_PER_SECOND, createId, secondsToTicks, ticksToSeconds,
-    frameDurationTicks, formatTimecode, createProject, normalizeProjectForReopen,
-    parseProjectDocument, validateGraph, createSourceConnection, reduceProject,
-    ProjectStore, createClip, appendStartTicks, evaluateCompositionAtTime, ProjectRepository,
-    generateMontagePlan, deriveMontageCandidateSeed, MONTAGE_STYLES, generateAutoColorParameters, AUTO_COLOR_STYLES,
-    DEFAULT_CLIP_VISUAL, CLIP_BLEND_MODES, CLIP_FIT_MODES, normalizeClipVisual
+    PROJECT_SCHEMA_VERSION,
+    TICKS_PER_SECOND,
+    createId,
+    secondsToTicks,
+    ticksToSeconds,
+    frameDurationTicks,
+    formatTimecode,
+    createProject,
+    normalizeProjectForReopen,
+    parseProjectDocument,
+    validateGraph,
+    createSourceConnection,
+    reduceProject,
+    ProjectStore,
+    createClip,
+    appendStartTicks,
+    evaluateCompositionAtTime,
+    ProjectRepository,
+    generateMontagePlan,
+    deriveMontageCandidateSeed,
+    MONTAGE_STYLES,
+    generateAutoColorParameters,
+    AUTO_COLOR_STYLES,
+    DEFAULT_CLIP_VISUAL,
+    CLIP_BLEND_MODES,
+    CLIP_FIT_MODES,
+    normalizeClipVisual,
   };
   root.ELIEditorCore = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

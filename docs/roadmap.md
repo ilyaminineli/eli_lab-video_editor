@@ -1,6 +1,7 @@
 # Development Roadmap
 
 ## M0 — Foundation & specification
+
 **Status: specification established**
 
 - [x] Confirm local-only media processing.
@@ -14,6 +15,7 @@
 - [x] Review and approve M0 specification before M1.
 
 ## M1 — Application shell and first vertical slice
+
 **Status: complete · user-accepted**
 
 - [x] Standalone HTML/CSS/JavaScript application entry point; no hosted runtime.
@@ -36,6 +38,7 @@
 **Exit:** user opens `index.html` directly and confirms the local editor works. Source media stays local; the project can be edited, saved/reopened and exported as JSON. The viewer resolves one active clip per track and is not a multi-layer compositor.
 
 ## M2 — Experimental composition
+
 **Status: M2.1–M2.4 implementation complete; direct browser acceptance for the expanded workstation remains pending**
 
 - [x] Multiple editable realisations in one project, sharing the same source asset registry.

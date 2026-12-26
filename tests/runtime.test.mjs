@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 test("index.html is a standalone classic-script entry point", async () => {
-  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const html = await readFile(
+    new URL("../index.html", import.meta.url),
+    "utf8",
+  );
   assert.match(html, /href="\.\/styles\.css"/);
   assert.match(html, /src="\.\/js\/core\.js" defer/);
   assert.match(html, /src="\.\/js\/app\.js" defer/);
@@ -14,43 +17,47 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   const [css, core, app] = await Promise.all([
     readFile(new URL("../styles.css", import.meta.url), "utf8"),
     readFile(new URL("../js/core.js", import.meta.url), "utf8"),
-    readFile(new URL("../js/app.js", import.meta.url), "utf8")
+    readFile(new URL("../js/app.js", import.meta.url), "utf8"),
   ]);
   assert.ok(css.includes(".shell"));
   assert.ok(core.includes("class ProjectStore"));
   assert.match(app, /function render\(/);
-  assert.ok(app.includes("data-action=\"add-video-track\""));
+  assert.ok(app.includes('data-action="add-video-track"'));
   assert.ok(app.includes("function drawCompositionCanvas"));
   assert.ok(app.includes("function renderVisualInspector"));
   assert.ok(app.includes("globalCompositeOperation = visual.blendMode"));
   assert.ok(app.includes("data-visual-field"));
-  assert.ok(core.includes("case \"set-clip-visual\""));
+  assert.ok(core.includes('case "set-clip-visual"'));
   assert.ok(app.includes("hasVisualTimeline"));
   assert.ok(app.includes("function togglePlayback"));
-  assert.ok(app.includes("data-action=\"set-workspace-panel\""));
-  assert.ok(app.includes("data-action=\"zoom-in\""));
-  assert.ok(app.includes("data-action=\"timeline-fit\""));
-  assert.ok(app.includes("data-action=\"timeline-center\""));
+  assert.ok(app.includes('data-action="set-workspace-panel"'));
+  assert.ok(app.includes('data-action="zoom-in"'));
+  assert.ok(app.includes('data-action="timeline-fit"'));
+  assert.ok(app.includes('data-action="timeline-center"'));
   assert.ok(app.includes("timelinePlacementTrackId"));
   assert.ok(app.includes("preferredPlacementTrack"));
-  assert.ok(app.includes("id=\"timeline-place-track\""));
+  assert.ok(app.includes('id="timeline-place-track"'));
   assert.ok(app.includes("nextTimelineScroll"));
   assert.ok(app.includes("timelineViewport.scrollLeft"));
   assert.ok(app.includes("timelineViewport.scrollTop"));
   assert.ok(app.includes("scrollLeft + viewportWidth * 0.5 - trackLabelWidth"));
   assert.ok(app.includes("width - trackLabelWidth - 160"));
-  assert.ok(app.includes("labelWidth + ticksToSeconds(playheadTicks) * timelineZoom"));
-  assert.ok(app.includes("id=\"montage-candidates\""));
+  assert.ok(
+    app.includes("labelWidth + ticksToSeconds(playheadTicks) * timelineZoom"),
+  );
+  assert.ok(app.includes('id="montage-candidates"'));
   assert.ok(app.includes("candidateCount"));
   assert.ok(app.includes("timelineZoom"));
   assert.ok(app.includes("function renderGraphNode"));
-  assert.ok(app.includes("data-graph-node=\"true\""));
-  assert.ok(app.includes("data-action=\"graph-zoom-in\""));
+  assert.ok(app.includes('data-graph-node="true"'));
+  assert.ok(app.includes('data-action="graph-zoom-in"'));
   assert.ok(app.includes("function fitGraphViewport"));
-  assert.ok(app.includes("viewport.clientWidth < 10 || viewport.clientHeight < 10"));
+  assert.ok(
+    app.includes("viewport.clientWidth < 10 || viewport.clientHeight < 10"),
+  );
   assert.ok(app.includes("graphFitPending = true"));
   assert.ok(app.includes("function updateGraphWireGeometry"));
-  assert.ok(app.includes("window.addEventListener(\"pointermove\""));
+  assert.ok(app.includes('window.addEventListener("pointermove"'));
   assert.ok(app.includes("data-node-position"));
   assert.ok(app.includes("data-port-direction"));
   assert.ok(app.includes("graph-wire-preview"));
@@ -70,21 +77,25 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("generate-auto-color-effect"));
   assert.ok(app.includes("AUTO COLOR RECIPE"));
   assert.ok(core.includes("function generateAutoColorParameters"));
-  assert.ok(core.includes("case \"generate-auto-color-effect\""));
+  assert.ok(core.includes('case "generate-auto-color-effect"'));
   assert.ok(css.includes(".auto-effect-controls"));
   assert.ok(css.includes(".timeline-place-controls"));
-  assert.ok(css.includes(".timeline[data-focused=\"true\"] .timeline-transport"));
+  assert.ok(css.includes('.timeline[data-focused="true"] .timeline-transport'));
   assert.ok(css.includes("Compact TIMELINE toolbar"));
-  assert.ok(css.includes(".shell{height:100dvh;min-height:0;max-height:100dvh;overflow:hidden}"));
-  assert.ok(core.includes("case \"connect-graph-ports\""));
-  assert.ok(core.includes("case \"reconnect-graph-connection\""));
-  assert.ok(core.includes("case \"remove-graph-connection\""));
-  assert.ok(core.includes("case \"generate-auto-montage\""));
+  assert.ok(
+    css.includes(
+      ".shell{height:100dvh;min-height:0;max-height:100dvh;overflow:hidden}",
+    ),
+  );
+  assert.ok(core.includes('case "connect-graph-ports"'));
+  assert.ok(core.includes('case "reconnect-graph-connection"'));
+  assert.ok(core.includes('case "remove-graph-connection"'));
+  assert.ok(core.includes('case "generate-auto-montage"'));
   assert.ok(core.includes("function generateMontagePlan"));
   assert.ok(core.includes("function deriveMontageCandidateSeed"));
   assert.ok(core.includes("candidateCount > 1 && !createRealisation"));
   assert.ok(core.includes("resolveClipProcessingPath"));
-  assert.ok(core.includes("case \"move-graph-node\""));
+  assert.ok(core.includes('case "move-graph-node"'));
   assert.ok(css.includes(".graph-viewport{"));
   assert.ok(css.includes(".graph-wire{"));
   assert.ok(css.includes(".graph-node.is-selected"));
@@ -96,6 +107,9 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(css.includes('[data-active-panel="timeline"]'));
   assert.ok(css.includes("@media(max-width:900px)"));
   assert.ok(css.includes(".workspace-tabs"));
-  assert.ok(css.includes("[data-active-panel=\"inspector\"]"));
-  assert.doesNotMatch(app, /from\s+["']react|createRoot\(|React\.createElement/);
+  assert.ok(css.includes('[data-active-panel="inspector"]'));
+  assert.doesNotMatch(
+    app,
+    /from\s+["']react|createRoot\(|React\.createElement/,
+  );
 });

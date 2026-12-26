@@ -13,14 +13,14 @@ The product is not an imitation of Premiere Pro, DaVinci Resolve or an AI video 
 
 ### Confirmed decisions
 
-| Area | Decision |
-|---|---|
-| Media processing | Local device only |
-| Editing model | Hybrid timeline + node-based composition |
-| First-version priority | Experimental composition |
-| Cloud dependency | None for core editing, preview, save or export |
-| Source handling | Non-destructive; original media is not overwritten |
-| Creative automation | Optional, inspectable, reversible and artist-controlled |
+| Area                   | Decision                                                |
+| ---------------------- | ------------------------------------------------------- |
+| Media processing       | Local device only                                       |
+| Editing model          | Hybrid timeline + node-based composition                |
+| First-version priority | Experimental composition                                |
+| Cloud dependency       | None for core editing, preview, save or export          |
+| Source handling        | Non-destructive; original media is not overwritten      |
+| Creative automation    | Optional, inspectable, reversible and artist-controlled |
 
 ## 2. Product goals
 
@@ -114,6 +114,7 @@ Do not make WebGPU or WebCodecs mandatory at application boot. Detect capabiliti
 M0 selects architectural boundaries, not a permanent dependency list.
 
 Recommended initial implementation:
+
 - TypeScript for the application and core model.
 - Vite for the development/build toolchain.
 - React for the application shell and panel UI.

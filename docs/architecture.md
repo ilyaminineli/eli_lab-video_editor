@@ -157,8 +157,6 @@ WebCodecs provides codec primitives, not a complete media-container demux/mux sy
 - [Generative workflows](generative-workflows.md) defines reproducible editable cut/effect plans, provenance and optional audio-informed timing.
 - [UNFIXED product principles](unfixed-product-principles.md) governs generated outputs as proposals and independent realisations.
 
-
-
 ### Responsive workstation behavior
 
 The application shell keeps one canonical project state while compact layouts switch the visible authoring panel. The five-panel switcher changes only presentation; MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE remain adapters over the same project. On compact screens, the timeline has a focused panel state rather than being compressed into the viewer/graph area. On desktop it remains persistent below the primary workspace. Timeline and graph viewport navigation never alters project timing or graph semantics.

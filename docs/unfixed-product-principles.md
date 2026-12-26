@@ -55,6 +55,7 @@ ARCHIVE PLATE, COLLAGE and DOCUMENT are proposed material grammars, not exhausti
 ## 9. Creative modes are degrees of intervention
 
 Initial modes:
+
 - **Neighbour:** bounded local changes with strong continuity to the current state.
 - **Explore:** multiple distinct candidates under user-defined constraints.
 - **Remix:** reorganize relationships among selected sources and operations.

@@ -20,17 +20,17 @@ An automation lane does not replace a node parameter. It evaluates a value for t
 
 Do not let automation write arbitrary object paths. Add a versioned target registry that explicitly describes every automatable parameter:
 
-| Field | Purpose |
-|---|---|
-| `targetId` | Stable identifier, e.g. `clip.visual.opacity` |
-| `ownerType` | Clip, graph node, track or composition |
-| `valueType` | Number, boolean, enum or structured value |
-| `unit` | Normalized, pixels, degrees, seconds, decibels, etc. |
-| `minimum / maximum` | Valid numeric range, where applicable |
-| `timeDomains` | Supported time bases for this target |
-| `interpolationModes` | Explicitly supported curve modes |
-| `read / write` | Core accessors and validation, not DOM property paths |
-| `version` | Parameter semantics version |
+| Field                | Purpose                                               |
+| -------------------- | ----------------------------------------------------- |
+| `targetId`           | Stable identifier, e.g. `clip.visual.opacity`         |
+| `ownerType`          | Clip, graph node, track or composition                |
+| `valueType`          | Number, boolean, enum or structured value             |
+| `unit`               | Normalized, pixels, degrees, seconds, decibels, etc.  |
+| `minimum / maximum`  | Valid numeric range, where applicable                 |
+| `timeDomains`        | Supported time bases for this target                  |
+| `interpolationModes` | Explicitly supported curve modes                      |
+| `read / write`       | Core accessors and validation, not DOM property paths |
+| `version`            | Parameter semantics version                           |
 
 Initial visual candidates include clip position, scale, rotation and opacity. Later candidates may include brightness, contrast, saturation, effect amount, transition progress and audio gain. A target is unavailable until it has a working evaluator and preview path. Graph topology, port connections and source identity are not scalar automation targets.
 

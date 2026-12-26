@@ -9,6 +9,7 @@ These projects are product and architecture references, not implementation depen
 Repository: https://github.com/storytold/filmcraft
 
 Useful ideas:
+
 - A headless editing engine behind multiple front ends, with every edit exposed as a named command.
 - Exact integer timeline time and rational frame rates.
 - A project model separated from UI/view state.
@@ -18,12 +19,14 @@ Useful ideas:
 - The same core made available through a browser/WASM frontend and a control API.
 
 UNFIXED adaptation:
+
 - Keep the command-first project core and exact time model.
 - Treat browser rendering as a backend, not the definition of the project format.
 - Use reference rendering and deterministic test scenes to catch silent pixel regressions before optimizing.
 - Provide useful inspectable operations without forcing the interface to become a conventional Premiere clone.
 
 Not adopted:
+
 - Rust, Cargo workspace, egui, native FFI or FilmCraft's codec implementation are not runtime dependencies.
 - FilmCraft's source is Apache-2.0 licensed; no code or assets are copied by this project.
 
@@ -32,18 +35,21 @@ Not adopted:
 Repository: https://github.com/olive-editor/olive
 
 Useful ideas:
+
 - A node is a processing unit with typed inputs and outputs; connecting nodes creates a visual processing system.
 - Nodes have clear categories such as generators, colour, filters, keying, distortion, time, transitions and output.
 - Timeline items and effects can participate in a common render graph rather than maintaining an unrelated effects stack.
 - Node inputs can be user-set or connected to upstream values; parameters can be keyframed and cached.
 
 UNFIXED adaptation:
+
 - A node should communicate what an operation does to a source, not merely decorate a graph.
 - Preserve stable node identity, typed ports, per-node parameters, validation and explicit evaluation order.
 - Build the graph progressively: source → transform → effect → composite/output.
 - Keep a readable timeline even when a realisation becomes graph-heavy.
 
 Not adopted:
+
 - Olive's Qt/C++ desktop architecture and GPL-3.0 source are not copied or linked into this project. Its node model is a conceptual reference only.
 
 ### FFCreator — scene objects, procedural composition and motion language
@@ -51,6 +57,7 @@ Not adopted:
 Repository: https://github.com/tnfe/FFCreator
 
 Useful ideas:
+
 - A scene is assembled from independent visual and audio objects: images, video, text, shapes, music and data-driven graphics.
 - Objects can receive animation with explicit from/to values, duration, delay and easing.
 - Scenes have durations and transitions.
@@ -58,12 +65,14 @@ Useful ideas:
 - Charts and text are treated as composition elements rather than flattened assets.
 
 UNFIXED adaptation:
+
 - Add generated text, shape, vector and data objects as first-class source types.
 - Treat motion curves and scene transitions as editable project data.
 - Make procedural compositions inspectable and revisable instead of locking them into templates.
 - Allow a source object to become several different realisations through different parameter states.
 
 Not adopted:
+
 - FFCreator is a Node.js/FFmpeg rendering library, not a browser-native interactive editor. It does not define this app's runtime or local data model.
 
 ### FreeCut — browser-native editing capabilities
@@ -71,6 +80,7 @@ Not adopted:
 Repository: https://github.com/walterlow/freecut
 
 Useful ideas:
+
 - Local media and project workspaces, multi-track editing, multiple sequences and compound clips.
 - Source monitor, frame-accurate preview, thumbnails, waveforms, markers and keyboard shortcuts.
 - Clip and track controls, masks, transforms, keyframes, colour tools, scopes and effects.
@@ -78,12 +88,14 @@ Useful ideas:
 - Feature modules separated from the playback/render runtime and browser-specific infrastructure.
 
 UNFIXED adaptation:
+
 - Keep the editor browser-first and local-first, with capabilities detected at runtime.
 - Give the timeline, viewer, source bin and inspector consistent behavior across workspaces.
 - Introduce higher-performance browser APIs only behind explicit capability checks and a Canvas2D fallback.
 - Consider workspace presets as presentation changes, never as a second project state.
 
 Not adopted:
+
 - FreeCut's React/TypeScript/Vite stack is not adopted. The required entry point remains static HTML/CSS/JavaScript that can be opened locally without a build toolchain.
 
 ## The UNFIXED interpretation
@@ -91,6 +103,7 @@ Not adopted:
 The goal is not to reproduce a conventional NLE feature checklist. Those features are useful when they expand the number of ways material can be interpreted.
 
 **Identity ≠ Realisation** remains the central principle:
+
 - A source is preserved material, not a disposable timeline clip.
 - A clip is one use of a source in a particular composition.
 - A realisation is an editable interpretation with its own graph, timeline, parameters and provenance.
@@ -103,16 +116,16 @@ The editor should support both deliberate construction and uncertain exploration
 
 ## Capability roadmap derived from the references
 
-| Area | Capability direction | Planned milestone |
-|---|---|---|
-| Realisations | Branch, compare, preserve and selectively adopt interpretations | M2.1–M2.6 |
-| Layers and composition | Transform, opacity, blend, crop, masks and true compositing | M2.2–M2.5 |
-| Node system | Typed processing operations, generators, effects, validation and graph UI | M2.4 / M7 |
-| Motion | Keyframes, easing, speed, loops, freeze, reverse and scene transitions | M3 |
-| Generative materials | Text, vector, shape, data/diagram and procedural source objects | M4 |
-| Audio | Waveforms, envelopes, mixing, routing, effects and visual relationships | M5 |
-| Delivery | Local capability-based rendering, encoding, muxing and queue recovery | M6 |
-| Workstation | Edit/Compose/Color/Motion workspaces, shortcuts, markers and diagnostics | M7 |
+| Area                   | Capability direction                                                      | Planned milestone |
+| ---------------------- | ------------------------------------------------------------------------- | ----------------- |
+| Realisations           | Branch, compare, preserve and selectively adopt interpretations           | M2.1–M2.6         |
+| Layers and composition | Transform, opacity, blend, crop, masks and true compositing               | M2.2–M2.5         |
+| Node system            | Typed processing operations, generators, effects, validation and graph UI | M2.4 / M7         |
+| Motion                 | Keyframes, easing, speed, loops, freeze, reverse and scene transitions    | M3                |
+| Generative materials   | Text, vector, shape, data/diagram and procedural source objects           | M4                |
+| Audio                  | Waveforms, envelopes, mixing, routing, effects and visual relationships   | M5                |
+| Delivery               | Local capability-based rendering, encoding, muxing and queue recovery     | M6                |
+| Workstation            | Edit/Compose/Color/Motion workspaces, shortcuts, markers and diagnostics  | M7                |
 
 ## Engineering guardrails
 

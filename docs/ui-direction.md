@@ -57,7 +57,6 @@ M2.3 adds clip-local transform, crop, opacity, fit and blend controls in the Ins
 
 Future visual changes should be reviewed against the actual project model and interaction flow. Prefer one clear hierarchy over accumulating panels and decorative controls.
 
-
 ## M2.4 — Spatial graph and procedural operations
 
 The GRAPH panel renders the actual typed composition graph. Nodes have saved positions, port handles and visible connection paths. Drag output → input to create a connection; select a wire to inspect/remove it; with a wire selected, use the port gesture to reconnect it. Invalid types, occupied processing inputs and cycles are rejected by the project core. Node moves and edge edits are provenance-tracked and undoable.

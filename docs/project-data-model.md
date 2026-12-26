@@ -133,6 +133,7 @@ The current Auto Montage command generates frame-aligned timeline clip instances
 Store project time as integer ticks. Store frame rate as a rational pair (for example 30000/1001), and define a project timebase capable of representing frame and audio sample boundaries. Never use floating-point seconds as the canonical persisted edit coordinate.
 
 Keep these domains separate:
+
 - source media timestamp;
 - clip-local time;
 - composition/project time;
