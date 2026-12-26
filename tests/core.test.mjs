@@ -624,13 +624,14 @@ test("graph validation detects cycles and occupied processing inputs", () => {
     nodes: [
       { id: "a", type: "color-adjust", clipId: "clip", parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 } },
       { id: "b", type: "color-adjust", clipId: "clip", parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 } },
+      { id: "c", type: "color-adjust", clipId: "clip", parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 } },
       { id: "out", type: "output" }
     ],
     outputNodeId: "out",
     connections: [
       { id: "ab", from: { nodeId: "a", portId: "video" }, to: { nodeId: "b", portId: "video" } },
-      { id: "ba", from: { nodeId: "b", portId: "video" }, to: { nodeId: "a", portId: "video" } },
-      { id: "out-a", from: { nodeId: "a", portId: "video" }, to: { nodeId: "out", portId: "video" } }
+      { id: "cb", from: { nodeId: "c", portId: "video" }, to: { nodeId: "b", portId: "video" } },
+      { id: "ba", from: { nodeId: "b", portId: "video" }, to: { nodeId: "a", portId: "video" } }
     ]
   };
   const result = validateGraph(graph);
