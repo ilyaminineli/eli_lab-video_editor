@@ -358,6 +358,41 @@
     };
   }
 
+  const AUTO_COLOR_STYLES = Object.freeze({
+    "warm-memory": Object.freeze({
+      brightness: [0.98, 1.05], contrast: [1.02, 1.16], saturation: [0.88, 1.08], hue: [5, 18]
+    }),
+    "cool-signal": Object.freeze({
+      brightness: [0.96, 1.04], contrast: [1.06, 1.22], saturation: [0.84, 1.06], hue: [-22, -6]
+    }),
+    "mono-study": Object.freeze({
+      brightness: [0.94, 1.06], contrast: [0.92, 1.24], saturation: [0, 0], hue: [0, 0]
+    }),
+    "high-energy": Object.freeze({
+      brightness: [0.98, 1.08], contrast: [1.12, 1.38], saturation: [1.12, 1.55], hue: [-12, 12]
+    }),
+    "soft-document": Object.freeze({
+      brightness: [1.01, 1.08], contrast: [0.88, 1.02], saturation: [0.78, 0.96], hue: [-4, 6]
+    })
+  });
+
+  function generateAutoColorParameters(style, seed) {
+    const recipe = AUTO_COLOR_STYLES[style];
+    if (!recipe) throw new Error("Unsupported auto color recipe: " + style);
+    if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
+      throw new RangeError("Auto color seed must be an unsigned 32-bit integer.");
+    }
+    const random = seededRandom(seed);
+    const sample = ([min, max]) => min + random() * (max - min);
+    const rounded = (value) => Number(value.toFixed(3));
+    return {
+      brightness: rounded(sample(recipe.brightness)),
+      contrast: rounded(sample(recipe.contrast)),
+      saturation: rounded(sample(recipe.saturation)),
+      hue: rounded(sample(recipe.hue))
+    };
+  }
+
   function generateMontagePlan(assets, options) {
     const settings = options || {};
     const style = settings.style || "balanced";
@@ -613,6 +648,65 @@
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
         const record = makeProvenanceRecord(project, "add-color-operation", [clip.id, source.id], [node.id], { clipId: clip.id, nodeType: node.type });
+        return touch(project, {
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record]
+        });
+      }
+      case "generate-auto-color-effect": {
+        const clip = project.composition.timeline.tracks.flatMap((track) => track.clips)
+          .find((item) => item.id === command.clipId);
+        if (!clip) throw new Error("Timeline clip does not exist.");
+        const asset = project.assets.find((item) => item.id === clip.assetId);
+        if (!asset || asset.kind === "audio") throw new Error("Auto color effects require a visual clip.");
+        const source = project.composition.graph.nodes.find((node) => node.id === clip.sourceNodeId);
+        if (!source || source.type !== "source") throw new Error("Clip source node is invalid.");
+        const style = command.style || "warm-memory";
+        const seed = command.seed;
+        const parameters = generateAutoColorParameters(style, seed);
+        const existing = project.composition.graph.nodes.filter((node) =>
+          node.type === "color-adjust" && node.clipId === clip.id
+        );
+        const previous = existing.at(-1);
+        const previousPosition = previous && previous.position
+          ? previous.position
+          : (source.position || { x: 40, y: 90 });
+        const node = {
+          id: command.nodeId || createId("node"),
+          type: "color-adjust",
+          version: 1,
+          clipId: clip.id,
+          name: "AUTO / " + style.toUpperCase().replace(/-/g, " "),
+          parameters,
+          generation: {
+            generatorId: "auto-color",
+            generatorVersion: 1,
+            seed,
+            style
+          },
+          position: {
+            x: Math.min(9800, Math.max(280, previousPosition.x + 240)),
+            y: previousPosition.y
+          }
+        };
+        const graphNodes = [...project.composition.graph.nodes, node];
+        const outputNode = graphNodes.find((item) => item.id === project.composition.graph.outputNodeId);
+        const minimumOutputX = Math.min(10000, node.position.x + 240);
+        const positionedNodes = graphNodes.map((item) =>
+          item.id === outputNode.id && item.position.x < minimumOutputX
+            ? { ...item, position: { ...item.position, x: minimumOutputX } }
+            : item
+        );
+        const graphWithNode = { ...project.composition.graph, nodes: positionedNodes };
+        const graph = rebuildClipOperationConnections(graphWithNode, clip,
+          graphNodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id));
+        const validation = validateGraph(graph, project.composition.timeline);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        const record = makeProvenanceRecord(project, "generate-auto-color-effect",
+          [clip.id, source.id], [node.id], {
+            generatorId: "auto-color", generatorVersion: 1,
+            style, seed, parameters
+          });
         return touch(project, {
           composition: { ...project.composition, graph },
           provenance: [...project.provenance, record]
@@ -1078,7 +1172,7 @@
     frameDurationTicks, formatTimecode, createProject, normalizeProjectForReopen,
     parseProjectDocument, validateGraph, createSourceConnection, reduceProject,
     ProjectStore, createClip, appendStartTicks, evaluateCompositionAtTime, ProjectRepository,
-    generateMontagePlan, MONTAGE_STYLES,
+    generateMontagePlan, MONTAGE_STYLES, generateAutoColorParameters, AUTO_COLOR_STYLES,
     DEFAULT_CLIP_VISUAL, CLIP_BLEND_MODES, CLIP_FIT_MODES, normalizeClipVisual
   };
   root.ELIEditorCore = api;
