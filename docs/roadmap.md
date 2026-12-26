@@ -14,11 +14,11 @@
 - [x] Review and approve M0 specification before M1.
 
 ## M1 — Application shell and first vertical slice
-**Status: core vertical slice implemented; browser acceptance pending**
+**Status: standalone browser-native vertical slice implemented; direct-browser acceptance pending**
 
-- [x] TypeScript/Vite/React application scaffold and desktop workspace.
-- [x] Framework-independent project core, commands, transactions and undo/redo.
-- [x] Versioned project document and rational project timebase.
+- [x] Standalone HTML/CSS/JavaScript application entry point; no hosted runtime.
+- [x] Remove React, TypeScript and Vite from the active application.
+- [x] Shared JavaScript project core, immutable commands, provenance, undo/redo and rational project timebase.
 - [x] Local video, audio and still-image import with metadata probing.
 - [x] One composition output and source nodes with typed source connections.
 - [x] Basic video/audio timeline tracks, append placement and clip-end trimming.
@@ -26,14 +26,15 @@
 - [x] Local media preview and media library.
 - [x] Project-time composition evaluator connected to timeline and graph source routes.
 - [x] Timeline playhead scrubber and native media playback time synchronization.
-- [x] IndexedDB project metadata persistence and JSON project interchange.
+- [x] IndexedDB project metadata persistence with localStorage fallback and JSON project interchange.
 - [x] Missing-source relinking while preserving source/clip/node identity.
-- [x] Core tests for time math, graph validation, command history, project reopen, composition-time evaluation and typed output-port routing.
-- [x] Dependency-resolved TypeScript check and Vite production build confirmed green in GitHub Actions run #33.
-- [ ] Browser end-to-end test for import, scrub/preview, save/reopen and source relinking.
-- [x] Drag-based timeline placement and same-track clip repositioning.\n- [x] Generated local sample session for immediate UI evaluation without importing personal media.
+- [x] Core tests run directly against the same JavaScript project core used by the browser.
+- [x] Drag-based timeline placement and same-track clip repositioning.
+- [x] Generated local sample session for immediate UI evaluation without importing personal media.
+- [ ] Direct-browser acceptance for import, scrub/preview, save/reopen and source relinking.
+- [ ] Verify storage behavior in each target browser under a `file://` origin.
 
-**Exit:** the first vertical-slice interaction is implemented: import a local clip, append it to the timeline, route its source node to the graph output, preview it at project time, save and reopen the project. Automated browser acceptance remains pending; the viewer currently resolves one active clip per track and is not a multi-layer compositor. The generated sample session is an evaluation aid, not a substitute for browser acceptance.
+**Exit:** open `index.html` directly, import a local clip, append it to the timeline, route its source node to the graph output, preview it at project time, save/reopen the project and relink missing sources. Automated model tests are in place; browser acceptance remains pending. The viewer resolves one active clip per track and is not a multi-layer compositor. The generated sample session is an evaluation aid, not a substitute for browser acceptance.
 
 ## M2 — Experimental composition
 
