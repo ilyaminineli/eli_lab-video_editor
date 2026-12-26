@@ -1126,7 +1126,8 @@
     };
     const route = walk(sourceNodeId, [], new Set());
     return route ? route.map((node) => ({
-      id: node.id, type: node.type, parameters: { ...(node.parameters || {}) }
+      ...node,
+      parameters: { ...(node.parameters || {}) }
     })) : null;
   }
 
