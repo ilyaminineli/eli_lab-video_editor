@@ -18,6 +18,7 @@
   const repository = new ProjectRepository();
   const store = new ProjectStore(createProject());
   const files = new Map();
+  const visualElements = new Map();
   let project = store.project;
   let activeAssetId = null;
   let activeClipId = null;
@@ -28,6 +29,10 @@
   let mediaQuery = "";
   let relinkId = null;
   let lastPreviewKey = "uninitialised";
+  let isPlaying = false;
+  let playbackFrameId = null;
+  let playbackStartTicks = 0;
+  let playbackStartTime = 0;
   let compareEnabled = false;
   let compareRealisationId = null;
 
@@ -161,7 +166,12 @@
       '<div class="asset-list">' + body + '</div><div class="foot">SOURCE FILES ARE NEVER UPLOADED.</div></aside>';
   }
 
-  function renderPreviewContent(asset, clip, sourceTime, mediaId, controls, allowEmptyDemo) {
+  function renderPreviewContent(asset, clip, sourceTime, mediaId, controls, allowEmptyDemo, evaluation, canvasId) {
+    if (evaluation && evaluation.video && evaluation.video.length) {
+      return '<canvas id="' + canvasId + '" class="composition-canvas" width="' +
+        project.settings.canvas.width + '" height="' + project.settings.canvas.height +
+        '" aria-label="Composited visual output from ' + evaluation.video.length + ' active video layers"></canvas>';
+    }
     const runtime = asset ? files.get(asset.id) : null;
     if (asset && runtime && asset.availability === "available") {
       if (asset.kind === "video") {
@@ -196,12 +206,12 @@
         .map((item) => '<option value="' + esc(item.id) + '" ' + (item.id === view.compareRealisation.id ? "selected" : "") + '>' + esc(item.name) + '</option>').join("");
       stages = '<div class="realisation-compare">' +
         '<section class="compare-pane"><div class="compare-pane-label"><span>A / ACTIVE</span><b>' + esc(view.activeRealisation ? view.activeRealisation.name : "ACTIVE") + '</b></div>' +
-        '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, true) + '</div></section>' +
+        '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, true, view.evaluation, "editor-compositor") + '</div></section>' +
         '<section class="compare-pane"><div class="compare-pane-label"><span>B / COMPARISON</span><select id="compare-realisation-select">' + compareOptions + '</select></div>' +
-        '<div class="stage">' + renderPreviewContent(view.comparePreviewAsset, view.comparePreviewClip, view.comparePreviewSourceTime, "editor-compare-video", false, false) + '</div></section></div>';
+        '<div class="stage">' + renderPreviewContent(view.comparePreviewAsset, view.comparePreviewClip, view.comparePreviewSourceTime, "editor-compare-video", false, false, view.compareEvaluation, "editor-compare-compositor") + '</div></section></div>';
       metadata = '<span>' + esc(asset ? asset.displayName : "—") + '</span><span>A/B · SAME PROJECT TIME</span><span>' + esc(dimensions) + '</span>';
     } else {
-      stages = '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, view.totalClips === 0) + '</div>';
+      stages = '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, view.totalClips === 0, view.evaluation, "editor-compositor") + '</div>';
       metadata = '<span>' + esc(asset ? asset.displayName : "—") + '</span><span>' + esc(dimensions) + '</span><span>' +
         (view.compositionClip ? "COMPOSITION OUTPUT" : "SOURCE PREVIEW") + '</span>';
     }
@@ -255,7 +265,11 @@
 
   function renderTimeline(view) {
     const rate = project.settings.frameRate;
-    const tracks = project.composition.timeline.tracks.map((track) => {
+    const storedTracks = project.composition.timeline.tracks;
+    // Video tracks are stored bottom-to-top for compositing; show the top layer first.
+    const displayTracks = storedTracks.filter((track) => track.kind === "video").reverse()
+      .concat(storedTracks.filter((track) => track.kind === "audio"));
+    const tracks = displayTracks.map((track) => {
       const end = track.clips.reduce((value, clip) => Math.max(value, clip.startTicks + clip.durationTicks), secondsToTicks(15));
       const width = Math.max(900, ticksToSeconds(end) * 60 + 240);
       const ticks = Array.from({ length: Math.ceil(width / 300) }, (_, index) =>
@@ -269,15 +283,22 @@
           '<b>' + esc(asset ? asset.displayName : "Missing source") + '</b><small>' +
           ticksToSeconds(clip.durationTicks).toFixed(1) + 's</small></button>';
       }).join("");
-      return '<div class="track-row"><div class="track-name"><i class="' + track.kind + '"></i>' + esc(track.name) + '</div>' +
+      const layerIndex = track.kind === "video" ? storedTracks.filter((item) => item.kind === "video").findIndex((item) => item.id === track.id) + 1 : 0;
+      return '<div class="track-row ' + (track.kind === "video" ? "video-layer-row" : "audio-track-row") + '">' +
+        '<div class="track-name"><i class="' + track.kind + '"></i><span>' + esc(track.name) +
+        (track.kind === "video" ? '<small>LAYER ' + String(layerIndex).padStart(2, "0") + '</small>' : "") +
+        '</span></div>' +
         '<div class="lane" data-track-id="' + esc(track.id) + '" style="min-width:' + width + 'px">' +
         ticks + '<span class="timeline-playhead" style="left:' + (ticksToSeconds(playheadTicks) * 60) + 'px"></span>' +
         clips + (track.clips.length ? "" : '<span class="lane-empty">DROP A SOURCE HERE OR USE THE MEDIA BIN</span>') +
         '</div></div>';
     }).join("");
-    return '<section class="panel timeline">' + heading("05", "TIMELINE",
-      rate.numerator + "/" + rate.denominator + " FPS · " + project.settings.canvas.width + " × " + project.settings.canvas.height) +
+    return '<section class="panel timeline">' +
+      '<div class="timeline-titlebar">' + heading("05", "TIMELINE",
+        rate.numerator + "/" + rate.denominator + " FPS · " + project.settings.canvas.width + " × " + project.settings.canvas.height) +
+        '<button class="add-video-layer" data-action="add-video-track">＋ VIDEO LAYER</button></div>' +
       '<div class="timeline-transport"><button data-action="start">⟲ START</button>' +
+      '<button data-action="toggle-playback">' + (isPlaying ? "PAUSE" : "PLAY") + '</button>' +
       '<output id="timecode">' + formatTimecode(playheadTicks, rate) + '</output>' +
       '<input id="playhead" aria-label="Timeline playhead" type="range" min="0" max="' + view.timelineEndTicks +
       '" step="' + frameDurationTicks(rate) + '" value="' + Math.min(playheadTicks, view.timelineEndTicks) + '">' +
@@ -331,27 +352,155 @@
     else media.addEventListener("loadedmetadata", seek, { once: true });
   }
 
+  function visualElementFor(layer, canvasId) {
+    const runtime = files.get(layer.asset.id);
+    if (!runtime) return null;
+    const key = canvasId + ":" + layer.clip.id;
+    const current = visualElements.get(key);
+    if (current && current.objectUrl === runtime.objectUrl) return current;
+    if (current && current.kind === "video") {
+      current.element.pause();
+      current.element.removeAttribute("src");
+      current.element.load();
+    }
+    let element;
+    if (layer.asset.kind === "image") {
+      element = new Image();
+      element.onload = () => drawCurrentCompositions();
+      element.src = runtime.objectUrl;
+      visualElements.set(key, { element, kind: "image", objectUrl: runtime.objectUrl, assetId: layer.asset.id });
+    } else if (layer.asset.kind === "video") {
+      element = document.createElement("video");
+      element.muted = true;
+      element.playsInline = true;
+      element.preload = "auto";
+      element.onloadeddata = () => drawCurrentCompositions();
+      element.onseeked = () => { if (!isPlaying) drawCurrentCompositions(); };
+      element.src = runtime.objectUrl;
+      element.load();
+      visualElements.set(key, { element, kind: "video", objectUrl: runtime.objectUrl, assetId: layer.asset.id });
+    } else {
+      return null;
+    }
+    return visualElements.get(key);
+  }
+
+  function drawCompositionCanvas(canvasId, layers, playbackActive, usedKeys) {
+    const canvas = root.querySelector("#" + canvasId);
+    if (!canvas) return;
+    const width = project.settings.canvas.width;
+    const height = project.settings.canvas.height;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return;
+    context.fillStyle = "#0b0d0d";
+    context.fillRect(0, 0, width, height);
+
+    for (const layer of layers) {
+      const entry = visualElementFor(layer, canvasId);
+      if (!entry) continue;
+      usedKeys.add(canvasId + ":" + layer.clip.id);
+      const element = entry.element;
+      let sourceWidth = 0;
+      let sourceHeight = 0;
+      if (entry.kind === "video") {
+        const targetTime = ticksToSeconds(layer.sourceTimeTicks);
+        const rate = layer.clip.playbackRate || { numerator: 1, denominator: 1 };
+        const playbackRate = rate.numerator / rate.denominator;
+        if (Number.isFinite(playbackRate) && playbackRate > 0 && element.playbackRate !== playbackRate) {
+          try { element.playbackRate = playbackRate; } catch (_) {}
+        }
+        if (element.readyState >= 1 && !element.seeking) {
+          const tolerance = playbackActive ? 0.65 : 0.015;
+          if (Math.abs(element.currentTime - targetTime) > tolerance) {
+            try { element.currentTime = targetTime; } catch (_) {}
+          }
+        }
+        if (playbackActive) {
+          if (element.paused && element.readyState >= 2) void element.play().catch(() => {});
+        } else if (!element.paused) {
+          element.pause();
+        }
+        sourceWidth = element.videoWidth;
+        sourceHeight = element.videoHeight;
+      } else {
+        sourceWidth = element.naturalWidth;
+        sourceHeight = element.naturalHeight;
+      }
+      if (sourceWidth <= 0 || sourceHeight <= 0) continue;
+      const scale = Math.min(width / sourceWidth, height / sourceHeight);
+      const drawWidth = sourceWidth * scale;
+      const drawHeight = sourceHeight * scale;
+      context.drawImage(element, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+    }
+  }
+
+  function drawCompositions(view, playbackActive) {
+    const usedKeys = new Set();
+    drawCompositionCanvas("editor-compositor", view.evaluation.video, playbackActive, usedKeys);
+    if (view.compareEvaluation) {
+      drawCompositionCanvas("editor-compare-compositor", view.compareEvaluation.video, playbackActive, usedKeys);
+    }
+    for (const [key, entry] of visualElements) {
+      if (entry.kind === "video" && !usedKeys.has(key) && !entry.element.paused) entry.element.pause();
+    }
+  }
+
+  function drawCurrentCompositions() {
+    if (!root.querySelector("#editor-compositor") && !root.querySelector("#editor-compare-compositor")) return;
+    drawCompositions(derive(), isPlaying);
+  }
+
   function syncViewer(view, resumePlayback) {
+    drawCompositions(view, Boolean(resumePlayback) || isPlaying);
     const primary = root.querySelector("#editor-preview-video, #editor-preview-audio");
     const compare = root.querySelector("#editor-compare-video, #editor-compare-audio");
     seekMedia(primary, view.previewSourceTime, resumePlayback);
     seekMedia(compare, view.comparePreviewSourceTime, resumePlayback);
-    if (!primary || !view.previewClip) return;
-    primary.addEventListener("timeupdate", () => {
-      updatePlayheadFromSource(view.previewClip, primary.currentTime);
-    });
-    if (compare && compare.tagName === "VIDEO") {
-      primary.addEventListener("play", () => void compare.play().catch(() => {}));
-      primary.addEventListener("pause", () => compare.pause());
-      primary.addEventListener("timeupdate", () => {
-        const current = derive();
-        const target = current.comparePreviewSourceTime;
-        if (Number.isFinite(target) && Math.abs(compare.currentTime - target) > 0.35) {
-          try { compare.currentTime = target; } catch (_) {}
-        }
-      });
-      if (resumePlayback) void compare.play().catch(() => {});
+    if (primary && view.previewClip) {
+      primary.addEventListener("timeupdate", () => updatePlayheadFromSource(view.previewClip, primary.currentTime));
     }
+  }
+
+  function stopPlayback() {
+    isPlaying = false;
+    if (playbackFrameId !== null) cancelAnimationFrame(playbackFrameId);
+    playbackFrameId = null;
+    for (const entry of visualElements.values()) {
+      if (entry.kind === "video") entry.element.pause();
+    }
+    refreshTransport();
+    drawCurrentCompositions();
+  }
+
+  function playbackFrame(now) {
+    if (!isPlaying) return;
+    playheadTicks = playbackStartTicks + secondsToTicks(Math.max(0, (now - playbackStartTime) / 1000));
+    const view = derive();
+    if (playheadTicks >= view.timelineEndTicks) {
+      playheadTicks = view.timelineEndTicks;
+      stopPlayback();
+      return;
+    }
+    drawCompositions(view, true);
+    refreshTransport();
+    playbackFrameId = requestAnimationFrame(playbackFrame);
+  }
+
+  function togglePlayback() {
+    if (isPlaying) {
+      stopPlayback();
+      return;
+    }
+    const view = derive();
+    if (playheadTicks >= view.timelineEndTicks) playheadTicks = 0;
+    isPlaying = true;
+    playbackStartTicks = playheadTicks;
+    playbackStartTime = performance.now();
+    drawCompositions(view, true);
+    refreshTransport();
+    playbackFrameId = requestAnimationFrame(playbackFrame);
   }
 
   function setMessage(text) {
@@ -363,8 +512,10 @@
   function refreshTransport() {
     const timecode = root.querySelector("#timecode");
     const slider = root.querySelector("#playhead");
+    const playButton = root.querySelector('[data-action="toggle-playback"]');
     if (timecode) timecode.textContent = formatTimecode(playheadTicks, project.settings.frameRate);
     if (slider) slider.value = String(Math.min(playheadTicks, Number(slider.max)));
+    if (playButton) playButton.textContent = isPlaying ? "PAUSE" : "PLAY";
     root.querySelectorAll(".timeline-playhead").forEach((marker) => {
       marker.style.left = (ticksToSeconds(playheadTicks) * 60) + "px";
     });
@@ -387,8 +538,19 @@
   }
 
   function clearRuntime() {
+    stopPlayback();
     for (const entry of files.values()) URL.revokeObjectURL(entry.objectUrl);
     files.clear();
+    for (const entry of visualElements.values()) {
+      if (entry.kind === "video") {
+        entry.element.pause();
+        entry.element.removeAttribute("src");
+        entry.element.load();
+      } else {
+        entry.element.src = "";
+      }
+    }
+    visualElements.clear();
   }
 
   function sourceNode(asset) {
@@ -717,7 +879,24 @@
       render();
     }
     else if (action === "demo") void loadDemoSession();
-    else if (action === "start") { playheadTicks = 0; render(); }
+    else if (action === "add-video-track") {
+      try {
+        store.dispatch({ type: "add-video-track" });
+        setMessage("VIDEO LAYER ADDED · HIGHER LAYERS COMPOSITE OVER LOWER LAYERS");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "COULD NOT ADD VIDEO LAYER");
+      }
+    }
+    else if (action === "toggle-playback") togglePlayback();
+    else if (action === "start") {
+      playheadTicks = 0;
+      if (isPlaying) {
+        playbackStartTicks = 0;
+        playbackStartTime = performance.now();
+      }
+      drawCurrentCompositions();
+      refreshTransport();
+    }
     else if (action === "select-asset") {
       activeAssetId = id || null; activeClipId = null; render();
     } else if (action === "select-clip") {
@@ -756,6 +935,10 @@
       render();
     } else if (target.id === "playhead") {
       playheadTicks = Number(target.value);
+      if (isPlaying) {
+        playbackStartTicks = playheadTicks;
+        playbackStartTime = performance.now();
+      }
       render();
     }
   });
@@ -771,6 +954,11 @@
       if (refreshed) { refreshed.focus(); refreshed.setSelectionRange(start, start); }
     } else if (target.id === "playhead") {
       playheadTicks = Number(target.value);
+      if (isPlaying) {
+        playbackStartTicks = playheadTicks;
+        playbackStartTime = performance.now();
+      }
+      drawCurrentCompositions();
       refreshTransport();
     }
   });
