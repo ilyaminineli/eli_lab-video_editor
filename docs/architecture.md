@@ -150,6 +150,12 @@ WebCodecs, WebGPU, OPFS and File System Access are capability-enhancing APIs, no
 
 WebCodecs provides codec primitives, not a complete media-container demux/mux system. That boundary must remain explicit.
 
+## Related design notes
+
+- [Generative workflows](generative-workflows.md) defines reproducible editable cut/effect plans, provenance and optional audio-informed timing.
+- [UNFIXED product principles](unfixed-product-principles.md) governs generated outputs as proposals and independent realisations.
+
+
 
 ### Responsive workstation behavior
 
