@@ -105,6 +105,79 @@ export default function App() {
     setMessage("SOURCE PLACED ON " + track.name.toUpperCase());
   }
 
+
+  async function loadDemoSession() {
+    if (project.assets.length || busy) return;
+    setBusy(true);
+    const samples = [
+      { name: "01 — FORM / INTERRUPTION.svg", background: "#c9d7bb", ink: "#172019", accent: "#ef694f", title: "FORM", subtitle: "A STUDY IN INTERRUPTION", motif: "circle" },
+      { name: "02 — BODY / SIGNAL.svg", background: "#d9c8ae", ink: "#25211d", accent: "#7c8f6c", title: "BODY", subtitle: "SIGNAL WITHOUT A FIXED SHAPE", motif: "bars" },
+      { name: "03 — TRACE / MEMORY.svg", background: "#b9c9d0", ink: "#17232a", accent: "#d4ef73", title: "TRACE", subtitle: "NOTHING IS REALLY ERASED", motif: "rings" },
+    ];
+    try {
+      let startTicks = 0;
+      let firstAssetId: string | null = null;
+      let firstClipId: string | null = null;
+      for (let index = 0; index < samples.length; index++) {
+        const sample = samples[index];
+        const motif = sample.motif === "circle"
+          ? '<circle cx="760" cy="390" r="220" fill="none" stroke="' + sample.accent + '" stroke-width="72"/><path d="M160 720 L1180 180" stroke="' + sample.ink + '" stroke-width="3"/>'
+          : sample.motif === "bars"
+            ? '<path d="M180 170 H1160 M180 260 H980 M180 350 H1100 M180 440 H840 M180 530 H1120 M180 620 H940" stroke="' + sample.accent + '" stroke-width="42"/><rect x="820" y="160" width="260" height="470" fill="none" stroke="' + sample.ink + '" stroke-width="3"/>'
+            : '<circle cx="820" cy="390" r="250" fill="none" stroke="' + sample.accent + '" stroke-width="2"/><circle cx="820" cy="390" r="170" fill="none" stroke="' + sample.ink + '" stroke-width="2"/><circle cx="820" cy="390" r="90" fill="' + sample.accent + '"/>';
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="' + sample.background + '"/>' + motif + '<text x="92" y="120" fill="' + sample.ink + '" font-family="Arial,sans-serif" font-size="18" letter-spacing="7">ELI LAB / MATERIAL STUDIES — 2026</text><text x="92" y="600" fill="' + sample.ink + '" font-family="Arial,sans-serif" font-size="112" font-weight="700" letter-spacing="-5">' + sample.title + '</text><text x="98" y="646" fill="' + sample.ink + '" font-family="Arial,sans-serif" font-size="16" letter-spacing="5">' + sample.subtitle + '</text><text x="1188" y="665" text-anchor="end" fill="' + sample.ink + '" font-family="Arial,sans-serif" font-size="13" letter-spacing="3">0' + (index + 1) + ' / 03</text></svg>';
+        const file = new File([svg], sample.name, { type: "image/svg+xml", lastModified: Date.now() });
+        const result = await probeMediaFile(file);
+        const node: Extract<GraphNode, { type: "source" }> = {
+          id: createId("node"), type: "source", version: 1, assetId: result.asset.id,
+          mediaType: "video", position: { x: 40, y: 90 + index * 116 },
+        };
+        store.current.dispatch({ type: "add-asset", asset: result.asset, sourceNode: node });
+        files.current.set(result.asset.id, { file: result.file, objectUrl: result.objectUrl });
+        const videoTrack = store.current.project.composition.timeline.tracks.find((track) => track.kind === "video");
+        if (!videoTrack) throw new Error("Demo video track is unavailable.");
+        const clip = createClip(result.asset.id, node.id, startTicks, result.asset.metadata.durationTicks ?? secondsToTicks(5));
+        store.current.dispatch({ type: "add-clip", clip, trackId: videoTrack.id });
+        startTicks += clip.durationTicks;
+        if (index === 0) { firstAssetId = result.asset.id; firstClipId = clip.id; }
+      }
+      store.current.dispatch({ type: "rename-project", name: "UNFIXED — Material Study 01" });
+      setActiveAssetId(firstAssetId);
+      setActiveClipId(firstClipId);
+      setPlayheadTicks(0);
+      setMessage("SAMPLE SESSION LOADED · REPLACE OR EXTEND WITH YOUR OWN MATERIAL");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "COULD NOT LOAD SAMPLE SESSION");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function dropOnTimeline(kind: "asset" | "clip", id: string, trackId: string, startTicks: number) {
+    try {
+      if (kind === "clip") {
+        store.current.dispatch({ type: "move-clip", clipId: id, startTicks });
+        setActiveClipId(id);
+        setMessage("CLIP MOVED · CHANGE RECORDED IN PROJECT HISTORY");
+        return;
+      }
+      const asset = project.assets.find((item) => item.id === id);
+      const track = project.composition.timeline.tracks.find((item) => item.id === trackId);
+      const node = sources.find((item) => item.assetId === id);
+      if (!asset || !track || !node) throw new Error("Dropped source is no longer available.");
+      if ((asset.kind === "audio") !== (track.kind === "audio")) throw new Error("This source cannot be placed on that track.");
+      const duration = Math.max(asset.metadata.durationTicks ?? secondsToTicks(5), 1);
+      const clip = createClip(asset.id, node.id, startTicks, duration);
+      store.current.dispatch({ type: "add-clip", clip, trackId });
+      setActiveAssetId(asset.id);
+      setActiveClipId(clip.id);
+      setPlayheadTicks(startTicks);
+      setMessage("SOURCE PLACED AT " + ticksToSeconds(startTicks).toFixed(2) + " S");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "TIMELINE DROP FAILED");
+    }
+  }
+
   async function save() {
     setBusy(true);
     try {
@@ -223,7 +296,7 @@ export default function App() {
           {!project.assets.length && <div className="empty">Your source bin is empty.<small>Bring in video, audio or still images to begin a composition.</small></div>}
           {project.assets.length > 0 && filteredAssets.length === 0 && <div className="empty">No matching sources.<small>Try another filename.</small></div>}
           {filteredAssets.map((asset) => <article className={"asset " + (asset.id === activeAssetId ? "selected" : "")} key={asset.id}>
-            <button className="asset-main" onClick={() => { setActiveAssetId(asset.id); setActiveClipId(null); }}>
+            <button className="asset-main" draggable onDragStart={(event) => { event.dataTransfer.setData("application/x-eli-asset", asset.id); event.dataTransfer.effectAllowed = "copy"; }} onClick={() => { setActiveAssetId(asset.id); setActiveClipId(null); }}>
               <span className={"kind " + asset.kind}>{asset.kind === "video" ? "V" : asset.kind === "audio" ? "A" : "I"}</span>
               <span className="asset-label"><b title={asset.displayName}>{asset.displayName}</b><small>{asset.kind.toUpperCase()} · {bytes(asset.sourceReference.size)}</small></span>
               <i className={asset.availability === "available" ? "online" : "offline"} />
@@ -243,7 +316,7 @@ export default function App() {
           <Heading index="02" title="PROGRAM VIEWER" info={compositionClip ? "TIMELINE COMPOSITION" : totalClips ? "NO ACTIVE CLIP" : "SOURCE MONITOR"} />
           <div className="stage">
             {previewAsset && files.current.has(previewAsset.id) ? <Preview key={previewAsset.id + (previewClip?.id ?? "source")} asset={previewAsset} runtime={files.current.get(previewAsset.id)!} currentTimeSeconds={previewSourceTime} onTimeUpdate={previewClip ? (seconds) => updatePlayheadFromSource(previewClip, seconds) : undefined} />
-              : <ViewerEmpty title={previewAsset ? "SOURCE OFFLINE" : totalClips ? "NO ACTIVE CLIP" : "READY FOR MATERIAL"} detail={previewAsset ? "Relink this source to preview the composition." : totalClips ? "Move the playhead over a clip to preview it." : "Import a local file to begin building your composition."} canImport={!previewAsset && totalClips === 0} onImport={() => importRef.current?.click()} />}
+              : <ViewerEmpty title={previewAsset ? "SOURCE OFFLINE" : totalClips ? "NO ACTIVE CLIP" : "READY FOR MATERIAL"} detail={previewAsset ? "Relink this source to preview the composition." : totalClips ? "Move the playhead over a clip to preview it." : "Import a local file to begin building your composition."} canImport={!previewAsset && totalClips === 0} onImport={() => importRef.current?.click()} onDemo={() => void loadDemoSession()} />}
           </div>
           <div className="viewer-meta"><span>{previewAsset?.displayName ?? "—"}</span><span>{previewAsset?.metadata.width ? previewAsset.metadata.width + " × " + previewAsset.metadata.height : previewAsset?.metadata.mimeType ?? "1920 × 1080"}</span><span>{compositionClip ? "COMPOSITION OUTPUT" : "SOURCE PREVIEW"}</span></div>
         </section>
@@ -298,7 +371,7 @@ export default function App() {
         <span>{ticksToSeconds(timelineEndTicks).toFixed(2)} s</span>
       </div>
       <div className="tracks">
-        {project.composition.timeline.tracks.map((track) => <Track key={track.id} track={track} activeClipId={activeClipId} onSelect={(clip) => { setActiveClipId(clip.id); setActiveAssetId(clip.assetId); setPlayheadTicks(clip.startTicks); }} />)}
+        {project.composition.timeline.tracks.map((track) => <Track key={track.id} track={track} assets={project.assets} activeClipId={activeClipId} playheadTicks={playheadTicks} frameRate={project.settings.frameRate} onSelect={(clip) => { setActiveClipId(clip.id); setActiveAssetId(clip.assetId); setPlayheadTicks(clip.startTicks); }} onDropItem={dropOnTimeline} />)}
       </div>
     </section>
     <footer className="status"><span>{message}</span><span>{project.assets.length} SOURCES · {totalClips} CLIPS</span><span>SCHEMA {project.schemaVersion}.0</span></footer>
@@ -330,17 +403,32 @@ function Preview({ asset, runtime, currentTimeSeconds, onTimeUpdate }: { asset: 
 function Prop({ label, value }: { label: string; value: string }) {
   return <div className="prop"><span>{label}</span><b>{value}</b></div>;
 }
-function Track({ track, activeClipId, onSelect }: { track: TimelineTrack; activeClipId: string | null; onSelect: (clip: TimelineClip) => void }) {
+function Track({ track, assets, activeClipId, playheadTicks, frameRate, onSelect, onDropItem }: { track: TimelineTrack; assets: Asset[]; activeClipId: string | null; playheadTicks: number; frameRate: { numerator: number; denominator: number }; onSelect: (clip: TimelineClip) => void; onDropItem: (kind: "asset" | "clip", id: string, trackId: string, startTicks: number) => void }) {
   const end = track.clips.reduce((value, clip) => Math.max(value, clip.startTicks + clip.durationTicks), secondsToTicks(15));
   const width = Math.max(900, ticksToSeconds(end) * 60 + 240);
+  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const assetId = event.dataTransfer.getData("application/x-eli-asset");
+    const clipId = event.dataTransfer.getData("application/x-eli-clip");
+    const rect = event.currentTarget.getBoundingClientRect();
+    const rawTicks = secondsToTicks(Math.max(0, (event.clientX - rect.left) / 60));
+    const frameTicks = frameDurationTicks(frameRate);
+    const startTicks = Math.round(rawTicks / frameTicks) * frameTicks;
+    if (assetId) onDropItem("asset", assetId, track.id, startTicks);
+    else if (clipId) onDropItem("clip", clipId, track.id, startTicks);
+  }
   return <div className="track-row">
     <div className="track-name"><i className={track.kind} />{track.name}</div>
-    <div className="lane" style={{ minWidth: width }}>
+    <div className="lane" style={{ minWidth: width }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = event.dataTransfer.types.includes("application/x-eli-asset") ? "copy" : "move"; }} onDrop={handleDrop}>
       {Array.from({ length: Math.ceil(width / 300) }, (_, i) => <span className="tick" key={i} style={{ left: i * 300 }}>{String(i * 5).padStart(2, "0")}s</span>)}
-      {track.clips.map((clip) => <button key={clip.id} className={"clip " + (activeClipId === clip.id ? "clip-active" : "")} style={{ left: ticksToSeconds(clip.startTicks) * 60, width: Math.max(70, ticksToSeconds(clip.durationTicks) * 60) }} onClick={() => onSelect(clip)}>
-        <b>{clip.assetId.slice(0, 12)}</b><small>{ticksToSeconds(clip.durationTicks).toFixed(1)}s</small>
-      </button>)}
-      {!track.clips.length && <span className="lane-empty">ADD A SOURCE FROM MEDIA</span>}
+      <span className="timeline-playhead" style={{ left: ticksToSeconds(playheadTicks) * 60 }} />
+      {track.clips.map((clip) => {
+        const asset = assets.find((item) => item.id === clip.assetId);
+        return <button key={clip.id} draggable className={"clip " + (activeClipId === clip.id ? "clip-active" : "")} style={{ left: ticksToSeconds(clip.startTicks) * 60, width: Math.max(70, ticksToSeconds(clip.durationTicks) * 60) }} onDragStart={(event) => { event.dataTransfer.setData("application/x-eli-clip", clip.id); event.dataTransfer.effectAllowed = "move"; }} onClick={() => onSelect(clip)}>
+          <b>{asset?.displayName ?? "Missing source"}</b><small>{ticksToSeconds(clip.durationTicks).toFixed(1)}s</small>
+        </button>;
+      })}
+      {!track.clips.length && <span className="lane-empty">DROP A SOURCE HERE OR USE THE MEDIA BIN</span>}
     </div>
   </div>;
 }
