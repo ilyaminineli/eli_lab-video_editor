@@ -1,6 +1,6 @@
 # Generative Workflows — ELI LAB Video Editor
 
-Status: **M2.4 foundations implemented; broader candidate and analysis systems are future work**
+Status: **M2.4 foundations and first deterministic candidate batches implemented; local analysis and general automation remain future work**
 
 This document defines how procedural editing should grow without turning the editor into a black box. It borrows workflow principles from [eli_lab-reawarp](https://github.com/ilyaminineli/eli_lab-reawarp): deterministic configuration, explicit structure plans, editable downstream operations, variation ancestry, human review and source preservation. It does not import Reawarp's Python/audio runtime or dependency stack.
 
@@ -37,6 +37,8 @@ Generated results are ordinary timeline clips:
 
 **Default: create a separate realisation.** The new realisation has its own cloned graph/track identities and an empty timeline before the generated cut plan is inserted. The project-level source asset registry remains shared. The current edit is preserved unchanged and can be compared against the generated result. Appending into the active realisation is an explicit opt-in.
 
+**Candidate batches (1–4) are implemented.** A batch seed produces a deterministic, version-namespaced seed for each candidate; candidate 01 uses the entered batch seed and later candidates derive distinct seeds. Each plan becomes a separate clean realisation, with candidate index/count and both batch/candidate seeds retained on clip instances and in provenance. The first candidate becomes active for immediate inspection; the remaining candidates stay available in the realisation selector and A/B comparison. No candidate is ranked or declared the winner. The batch is a single undoable project command.
+
 Reproducibility is bounded by the complete input contract: same source IDs and media metadata, project frame rate, selected recipe/version, target duration and seed. A future generator version must not silently reinterpret the meaning of an older saved recipe.
 
 ### Auto Color
@@ -64,7 +66,7 @@ The next montage system should grow in bounded stages:
 
 ### Stage A — deterministic structural controls
 
-Already partly represented by the current planner. Extend carefully with:
+The planner now exposes cut rhythm, target duration, seed, video layer and a 1–4 candidate batch. Each candidate becomes its own editable realisation. Extend carefully with:
 
 - source inclusion/exclusion and per-source weights;
 - minimum/maximum shot lengths and target duration;
@@ -72,7 +74,10 @@ Already partly represented by the current planner. Extend carefully with:
 - ordered pools and hand-authored source groups;
 - transitions as editable timeline operations, not burned-in pixels;
 - optional keep/avoid ranges and user-authored markers;
-- multiple candidate realisations generated from a visible seed sequence.
+- per-source inclusion/exclusion and weights;
+- ordered pools and user-authored source groups;
+- transitions as editable timeline operations, not burned-in pixels;
+- optional keep/avoid ranges and user-authored markers.
 
 Each setting must affect a testable plan field. Avoid vague “vibe” sliders without a defined relationship to the output.
 
