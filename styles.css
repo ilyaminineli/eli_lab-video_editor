@@ -754,3 +754,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
   .auto-effect-controls{gap:7px;padding:8px}
   .auto-effect-controls .visual-control input,.auto-effect-controls .visual-control select{height:36px}
 }
+
+
+.montage-new-realisation{
+  grid-column:1/-1;display:flex;flex-direction:row!important;align-items:center;
+  gap:7px!important;padding:6px 7px;border:1px solid #344032;background:#111711;
+}
+.montage-new-realisation input{width:14px!important;height:14px!important;flex:none;accent-color:var(--accent)}
+.montage-new-realisation span{color:#b5c39e!important;font-size:8px!important;letter-spacing:.09em}
