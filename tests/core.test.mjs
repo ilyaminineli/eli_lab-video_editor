@@ -172,3 +172,26 @@ test("composition evaluator excludes offline or disconnected sources", () => {
   };
   assert.equal(evaluateCompositionAtTime(disconnected, 0).video.length, 0);
 });
+
+
+test("composition evaluator respects typed video and audio output ports", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+
+  const wrongPort = {
+    ...store.project,
+    composition: {
+      ...store.project.composition,
+      graph: {
+        ...store.project.composition.graph,
+        connections: store.project.composition.graph.connections.map((connection) => ({
+          ...connection, to: { ...connection.to, portId: "audio" },
+        })),
+      },
+    },
+  };
+  assert.equal(evaluateCompositionAtTime(wrongPort, 0).video.length, 0);
+});
