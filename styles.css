@@ -507,3 +507,84 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
   .timeline{height:190px;min-height:160px}
   .workspace-tabs button{min-height:32px}
 }
+
+
+/* ── M2.4 spatial node editor ───────────────────────────────────────────── */
+.center{grid-template-rows:minmax(220px,1.05fr) minmax(220px,.95fr)}
+.graph-view{
+  display:flex;flex:1;min-height:0;flex-direction:column;align-items:stretch;
+  gap:0;padding:0;overflow:hidden;background:#131616;
+}
+.graph-toolbar{
+  display:flex;min-height:34px;flex:none;align-items:center;justify-content:space-between;
+  gap:8px;padding:4px 9px;border-bottom:1px solid var(--soft);background:#121713;
+  color:#91a08e;font-size:8px;letter-spacing:.11em;
+}
+.graph-zoom-controls{display:flex;align-items:center;gap:5px}
+.graph-zoom-controls button{
+  min-width:27px;min-height:25px;padding:3px 7px;border:1px solid var(--line);
+  border-radius:2px;background:#172019;color:#c7d2c2;font-size:10px;letter-spacing:.08em;
+}
+.graph-zoom-controls button:hover{border-color:var(--accent);color:var(--accent)}
+.graph-zoom-controls output{min-width:40px;color:#a7b39e;font-size:8px;text-align:center}
+.graph-viewport{
+  position:relative;flex:1;min-height:150px;overflow:hidden;background:#131616;
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.graph-viewport:active{cursor:grabbing}
+.graph-world{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform}
+.graph-wires{position:absolute;top:0;left:0;z-index:0;overflow:visible;pointer-events:none}
+.graph-wire{fill:none;stroke:#748b54;stroke-width:2;opacity:.9;vector-effect:non-scaling-stroke}
+.graph-wire-audio{stroke:#7a8794;stroke-dasharray:5 4;opacity:.8}
+.graph-node{
+  box-sizing:border-box;position:absolute;z-index:2;display:flex;width:190px;height:96px;
+  flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;
+  padding:11px 14px;border:1px solid #465149;border-radius:2px;
+  background:#1b211e;color:#d4ddd3;text-align:left;cursor:grab;
+  font:inherit;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.graph-node:active{cursor:grabbing}
+.graph-node:hover{border-color:#8a9a64;background:#202820}
+.graph-node:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+.graph-node.is-selected{border-color:var(--accent);background:#20291d;box-shadow:inset 0 0 0 1px #91ad4a55}
+.graph-node-source{border-left:3px solid #778c68}
+.graph-node-color-adjust{border-left:3px solid #c29d59}
+.graph-node-output{border-color:#758a4b;border-left:3px solid var(--accent);background:#20281d}
+.graph-node-label{color:#9aaa78;font-size:8px;letter-spacing:.14em}
+.graph-node strong{
+  display:block;width:100%;overflow:hidden;color:#d8e0d6;font-size:10px;
+  font-weight:500;text-overflow:ellipsis;white-space:nowrap;
+}
+.graph-node-detail{
+  display:block;width:100%;overflow:hidden;color:#87938a;font-size:8px;
+  letter-spacing:.08em;text-overflow:ellipsis;white-space:nowrap;
+}
+.graph-node-output .graph-node-label{color:var(--accent)}
+.graph-port{
+  position:absolute;z-index:3;width:9px;height:9px;border:1px solid #131815;
+  border-radius:50%;background:#a3bd71;pointer-events:none;
+}
+.graph-port-out{top:43px;right:-5px}
+.graph-port-in{top:43px;left:-5px;background:#8a9baa}
+.graph-port-in-video{top:31px}
+.graph-port-in-audio{top:63px;background:#8a9baa}
+.graph-foot{flex:none;min-height:26px;box-sizing:border-box;padding:7px 10px;border-top:1px solid var(--soft);color:var(--dim);font-size:7px;letter-spacing:.09em}
+.graph-inspect{padding-bottom:18px}
+.graph-position-editor{margin-top:12px}
+.graph-position-editor .visual-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:900px){
+  .workspace .graph-view{gap:0;padding:0;overflow:hidden}
+  .graph-viewport{min-height:180px}
+  .graph-toolbar{min-height:38px;padding:5px 9px}
+  .graph-zoom-controls button{min-width:30px;min-height:29px}
+  .graph-foot{font-size:7px;white-space:normal;line-height:1.4}
+}
+@media(max-width:620px){
+  .center{grid-template-rows:minmax(0,1fr)}
+  .graph-toolbar>span{font-size:7px;letter-spacing:.07em}
+  .graph-zoom-controls{gap:3px}
+  .graph-zoom-controls output{min-width:36px}
+  .graph-zoom-controls button{min-width:31px;min-height:31px}
+  .graph-viewport{min-height:205px}
+  .graph-node{width:190px;min-height:96px}
+}
