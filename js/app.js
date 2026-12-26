@@ -1441,7 +1441,7 @@
     else if (action === "toggle-playback") togglePlayback();
     else if (action === "set-workspace-panel") {
       const nextPanel = button.dataset.panel;
-      if (["media", "viewer", "graph", "inspector"].includes(nextPanel)) {
+      if (["media", "viewer", "graph", "inspector", "timeline"].includes(nextPanel)) {
         compactPanel = nextPanel;
         render();
       }
@@ -1457,9 +1457,62 @@
     else if (action === "graph-zoom-in") zoomGraph(1.15);
     else if (action === "graph-zoom-out") zoomGraph(1 / 1.15);
     else if (action === "graph-fit") fitGraphViewport();
+    else if (action === "toggle-montage-asset") {
+      if (montageAssetIds.has(id)) montageAssetIds.delete(id);
+      else montageAssetIds.add(id);
+      render();
+    }
+    else if (action === "place-active-asset") {
+      const asset = project.assets.find((item) => item.id === activeAssetId);
+      const track = asset && project.composition.timeline.tracks.find((item) => item.kind === (asset.kind === "audio" ? "audio" : "video"));
+      if (asset && track) {
+        const frameTicks = frameDurationTicks(project.settings.frameRate);
+        const startTicks = Math.max(0, Math.round(playheadTicks / frameTicks) * frameTicks);
+        dropOnTimeline("asset", asset.id, track.id, startTicks);
+        compactPanel = "timeline";
+        render();
+      } else setMessage("SELECT A SOURCE FROM THE MEDIA PANEL FIRST");
+    }
+    else if (action === "generate-auto-montage") {
+      try {
+        const style = root.querySelector("#montage-style")?.value || "balanced";
+        const durationSeconds = Number(root.querySelector("#montage-duration")?.value || 30);
+        const seed = Number(root.querySelector("#montage-seed")?.value || 42);
+        const trackId = root.querySelector("#montage-track")?.value ||
+          project.composition.timeline.tracks.find((item) => item.kind === "video")?.id;
+        const assetIds = montageAssetIds.size
+          ? Array.from(montageAssetIds)
+          : project.assets.filter((asset) => asset.kind === "video" || asset.kind === "image").map((asset) => asset.id);
+        if (!Number.isFinite(durationSeconds) || durationSeconds < 5 || durationSeconds > 120) {
+          throw new Error("Montage duration must be between 5 and 120 seconds.");
+        }
+        if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
+          throw new Error("Montage seed must be an integer between 0 and 4294967295.");
+        }
+        const runId = createId("generation");
+        store.dispatch({
+          type: "generate-auto-montage", runId, trackId, assetIds, style, seed,
+          targetDurationTicks: secondsToTicks(durationSeconds)
+        });
+        const generated = allClips().filter((clip) => clip.generation && clip.generation.runId === runId);
+        if (generated.length) {
+          activeClipId = generated[0].id;
+          activeAssetId = generated[0].assetId;
+          activeGraphNodeId = null;
+          activeGraphEdgeId = null;
+          playheadTicks = generated[0].startTicks;
+        }
+        compactPanel = "timeline";
+        render();
+        setMessage("AUTO MONTAGE GENERATED · " + generated.length + " EDITABLE CLIPS · SEED " + seed);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "AUTO MONTAGE FAILED");
+      }
+    }
     else if (action === "add-color-operation") {
       try {
         graphFitPending = true;
+        activeGraphEdgeId = null;
         store.dispatch({ type: "add-color-operation", clipId: id });
         const added = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === id).at(-1);
         if (added) {
@@ -1479,6 +1532,19 @@
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "COULD NOT REMOVE NODE");
       }
+    }
+    else if (action === "remove-graph-connection") {
+      try {
+        store.dispatch({ type: "remove-graph-connection", edgeId: id });
+        if (activeGraphEdgeId === id) activeGraphEdgeId = null;
+        setMessage("GRAPH CONNECTION REMOVED");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "CONNECTION REMOVAL FAILED");
+      }
+    }
+    else if (action === "deselect-graph-edge") {
+      activeGraphEdgeId = null;
+      render();
     }
     else if (action === "reset-visual") {
       if (activeClipId) {
@@ -1501,11 +1567,13 @@
     }
     else if (action === "select-asset") {
       activeGraphNodeId = null;
+      activeGraphEdgeId = null;
       activeAssetId = id || null; activeClipId = null; compactPanel = "inspector"; render();
     } else if (action === "select-graph-node") {
       if (graphSuppressedNodeId === id && performance.now() < graphSuppressClickUntil) return;
       const node = project.composition.graph.nodes.find((item) => item.id === id);
       if (node) {
+        activeGraphEdgeId = null;
         activeGraphNodeId = node.id;
         if (node.type === "color-adjust") {
           const clip = allClips().find((item) => item.id === node.clipId);
@@ -1523,7 +1591,7 @@
       }
     } else if (action === "select-clip") {
       const clip = allClips().find((item) => item.id === id);
-      if (clip) { activeGraphNodeId = null; activeClipId = clip.id; activeAssetId = clip.assetId; playheadTicks = clip.startTicks; compactPanel = "inspector"; render(); }
+      if (clip) { activeGraphNodeId = null; activeGraphEdgeId = null; activeClipId = clip.id; activeAssetId = clip.assetId; playheadTicks = clip.startTicks; compactPanel = "inspector"; render(); }
     } else if (action === "add-asset") {
       const asset = project.assets.find((item) => item.id === id);
       if (asset) addToTimeline(asset);
@@ -1547,6 +1615,7 @@
       activeAssetId = null;
       activeClipId = null;
       activeGraphNodeId = null;
+      activeGraphEdgeId = null;
       try {
         store.dispatch({ type: "switch-realisation", realisationId: target.value });
         setMessage("ACTIVE REALISATION · " + (project.realisations.find((item) => item.id === target.value)?.name || ""));
