@@ -9,7 +9,7 @@ The M1 application shell and first project-core slice are under active developme
 - TypeScript, Vite and React workspace.
 - Local import and metadata probing for video, audio and still images.
 - Source nodes connected to one composition output.
-- Video/audio timeline tracks with append placement, clip movement and clip-end trimming.
+- Video/audio timeline tracks with append placement, drag-to-place, same-track drag-to-move and clip-end trimming.
 - Project-time composition preview resolved through typed graph connections, with a timeline playhead scrubber and native media playback sync.
 - Project commands with undo/redo, rational frame-rate time and graph validation.
 - Provenance records for import, relinking and timeline changes.
