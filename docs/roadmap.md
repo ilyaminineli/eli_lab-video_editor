@@ -66,7 +66,7 @@
 
 **M2.3 exit:** edit visual properties on one layer and see those properties apply in the program compositor; compare independent treatments across realisations; save/reopen without losing visual parameters. Model and runtime wiring tests are in place; browser acceptance using overlapping local image/video sources remains pending.
 
-**M2.4 slice:** the first typed color node is implemented as a real clip-local processing operation and reaches the preview compositor. Graph operations are selectable and open their owning clip in the Inspector. A responsive four-panel navigation and zoom-aware timeline are now in place for compact viewports. Spatial node placement and connection editing remain open for the next M2.4 increment.
+**M2.4 slice:** the first typed color node is implemented as a real clip-local processing operation and reaches the preview compositor. The GRAPH panel is now a spatial node editor: source, color-operation and output nodes use the composition graph's saved positions; typed connections render as visible paths; nodes can be moved with one undoable, provenance-tracked command; and the canvas supports fit, zoom and background pan. Selecting any node opens contextual Inspector properties, including exact X/Y position fields and color parameters. The editor uses the existing responsive panel navigation and does not introduce a separate desktop workspace. Port rewiring, interactive connection creation/deletion and a general-purpose node registry remain open.
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
