@@ -1157,7 +1157,7 @@
   function updateGraphWireGeometry() {
     const nodeElements = new Map(Array.from(root.querySelectorAll(".graph-node[data-graph-node]"))
       .map((element) => [element.dataset.id, element]));
-    root.querySelectorAll(".graph-wire").forEach((path) => {
+    root.querySelectorAll(".graph-wire, .graph-wire-hit").forEach((path) => {
       const fromNode = nodeElements.get(path.dataset.fromNode);
       const toNode = nodeElements.get(path.dataset.toNode);
       if (!fromNode || !toNode) return;
@@ -1216,9 +1216,60 @@
     applyGraphViewport();
   }
 
+  function graphWorldCoordinates(viewport, clientX, clientY) {
+    const rect = viewport.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - graphViewport.x) / graphViewport.zoom,
+      y: (clientY - rect.top - graphViewport.y) / graphViewport.zoom
+    };
+  }
+
+  function updateGraphConnectionPreview(clientX, clientY) {
+    if (!graphPointer || graphPointer.kind !== "connect") return;
+    const viewport = root.querySelector(".graph-viewport");
+    const svg = root.querySelector(".graph-wires");
+    const sourceElement = root.querySelector('.graph-node[data-id="' + CSS.escape(graphPointer.from.nodeId) + '"]');
+    if (!viewport || !svg || !sourceElement) return;
+    if (!graphPointer.preview) {
+      graphPointer.preview = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      graphPointer.preview.setAttribute("class", "graph-wire-preview");
+      svg.appendChild(graphPointer.preview);
+    }
+    const startX = Number(sourceElement.dataset.x) + Number(sourceElement.dataset.width || 190);
+    const startY = Number(sourceElement.dataset.y) + 48;
+    const end = graphWorldCoordinates(viewport, clientX, clientY);
+    const bend = Math.max(42, Math.abs(end.x - startX) * 0.42);
+    graphPointer.preview.setAttribute("d", "M " + startX + " " + startY + " C " +
+      (startX + bend) + " " + startY + ", " + (end.x - bend) + " " + end.y + ", " + end.x + " " + end.y);
+  }
+
+  function removeGraphConnectionPreview(interaction) {
+    if (interaction && interaction.preview && interaction.preview.parentNode) {
+      interaction.preview.parentNode.removeChild(interaction.preview);
+    }
+  }
+
   root.addEventListener("pointerdown", (event) => {
     const viewport = event.target.closest(".graph-viewport");
     if (!viewport || event.button !== 0) return;
+    const port = event.target.closest(".graph-port[data-port-direction]");
+    if (port) {
+      if (port.dataset.portDirection !== "output") {
+        setMessage("START CONNECTIONS FROM AN OUTPUT PORT");
+        event.preventDefault();
+        return;
+      }
+      graphPointer = {
+        kind: "connect",
+        from: { nodeId: port.dataset.nodeId, portId: port.dataset.portId },
+        clientX: event.clientX,
+        clientY: event.clientY,
+        moved: false,
+        preview: null
+      };
+      event.preventDefault();
+      return;
+    }
     const node = event.target.closest(".graph-node[data-graph-node]");
     if (node) {
       graphPointer = {
@@ -1243,7 +1294,9 @@
     if (Math.abs(dx) + Math.abs(dy) > 3) graphPointer.moved = true;
     if (!graphPointer.moved) return;
     if (event.cancelable) event.preventDefault();
-    if (graphPointer.kind === "node") {
+    if (graphPointer.kind === "connect") {
+      updateGraphConnectionPreview(event.clientX, event.clientY);
+    } else if (graphPointer.kind === "node") {
       const x = Math.max(0, Math.min(10000, Math.round(graphPointer.startX + dx / graphViewport.zoom)));
       const y = Math.max(0, Math.min(10000, Math.round(graphPointer.startY + dy / graphViewport.zoom)));
       graphPointer.element.style.left = x + "px";
@@ -1259,11 +1312,45 @@
     }
   }, { passive: false });
 
-  window.addEventListener("pointerup", () => {
+  window.addEventListener("pointerup", (event) => {
     const interaction = graphPointer;
     graphPointer = null;
-    if (!interaction || interaction.kind !== "node" || !interaction.moved || !interaction.nextPosition) return;
+    if (!interaction) return;
+    if (interaction.kind === "connect") {
+      removeGraphConnectionPreview(interaction);
+      if (!interaction.moved) return;
+      const target = document.elementFromPoint(event.clientX, event.clientY);
+      const port = target && target.closest(".graph-port[data-port-direction='input']");
+      if (!port) {
+        setMessage("CONNECTION CANCELLED · DROP ON A COMPATIBLE INPUT PORT");
+        return;
+      }
+      const from = interaction.from;
+      const to = { nodeId: port.dataset.nodeId, portId: port.dataset.portId };
+      const selectedEdgeId = activeGraphEdgeId;
+      const edgeId = selectedEdgeId || createId("edge");
+      try {
+        if (selectedEdgeId) {
+          store.dispatch({ type: "reconnect-graph-connection", edgeId: selectedEdgeId, from, to });
+          setMessage("CONNECTION REWIRED · ORIGINAL EDGE ID PRESERVED");
+        } else {
+          store.dispatch({ type: "connect-graph-ports", edgeId, from, to });
+          activeGraphEdgeId = edgeId;
+          setMessage("TYPED CONNECTION CREATED");
+        }
+        activeGraphNodeId = null;
+        activeAssetId = null;
+        activeClipId = null;
+        compactPanel = "inspector";
+        render();
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "CONNECTION REJECTED");
+      }
+      return;
+    }
+    if (interaction.kind !== "node" || !interaction.moved || !interaction.nextPosition) return;
     activeGraphNodeId = interaction.id;
+    activeGraphEdgeId = null;
     graphSuppressedNodeId = interaction.id;
     graphSuppressClickUntil = performance.now() + 180;
     try {
@@ -1276,17 +1363,41 @@
   });
 
   window.addEventListener("pointercancel", () => {
+    removeGraphConnectionPreview(graphPointer);
     if (graphPointer && graphPointer.kind === "node" && graphPointer.moved) render();
     graphPointer = null;
   });
 
-  root.addEventListener("wheel", (event) => {
+    root.addEventListener("wheel", (event) => {
     if (!event.target.closest(".graph-viewport") || !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
     zoomGraph(Math.exp(-event.deltaY * 0.001), event.clientX, event.clientY);
   }, { passive: false });
 
   root.addEventListener("click", (event) => {
+    const wire = event.target.closest(".graph-wire-hit[data-edge-id]");
+    if (wire) {
+      activeGraphEdgeId = wire.dataset.edgeId;
+      activeGraphNodeId = null;
+      activeAssetId = null;
+      activeClipId = null;
+      compactPanel = "inspector";
+      render();
+      return;
+    }
+    const lane = event.target.closest(".lane[data-track-id]");
+    if (lane && !event.target.closest(".clip") && performance.now() > timelineSuppressClickUntil) {
+      const seconds = Math.max(0, (event.clientX - lane.getBoundingClientRect().left) / timelineZoom);
+      const frameTicks = frameDurationTicks(project.settings.frameRate);
+      playheadTicks = Math.round(secondsToTicks(seconds) / frameTicks) * frameTicks;
+      if (isPlaying) {
+        playbackStartTicks = playheadTicks;
+        playbackStartTime = performance.now();
+      }
+      drawCurrentCompositions();
+      refreshTransport();
+      return;
+    }
     const button = event.target.closest("[data-action]");
     if (!button || button.disabled) return;
     const action = button.dataset.action;
