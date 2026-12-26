@@ -34,6 +34,8 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("data-graph-node=\"true\""));
   assert.ok(app.includes("data-action=\"graph-zoom-in\""));
   assert.ok(app.includes("function fitGraphViewport"));
+  assert.ok(app.includes("viewport.clientWidth < 10 || viewport.clientHeight < 10"));
+  assert.ok(app.includes("graphFitPending = true"));
   assert.ok(app.includes("function updateGraphWireGeometry"));
   assert.ok(app.includes("window.addEventListener(\"pointermove\""));
   assert.ok(app.includes("data-node-position"));
