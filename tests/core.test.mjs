@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "../js/core.js";
 const {
-  createProject, parseProjectDocument, normalizeProjectForReopen,
-  ProjectStore, createClip, validateGraph, frameDurationTicks,
+  createProject, createId, parseProjectDocument, normalizeProjectForReopen,
+  ProjectStore, createClip, validateGraph, frameDurationTicks, generateMontagePlan,
   secondsToTicks, ticksToSeconds, TICKS_PER_SECOND, evaluateCompositionAtTime
 } = globalThis.ELIEditorCore;
 
@@ -501,6 +501,172 @@ test("graph node positions are validated, undoable, and independent across reali
   store.dispatch({ type: "switch-realisation", realisationId: originalRealisationId });
   const originalNode = store.project.composition.graph.nodes.find((item) => item.type === "color-adjust");
   assert.deepEqual(originalNode.position, { x: 412, y: 259 });
+});
+
+test("typed graph connections can be created, reconnected and removed atomically", () => {
+  const store = new ProjectStore(createProject());
+  const videoSource = addSampleAsset(store);
+  const audioSource = addSampleAsset(store, sampleAsset("asset_audio", "audio"));
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", videoSource.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+
+  const nodeA = {
+    id: "node_graph_a", type: "color-adjust", version: 1, clipId: clip.id,
+    parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 }, position: { x: 260, y: 80 }
+  };
+  const nodeB = {
+    id: "node_graph_b", type: "color-adjust", version: 1, clipId: clip.id,
+    parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 }, position: { x: 500, y: 80 }
+  };
+  const nodeC = {
+    id: "node_graph_c", type: "color-adjust", version: 1, clipId: clip.id,
+    parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 }, position: { x: 740, y: 80 }
+  };
+  store.replace({
+    ...store.project,
+    composition: {
+      ...store.project.composition,
+      graph: { ...store.project.composition.graph, nodes: [...store.project.composition.graph.nodes, nodeA, nodeB, nodeC] }
+    }
+  });
+
+  store.dispatch({
+    type: "connect-graph-ports", edgeId: "edge_a_b",
+    from: { nodeId: nodeA.id, portId: "video" },
+    to: { nodeId: nodeB.id, portId: "video" }
+  });
+  assert.equal(store.project.composition.graph.connections.find((edge) => edge.id === "edge_a_b").from.nodeId, nodeA.id);
+  assert.equal(store.project.provenance.at(-1).operationType, "connect-graph-ports");
+
+  assert.throws(() => store.dispatch({
+    type: "connect-graph-ports", edgeId: "edge_duplicate",
+    from: { nodeId: nodeA.id, portId: "video" },
+    to: { nodeId: nodeB.id, portId: "video" }
+  }), /Duplicate connection/);
+  assert.throws(() => store.dispatch({
+    type: "connect-graph-ports", edgeId: "edge_occupied",
+    from: { nodeId: nodeC.id, portId: "video" },
+    to: { nodeId: nodeB.id, portId: "video" }
+  }), /input is already occupied/);
+  assert.throws(() => store.dispatch({
+    type: "connect-graph-ports", edgeId: "edge_wrong_media",
+    from: { nodeId: audioSource.id, portId: "media" },
+    to: { nodeId: nodeC.id, portId: "video" }
+  }), /port type mismatch/);
+
+  store.dispatch({
+    type: "reconnect-graph-connection", edgeId: "edge_a_b",
+    from: { nodeId: nodeC.id, portId: "video" },
+    to: { nodeId: nodeB.id, portId: "video" }
+  });
+  assert.equal(store.project.composition.graph.connections.find((edge) => edge.id === "edge_a_b").from.nodeId, nodeC.id);
+  assert.equal(store.project.provenance.at(-1).operationType, "reconnect-graph-connection");
+  assert.throws(() => store.dispatch({
+    type: "connect-graph-ports", edgeId: "edge_cycle",
+    from: { nodeId: nodeB.id, portId: "video" },
+    to: { nodeId: nodeC.id, portId: "video" }
+  }), /cycle/);
+
+  store.undo();
+  assert.equal(store.project.composition.graph.connections.find((edge) => edge.id === "edge_a_b").from.nodeId, nodeA.id);
+  store.redo();
+  assert.equal(store.project.composition.graph.connections.find((edge) => edge.id === "edge_a_b").from.nodeId, nodeC.id);
+  store.dispatch({ type: "remove-graph-connection", edgeId: "edge_a_b" });
+  assert.equal(store.project.composition.graph.connections.some((edge) => edge.id === "edge_a_b"), false);
+  assert.equal(store.project.provenance.at(-1).operationType, "remove-graph-connection");
+  store.undo();
+  assert.equal(store.project.composition.graph.connections.some((edge) => edge.id === "edge_a_b"), true);
+  assert.equal(validateGraph(store.project.composition.graph, store.project.composition.timeline).valid, true);
+});
+
+test("graph validation detects cycles and occupied processing inputs", () => {
+  const graph = {
+    nodes: [
+      { id: "a", type: "color-adjust", clipId: "clip", parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 } },
+      { id: "b", type: "color-adjust", clipId: "clip", parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 } },
+      { id: "out", type: "output" }
+    ],
+    outputNodeId: "out",
+    connections: [
+      { id: "ab", from: { nodeId: "a", portId: "video" }, to: { nodeId: "b", portId: "video" } },
+      { id: "ba", from: { nodeId: "b", portId: "video" }, to: { nodeId: "a", portId: "video" } },
+      { id: "out-a", from: { nodeId: "a", portId: "video" }, to: { nodeId: "out", portId: "video" } }
+    ]
+  };
+  const result = validateGraph(graph);
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join(" "), /cycle/);
+  assert.match(result.errors.join(" "), /input is already occupied/);
+});
+
+test("clips can move between compatible video layers and undo the move", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const videoTracks = store.project.composition.timeline.tracks.filter((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: videoTracks[0].id });
+  store.dispatch({ type: "add-video-track" });
+  const addedTrack = store.project.composition.timeline.tracks.find((item) =>
+    item.kind === "video" && item.id !== videoTracks[0].id
+  );
+  store.dispatch({ type: "move-clip", clipId: clip.id, trackId: addedTrack.id, startTicks: secondsToTicks(3) });
+  assert.equal(store.project.composition.timeline.tracks.find((item) => item.id === videoTracks[0].id).clips.length, 0);
+  assert.equal(store.project.composition.timeline.tracks.find((item) => item.id === addedTrack.id).clips[0].startTicks, secondsToTicks(3));
+  store.undo();
+  assert.equal(store.project.composition.timeline.tracks.find((item) => item.id === videoTracks[0].id).clips[0].id, clip.id);
+  assert.throws(() => store.dispatch({
+    type: "move-clip",
+    clipId: clip.id,
+    trackId: store.project.composition.timeline.tracks.find((item) => item.kind === "audio").id,
+    startTicks: 0
+  }), /between video and audio/);
+});
+
+test("auto montage generation is deterministic, seeded and creates editable source-linked clips", () => {
+  const video = sampleAsset("montage_video", "video");
+  const still = sampleAsset("montage_still", "image");
+  const assets = [video, still];
+  const options = {
+    frameTicks: frameDurationTicks({ numerator: 30, denominator: 1 }),
+    targetDurationTicks: secondsToTicks(12),
+    seed: 88421,
+    style: "balanced"
+  };
+  const firstPlan = generateMontagePlan(assets, options);
+  const secondPlan = generateMontagePlan(assets, options);
+  assert.deepEqual(firstPlan, secondPlan);
+  assert.equal(firstPlan.reduce((sum, item) => sum + item.durationTicks, 0), options.targetDurationTicks);
+  assert.ok(firstPlan.every((item) => item.sourceOutTicks - item.sourceInTicks === item.durationTicks));
+
+  const store = new ProjectStore(createProject());
+  const videoNode = addSampleAsset(store, video);
+  const stillNode = addSampleAsset(store, still);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  store.dispatch({
+    type: "generate-auto-montage",
+    runId: "montage-run-test",
+    trackId: track.id,
+    assetIds: [video.id, still.id],
+    targetDurationTicks: options.targetDurationTicks,
+    seed: options.seed,
+    style: options.style
+  });
+  const generated = store.project.composition.timeline.tracks.find((item) => item.id === track.id).clips;
+  assert.equal(generated.length, firstPlan.length);
+  assert.equal(generated.reduce((sum, item) => sum + item.durationTicks, 0), options.targetDurationTicks);
+  assert.ok(generated.every((item, index) => item.generation.runId === "montage-run-test" &&
+    item.generation.seed === options.seed && item.generation.sequenceIndex === index));
+  assert.ok(generated.every((item) => item.sourceNodeId === (item.assetId === video.id ? videoNode.id : stillNode.id)));
+  assert.equal(store.project.provenance.at(-1).operationType, "generate-auto-montage");
+  store.undo();
+  assert.equal(store.project.composition.timeline.tracks.find((item) => item.id === track.id).clips.length, 0);
+  store.redo();
+  assert.equal(store.project.composition.timeline.tracks.find((item) => item.id === track.id).clips.length, firstPlan.length);
+  assert.throws(() => store.dispatch({
+    type: "generate-auto-montage", trackId: store.project.composition.timeline.tracks.find((item) => item.kind === "audio").id,
+    assetIds: [video.id], targetDurationTicks: options.targetDurationTicks, seed: options.seed, style: options.style
+  }), /video track/);
 });
 
 test("realisation cloning remaps clip-local graph operation ownership", () => {
