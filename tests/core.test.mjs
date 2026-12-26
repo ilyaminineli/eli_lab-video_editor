@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import "../js/core.js";
 const {
   createProject, createId, parseProjectDocument, normalizeProjectForReopen,
-  ProjectStore, createClip, validateGraph, frameDurationTicks, generateMontagePlan,
+  ProjectStore, createClip, validateGraph, frameDurationTicks, generateMontagePlan, deriveMontageCandidateSeed,
   generateAutoColorParameters, secondsToTicks, ticksToSeconds, TICKS_PER_SECOND, evaluateCompositionAtTime
 } = globalThis.ELIEditorCore;
 
@@ -911,6 +911,94 @@ test("auto montage defaults to a clean new realization while sharing original so
   assert.equal(store.project.activeRealisationId, originalRealisationId);
   store.redo();
   assert.notEqual(store.project.activeRealisationId, originalRealisationId);
+});
+
+test("auto montage candidate batches create reproducible independent realisations", () => {
+  const video = sampleAsset("batch_video", "video");
+  const still = sampleAsset("batch_still", "image");
+  const makeStore = () => {
+    const store = new ProjectStore(createProject());
+    addSampleAsset(store, video);
+    addSampleAsset(store, still);
+    return store;
+  };
+  const command = {
+    type: "generate-auto-montage",
+    runId: "montage-candidate-batch",
+    assetIds: [video.id, still.id],
+    videoTrackIndex: 0,
+    targetDurationTicks: secondsToTicks(12),
+    seed: 90817,
+    style: "balanced",
+    candidateCount: 3
+  };
+  const firstStore = makeStore();
+  const secondStore = makeStore();
+  const originalRealisationId = firstStore.project.activeRealisationId;
+  const originalTrackIds = firstStore.project.composition.timeline.tracks.map((track) => track.id);
+  firstStore.dispatch(command);
+  secondStore.dispatch(command);
+
+  const candidates = firstStore.project.realisations.filter((item) => item.id !== originalRealisationId);
+  const secondCandidates = secondStore.project.realisations.filter((item) => item.id !== secondStore.project.realisations[0].id);
+  assert.equal(candidates.length, 3);
+  assert.equal(secondCandidates.length, 3);
+  assert.equal(firstStore.project.activeRealisationId, candidates[0].id);
+  assert.deepEqual(firstStore.project.assets.map((asset) => asset.id), [video.id, still.id]);
+  assert.deepEqual(firstStore.project.realisations[0].composition.timeline.tracks.map((track) => track.id), originalTrackIds);
+
+  const candidateSummaries = candidates.map((candidate, candidateIndex) => {
+    assert.match(candidate.name, new RegExp("CANDIDATE " + String(candidateIndex + 1).padStart(2, "0") + "$"));
+    const clips = candidate.composition.timeline.tracks
+      .filter((track) => track.kind === "video")
+      .flatMap((track) => track.clips);
+    assert.ok(clips.length > 0);
+    assert.ok(clips.every((clip) =>
+      clip.generation.generatorId === "auto-montage" &&
+      clip.generation.runId === command.runId &&
+      clip.generation.candidateIndex === candidateIndex &&
+      clip.generation.candidateCount === 3 &&
+      clip.generation.batchSeed === command.seed
+    ));
+    assert.equal(new Set(clips.map((clip) => clip.generation.seed)).size, 1);
+    return {
+      seed: clips[0].generation.seed,
+      placements: clips.map((clip) => ({
+        assetId: clip.assetId,
+        startTicks: clip.startTicks,
+        durationTicks: clip.durationTicks,
+        sourceInTicks: clip.sourceInTicks,
+        sourceOutTicks: clip.sourceOutTicks
+      }))
+    };
+  });
+  const secondSummaries = secondCandidates.map((candidate) => ({
+    seed: candidate.composition.timeline.tracks
+      .filter((track) => track.kind === "video").flatMap((track) => track.clips)[0].generation.seed,
+    placements: candidate.composition.timeline.tracks
+      .filter((track) => track.kind === "video").flatMap((track) => track.clips)
+      .map((clip) => ({
+        assetId: clip.assetId,
+        startTicks: clip.startTicks,
+        durationTicks: clip.durationTicks,
+        sourceInTicks: clip.sourceInTicks,
+        sourceOutTicks: clip.sourceOutTicks
+      }))
+  }));
+  assert.deepEqual(candidateSummaries, secondSummaries);
+  assert.equal(new Set(candidateSummaries.map((candidate) => candidate.seed)).size, 3);
+  assert.equal(deriveMontageCandidateSeed(command.seed, 0), command.seed);
+  assert.equal(deriveMontageCandidateSeed(command.seed, 2), candidateSummaries[2].seed);
+  assert.throws(() => firstStore.dispatch({ ...command, candidateCount: 5 }), /between 1 and 4/);
+  assert.throws(() => firstStore.dispatch({
+    ...command, createRealisation: false, trackId: firstStore.project.composition.timeline.tracks.find((track) => track.kind === "video").id
+  }), /require separate realisations/);
+
+  firstStore.undo();
+  assert.equal(firstStore.project.activeRealisationId, originalRealisationId);
+  assert.equal(firstStore.project.realisations.length, 1);
+  firstStore.redo();
+  assert.equal(firstStore.project.realisations.length, 4);
 });
 
 test("realisation cloning remaps clip-local graph operation ownership", () => {
