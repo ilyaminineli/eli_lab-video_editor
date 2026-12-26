@@ -1,0 +1,52 @@
+# UI Direction — ELI LAB Video Editor
+
+Status: **M1 workstation visual pass established**
+
+## Design intent
+
+The editor should feel like an audiovisual instrument: quiet, precise, tactile and spacious enough for material to dominate. The interface is a working environment, not a product-marketing dashboard.
+
+The UI reference libraries VibeUI and VibePrompts are used as structural prompt catalogues, not as sources of visual identity. Their useful patterns for this product are:
+
+- Three-pane workspace: source bin, central work area and context inspector.
+- App bar with project identity and persistent actions.
+- Searchable source list.
+- Purposeful empty state with a direct next action.
+- Clear working-area hierarchy and persistent timeline.
+
+Do not transplant pricing cards, testimonial layouts, marketing hero sections or SaaS metric cards into the editor. See [VibeUI](https://vibeui.online/) and [VibePrompts](https://vibeprompts.dev/).
+
+## Visual language
+
+- Dark neutral base with restrained acid-green interaction accent.
+- No gradients, glass effects, decorative glow, excessive rounding or gratuitous animation.
+- Thin structural borders; square or subtly rounded corners.
+- Compact uppercase labels for panel metadata, but readable body text for filenames, values and instructions.
+- Let the source image/video be the strongest visual element in the center.
+- Preserve the existing Bahnshift-first font stack, with system fallbacks.
+- Motion is functional only; respect reduced-motion preferences.
+- Keyboard focus remains visible.
+
+## Workspace hierarchy
+
+1. **Top bar:** project name, undo/redo, open/save and project interchange; local-only state visible.
+2. **Source bin:** import action, source filter, asset list, availability and timeline placement.
+3. **Program viewer:** composition preview is visually dominant; empty state explains the next useful action.
+4. **Node overview:** communicate source-to-output relationships without implying an interactive node canvas before it exists.
+5. **Inspector:** show context-sensitive source or clip properties and only expose implemented actions.
+6. **Timeline:** persistent time ruler/playhead, track identity and selectable clips.
+
+## Interaction rules
+
+- Controls must map to implemented project operations; no decorative fake tools.
+- Empty states should provide the next real action.
+- Search filters the visible source list only; it must not mutate project data.
+- Project/media state remains local.
+- Responsive layouts may stack panels, but must preserve access to import, viewer, inspector and timeline.
+- Avoid hiding core editing actions behind hover-only controls.
+
+## Current implementation notes
+
+The first visual pass adds a source-bin search, clearer import action, more explicit viewer/graph/inspector labels, an actionable empty viewer state, and a refined three-pane workstation layout. It does not add new rendering or editing capabilities.
+
+Future visual changes should be reviewed against the actual project model and interaction flow. Prefer one clear hierarchy over accumulating panels and decorative controls.
