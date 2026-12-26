@@ -316,30 +316,6 @@
     });
   }
 
-  function rebuildClipOperationConnections(graph, clip, operations) {
-    const operationIds = new Set(graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === clip.id).map((node) => node.id));
-    const connections = graph.connections.filter((edge) => !operationIds.has(edge.from.nodeId) && !operationIds.has(edge.to.nodeId));
-    let previousNodeId = clip.sourceNodeId;
-    let previousPortId = "media";
-    for (const node of operations) {
-      connections.push({
-        id: createId("edge"),
-        from: { nodeId: previousNodeId, portId: previousPortId },
-        to: { nodeId: node.id, portId: "video" }
-      });
-      previousNodeId = node.id;
-      previousPortId = "video";
-    }
-    if (operations.length) {
-      connections.push({
-        id: createId("edge"),
-        from: { nodeId: previousNodeId, portId: "video" },
-        to: { nodeId: graph.outputNodeId, portId: "video" }
-      });
-    }
-    return { ...graph, connections };
-  }
-
   const MONTAGE_STYLES = Object.freeze({
     steady: Object.freeze({ minSeconds: 3, maxSeconds: 6, label: "STEADY" }),
     balanced: Object.freeze({ minSeconds: 1.5, maxSeconds: 4, label: "BALANCED" }),
