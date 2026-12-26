@@ -56,3 +56,8 @@ M2.2 adds a **＋ VIDEO LAYER** timeline action and a play/pause transport. Vide
 M2.3 adds clip-local transform, crop, opacity, fit and blend controls in the Inspector. Those values belong to the clip instance rather than the shared asset, so one source can be treated differently in each realisation and each timeline placement. Direct manipulation handles remain a later step; the Inspector is the precise property editor for now. A freeform node canvas, animated visual parameters and synchronized multitrack audio remain separate milestones.
 
 Future visual changes should be reviewed against the actual project model and interaction flow. Prefer one clear hierarchy over accumulating panels and decorative controls.
+
+
+## M2.4 — Processing node controls
+
+The clip inspector exposes a clip-local graph operation section. The first operation is Color, with brightness, contrast, saturation and hue parameters plus node removal. The node overview lists the processing operations and their owning source context. These controls mutate the canonical graph through project commands; they do not keep panel-local values.
