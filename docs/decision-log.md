@@ -64,3 +64,14 @@ Decisions are recorded with status and rationale. Reversing a confirmed decision
 **Implementation:** `index.html` loads `styles.css`, `js/core.js` and `js/app.js` as local static files. Classic scripts are used so the application does not depend on ES module loading from `file://`. Node remains optional for tests and syntax checks only.
 
 **Trade-off:** Browser persistence behavior on local-file origins varies. The application attempts IndexedDB and falls back to localStorage; JSON export remains the portable project backup. Browser-based acceptance is required for each target browser.
+
+
+## D-010 — Realisations own composition snapshots
+
+**Status:** Confirmed in M2.1
+
+**Decision:** A project keeps one shared source-asset registry and stores one or more independently editable realisations. Each realisation owns a composition snapshot with its own graph, node, track and clip identities. The active composition is exposed as `project.composition` and synchronized into the active realisation record by the project core.
+
+**Rationale:** A realisation must be a durable, editable interpretation, not a rendered output or a duplicate project. Sources remain shared; edits remain isolated.
+
+**Consequences:** Create/switch/rename operations are project commands with provenance. A/B comparison evaluates both snapshots at the same project playhead. Project schema v2 migrates v1 projects into one initial realisation while preserving composition and asset identities.
