@@ -728,12 +728,40 @@
       }
       case "move-clip": {
         if (!Number.isSafeInteger(command.startTicks) || command.startTicks < 0) throw new Error("Clip start must be a non-negative integer tick value.");
-        return updateClip(project, command.clipId, (clip) => ({ ...clip, startTicks: command.startTicks }), "move-clip", { startTicks: command.startTicks });
+        const sourceTrack = project.composition.timeline.tracks.find((track) => track.clips.some((clip) => clip.id === command.clipId));
+        if (!sourceTrack) throw new Error("Timeline clip does not exist.");
+        const targetTrack = project.composition.timeline.tracks.find((track) => track.id === (command.trackId || sourceTrack.id));
+        if (!targetTrack) throw new Error("Target timeline track does not exist.");
+        if (targetTrack.kind !== sourceTrack.kind) throw new Error("Clips cannot move between video and audio track types.");
+        const clip = sourceTrack.clips.find((item) => item.id === command.clipId);
+        const movedClip = { ...clip, startTicks: command.startTicks };
+        const tracks = project.composition.timeline.tracks.map((track) => {
+          if (track.id === sourceTrack.id && track.id === targetTrack.id) {
+            return { ...track, clips: track.clips.map((item) => item.id === clip.id ? movedClip : item).sort((a, b) => a.startTicks - b.startTicks) };
+          }
+          if (track.id === sourceTrack.id) return { ...track, clips: track.clips.filter((item) => item.id !== clip.id) };
+          if (track.id === targetTrack.id) return { ...track, clips: [...track.clips, movedClip].sort((a, b) => a.startTicks - b.startTicks) };
+          return track;
+        });
+        const record = makeProvenanceRecord(project, "move-clip", [clip.id], [clip.id], {
+          fromTrackId: sourceTrack.id, toTrackId: targetTrack.id, startTicks: command.startTicks
+        });
+        return touch(project, {
+          composition: { ...project.composition, timeline: { tracks } },
+          provenance: [...project.provenance, record]
+        });
       }
       case "trim-clip": {
         if (!Number.isSafeInteger(command.durationTicks) || command.durationTicks <= 0) throw new Error("Clip duration must be a positive integer tick value.");
-        return updateClip(project, command.clipId, (clip) => ({
-          ...clip, durationTicks: command.durationTicks, sourceOutTicks: clip.sourceInTicks + command.durationTicks
+        const clip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((item) => item.id === command.clipId);
+        if (!clip) throw new Error("Timeline clip does not exist.");
+        const asset = project.assets.find((item) => item.id === clip.assetId);
+        if (asset && asset.kind === "video" && Number.isSafeInteger(asset.metadata.durationTicks) &&
+            clip.sourceInTicks + command.durationTicks > asset.metadata.durationTicks) {
+          throw new Error("Trim would extend beyond the source video duration.");
+        }
+        return updateClip(project, command.clipId, (item) => ({
+          ...item, durationTicks: command.durationTicks, sourceOutTicks: item.sourceInTicks + command.durationTicks
         }), "trim-clip", { durationTicks: command.durationTicks });
       }
       case "create-realisation": {
