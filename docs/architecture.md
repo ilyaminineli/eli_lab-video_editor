@@ -76,6 +76,8 @@ Auto Montage uses a deterministic seeded planner to produce frame-aligned, sourc
 
 Auto Color currently emits an ordinary clip-local Color node with deterministic recipe parameters. The parameters remain editable in the existing Inspector. This is the first procedural effect path; it does not constitute a general auto-FX registry.
 
+The next FX/automation layer is constrained by the [automation model](automation-model.md): explicit target registry, owner and time-domain validation, versioned lanes and deterministic recipes. These are design contracts for M3; arbitrary property-path mutation and placeholder effect nodes are intentionally excluded.
+
 This contract borrows from the deterministic generation → event/score → stems → routing/automation → project lineage pattern used in [Reawarp](https://github.com/ilyaminineli/eli_lab-reawarp), but does not import its Python/audio architecture. The video-editor equivalent is selected sources + constraints + recipe/seed → cut/node plan → clip/node instances → provenance. Optional local audio analysis may later expose beat/onset/phrase markers as inspectable timing metadata; it is not implemented yet and must never be required for manual editing or presented as inferred creative intent.
 
 Audio preview and synchronized multi-track mixing remain M5.
