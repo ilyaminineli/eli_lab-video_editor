@@ -679,10 +679,9 @@
         const source = project.composition.graph.nodes.find((node) => node.id === clip.sourceNodeId);
         if (!source || source.type !== "source") throw new Error("Clip source node is invalid.");
         const existing = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === clip.id);
-        const previous = existing.at(-1);
-        const previousPosition = previous && previous.position
-          ? previous.position
-          : (source.position || { x: 40, y: 90 });
+        const existingPath = resolveClipProcessingPath(project.composition, source.id, clip.id, "video") || [];
+        const previous = existingPath.at(-1) || source;
+        const previousPosition = previous.position || source.position || { x: 40, y: 90 };
         const node = {
           id: createId("node"), type: "color-adjust", version: 1, clipId: clip.id,
           name: "COLOR / " + String(existing.length + 1).padStart(2, "0"),
@@ -692,17 +691,40 @@
             y: previousPosition.y
           }
         };
-        const graphNodes = [...project.composition.graph.nodes, node];
-        const outputNode = graphNodes.find((item) => item.id === project.composition.graph.outputNodeId);
+        const outputNode = project.composition.graph.nodes.find((item) => item.id === project.composition.graph.outputNodeId);
+        let connections = project.composition.graph.connections;
+        if (previous.type === "color-adjust") {
+          connections = connections.filter((edge) =>
+            !(edge.from.nodeId === previous.id && edge.to.nodeId === outputNode.id && edge.to.portId === "video")
+          );
+        }
+        connections = [
+          ...connections,
+          {
+            id: createId("edge"),
+            from: { nodeId: previous.id, portId: previous.type === "source" ? "media" : "video" },
+            to: { nodeId: node.id, portId: "video" }
+          },
+          {
+            id: createId("edge"),
+            from: { nodeId: node.id, portId: "video" },
+            to: { nodeId: outputNode.id, portId: "video" }
+          }
+        ];
         const minimumOutputX = Math.min(10000, node.position.x + 240);
-        const positionedNodes = graphNodes.map((item) =>
-          item.id === outputNode.id && item.position.x < minimumOutputX
+        const graph = {
+          ...project.composition.graph,
+          nodes: [
+            ...project.composition.graph.nodes,
+            node,
+            ...(outputNode.position.x < minimumOutputX
+              ? []
+              : [])
+          ].map((item) => item.id === outputNode.id && item.position.x < minimumOutputX
             ? { ...item, position: { ...item.position, x: minimumOutputX } }
-            : item
-        );
-        const graphWithNode = { ...project.composition.graph, nodes: positionedNodes };
-        const graph = rebuildClipOperationConnections(graphWithNode, clip,
-          graphNodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id));
+            : item),
+          connections
+        };
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
         const record = makeProvenanceRecord(project, "add-color-operation", [clip.id, source.id], [node.id], { clipId: clip.id, nodeType: node.type });
@@ -880,16 +902,35 @@
       case "remove-graph-node": {
         const node = project.composition.graph.nodes.find((item) => item.id === command.nodeId);
         if (!node || node.type !== "color-adjust") throw new Error("Removable processing node does not exist.");
-        const graphNodes = project.composition.graph.nodes.filter((item) => item.id !== node.id);
-        const graphWithoutNode = {
+        const incoming = project.composition.graph.connections.filter((edge) => edge.to.nodeId === node.id);
+        const outgoing = project.composition.graph.connections.filter((edge) => edge.from.nodeId === node.id);
+        let connections = project.composition.graph.connections.filter((edge) =>
+          edge.from.nodeId !== node.id && edge.to.nodeId !== node.id
+        );
+        if (incoming.length === 1 && outgoing.length === 1) {
+          const from = incoming[0].from;
+          const to = outgoing[0].to;
+          const duplicate = connections.some((edge) =>
+            edge.from.nodeId === from.nodeId && edge.from.portId === from.portId &&
+            edge.to.nodeId === to.nodeId && edge.to.portId === to.portId
+          );
+          if (!duplicate) {
+            connections = [...connections, {
+              id: outgoing[0].id,
+              from: { ...from },
+              to: { ...to }
+            }];
+          }
+        }
+        const graph = {
           ...project.composition.graph,
-          nodes: graphNodes,
-          connections: project.composition.graph.connections.filter((edge) => edge.from.nodeId !== node.id && edge.to.nodeId !== node.id)
+          nodes: project.composition.graph.nodes.filter((item) => item.id !== node.id),
+          connections
         };
-        const clip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((item) => item.id === node.clipId);
-        const graph = clip ? rebuildClipOperationConnections(graphWithoutNode, clip,
-          graphNodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id)) : graphWithoutNode;
-        const record = makeProvenanceRecord(project, "remove-graph-node", [node.id], [node.clipId], { nodeType: node.type });
+        const validation = validateGraph(graph, project.composition.timeline);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        const record = makeProvenanceRecord(project, "remove-graph-node", [node.id, node.clipId],
+          [node.id], { nodeType: node.type, reconnectedIncoming: incoming.length === 1 && outgoing.length === 1 });
         return touch(project, {
           composition: { ...project.composition, graph },
           provenance: [...project.provenance, record]
