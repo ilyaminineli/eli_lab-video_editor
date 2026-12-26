@@ -4,11 +4,13 @@ A local-first experimental audiovisual editor. Timeline editing and node-based c
 
 ## Live browser preview
 
-Open the editor directly in a browser — no Node.js, npm install or local server is required:
+The hosted preview URL is:
 
 **https://ilyaminineli.github.io/eli_lab-video_editor/**
 
-The preview is deployed automatically from `main` after the test and production build pass. The first deployment may take a few minutes after the workflow is enabled. The same app can still be run locally for development.
+One-time repository setup is still required: in **Settings → Pages**, set **Build and deployment → Source** to **GitHub Actions**. The GitHub Actions integration available to this session can commit the workflow but cannot create the Pages site itself (GitHub rejects that API operation for this connection). After that setting is enabled, pushes to `main` automatically run tests, build the app and deploy the preview. The workflow can also be run manually from the Actions tab.
+
+No Node.js, npm install or local server is required to use the hosted preview. The same app can still be run locally for development.
 
 The hosted page serves the application code only. Media you import is processed in your browser; source media is not uploaded to GitHub or sent to an application server. Project persistence uses that browser's IndexedDB, so projects are local to the browser/device. Do not treat the public preview as a private or authenticated workspace.
 
