@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createProject, parseProjectDocument, normalizeProjectForReopen } from "../.test-build/core/project.js";
-import { ProjectStore, createClip } from "../.test-build/core/commands.js";
-import { validateGraph } from "../.test-build/core/graph.js";
-import { frameDurationTicks, secondsToTicks, ticksToSeconds } from "../.test-build/core/time.js";
-import { TICKS_PER_SECOND } from "../.test-build/core/types.js";
-import { evaluateCompositionAtTime } from "../.test-build/core/evaluator.js";
+import "../js/core.js";
+const {
+  createProject, parseProjectDocument, normalizeProjectForReopen,
+  ProjectStore, createClip, validateGraph, frameDurationTicks,
+  secondsToTicks, ticksToSeconds, TICKS_PER_SECOND, evaluateCompositionAtTime
+} = globalThis.ELIEditorCore;
 
 function sampleAsset(id = "asset_test", kind = "video") {
   return {
