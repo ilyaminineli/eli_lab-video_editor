@@ -19,5 +19,8 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(css.includes(".shell"));
   assert.ok(core.includes("class ProjectStore"));
   assert.match(app, /function render\(/);
+  assert.ok(app.includes("data-action=\"add-video-track\""));
+  assert.ok(app.includes("function drawCompositionCanvas"));
+  assert.ok(app.includes("function togglePlayback"));
   assert.doesNotMatch(app, /from\s+["']react|createRoot\(|React\.createElement/);
 });
