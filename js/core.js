@@ -149,6 +149,8 @@
     if (!output || output.type !== "output") errors.push("Graph output node is missing or invalid.");
     const seenEdges = new Set();
     const incomingCounts = new Map();
+    const outgoingCounts = new Map();
+    const sourceClipBranches = new Map();
     const adjacency = new Map();
     const clips = timeline && Array.isArray(timeline.tracks)
       ? timeline.tracks.flatMap((track) => track.clips || [])
@@ -193,6 +195,18 @@
       incomingCounts.set(inputKey, (incomingCounts.get(inputKey) || 0) + 1);
       if (target.type === "color-adjust" && incomingCounts.get(inputKey) > 1) {
         errors.push("Processing node input is already occupied: " + inputKey);
+      }
+      const outputKey = source.id + ":" + edge.from.portId;
+      outgoingCounts.set(outputKey, (outgoingCounts.get(outputKey) || 0) + 1);
+      if (source.type === "color-adjust" && outgoingCounts.get(outputKey) > 1) {
+        errors.push("Processing node output can feed only one downstream node: " + outputKey);
+      }
+      if (source.type === "source" && target.type === "color-adjust") {
+        const branchKey = source.id + ":" + target.clipId;
+        sourceClipBranches.set(branchKey, (sourceClipBranches.get(branchKey) || 0) + 1);
+        if (sourceClipBranches.get(branchKey) > 1) {
+          errors.push("A source can feed only one first processing node per clip: " + branchKey);
+        }
       }
       const outgoing = adjacency.get(source.id) || [];
       outgoing.push(target.id);
@@ -890,6 +904,46 @@
     return track.clips.reduce((end, clip) => Math.max(end, clip.startTicks + clip.durationTicks), 0);
   }
 
+  function resolveClipProcessingPath(composition, sourceNodeId, clipId, trackKind) {
+    const outputNodeId = composition.graph.outputNodeId;
+    const edges = composition.graph.connections;
+    const nodes = new Map(composition.graph.nodes.map((node) => [node.id, node]));
+    const outgoing = new Map();
+    for (const edge of edges) {
+      const group = outgoing.get(edge.from.nodeId) || [];
+      group.push(edge);
+      outgoing.set(edge.from.nodeId, group);
+    }
+    const walk = (nodeId, operations, visited) => {
+      if (visited.has(nodeId)) return null;
+      const nextVisited = new Set(visited);
+      nextVisited.add(nodeId);
+      const candidates = [];
+      for (const edge of outgoing.get(nodeId) || []) {
+        const target = nodes.get(edge.to.nodeId);
+        if (!target) continue;
+        if (target.type === "output") {
+          if (target.id === outputNodeId && edge.to.portId === trackKind) {
+            candidates.push(operations);
+          }
+          continue;
+        }
+        if (target.type !== "color-adjust" || target.clipId !== clipId ||
+            edge.from.portId !== (nodeId === sourceNodeId ? "media" : "video") || edge.to.portId !== "video") continue;
+        const nextOperations = [...operations, target];
+        const result = walk(target.id, nextOperations, nextVisited);
+        if (result) candidates.push(result);
+      }
+      if (!candidates.length) return null;
+      candidates.sort((left, right) => right.length - left.length);
+      return candidates[0];
+    };
+    const route = walk(sourceNodeId, [], new Set());
+    return route ? route.map((node) => ({
+      id: node.id, type: node.type, parameters: { ...(node.parameters || {}) }
+    })) : null;
+  }
+
   function evaluateCompositionAtTime(project, playheadTicks, compositionOverride) {
     if (!Number.isSafeInteger(playheadTicks) || playheadTicks < 0) throw new RangeError("Playhead must be a non-negative safe integer tick value.");
     const composition = compositionOverride || project.composition;
@@ -900,9 +954,6 @@
     );
     const resolveTrack = (trackKind) => {
       const evaluated = [];
-      const connectedSourceIds = new Set(composition.graph.connections
-        .filter((connection) => connection.to.nodeId === composition.graph.outputNodeId && connection.to.portId === trackKind)
-        .map((connection) => connection.from.nodeId));
       for (const track of composition.timeline.tracks) {
         if (track.kind !== trackKind) continue;
         const active = track.clips
@@ -912,10 +963,12 @@
         const asset = assets.get(active.assetId);
         const sourceNode = sourceNodes.get(active.sourceNodeId);
         if (!asset || !sourceNode || sourceNode.assetId !== asset.id) continue;
-        if (!connectedSourceIds.has(sourceNode.id) || sourceNode.mediaType !== trackKind) continue;
+        if (sourceNode.mediaType !== trackKind) continue;
         if (asset.availability !== "available") continue;
         if (trackKind === "audio" && asset.kind !== "audio") continue;
         if (trackKind === "video" && asset.kind === "audio") continue;
+        const operations = resolveClipProcessingPath(composition, sourceNode.id, active.id, trackKind);
+        if (!operations) continue;
         const elapsed = playheadTicks - active.startTicks;
         const rate = active.playbackRate;
         const sourceTimeTicks = active.sourceInTicks + Math.round(elapsed * rate.numerator / rate.denominator);
@@ -923,22 +976,7 @@
           clip: active, asset, sourceTimeTicks, trackId: track.id, trackName: track.name,
           layerIndex: trackKind === "video" ? videoLayerOrder.get(track.id) : undefined,
           visual: normalizeClipVisual(active.visual),
-          operations: (() => {
-            const byId = new Map(composition.graph.nodes
-              .filter((node) => node.type === "color-adjust" && node.clipId === active.id)
-              .map((node) => [node.id, node]));
-            const ordered = [];
-            let currentNodeId = active.sourceNodeId;
-            for (let index = 0; index < byId.size; index += 1) {
-              const edge = composition.graph.connections.find((item) =>
-                item.from.nodeId === currentNodeId && item.to.portId === "video" && byId.has(item.to.nodeId));
-              if (!edge) break;
-              const node = byId.get(edge.to.nodeId);
-              ordered.push({ id: node.id, type: node.type, parameters: { ...node.parameters } });
-              currentNodeId = node.id;
-            }
-            return ordered;
-          })()
+          operations
         });
       }
       return evaluated;
