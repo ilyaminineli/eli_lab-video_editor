@@ -410,9 +410,18 @@
         '" data-node-id="' + esc(node.id) + '" min="' + min + '" max="' + max + '" step="' + step +
         '" value="' + Number(node.parameters[key] ?? (key === "hue" ? 0 : 1)) + '"></label>'
       ).join("") + '</div></div>').join("");
+    const autoColor = '<div class="auto-effect-controls"><b>AUTO COLOR RECIPE</b>' +
+      '<label class="visual-control"><span>STYLE</span><select id="auto-color-style">' +
+      '<option value="warm-memory">WARM MEMORY</option><option value="cool-signal">COOL SIGNAL</option>' +
+      '<option value="mono-study">MONO STUDY</option><option value="high-energy">HIGH ENERGY</option>' +
+      '<option value="soft-document">SOFT DOCUMENT</option></select></label>' +
+      '<label class="visual-control"><span>SEED</span><input id="auto-color-seed" type="number" min="0" max="4294967295" step="1" value="42"></label>' +
+      '<button class="reset-visual" data-action="generate-auto-color-effect" data-id="' + esc(clip.id) + '">GENERATE EDITABLE COLOR NODE</button>' +
+      '<small>Deterministic recipe. The resulting parameters remain editable in GRAPH and Inspector.</small></div>';
     return '<details class="visual-editor color-operations" open><summary>GRAPH OPERATIONS · ' + nodes.length + '</summary>' +
       (cards || '<small class="visual-hint">No processing nodes on this clip yet. Add one to create an editable source → operation → output path.</small>') +
-      '<button class="reset-visual" data-action="add-color-operation" data-id="' + esc(clip.id) + '">＋ ADD COLOR NODE</button></details>';
+      '<button class="reset-visual" data-action="add-color-operation" data-id="' + esc(clip.id) + '">＋ ADD COLOR NODE</button>' +
+      autoColor + '</details>';
   }
 
   function renderGraphNodeInspector(node) {
@@ -448,6 +457,8 @@
       return '<div class="inspect graph-inspect"><small>GRAPH NODE / COLOR ADJUST</small><h2>' + esc(node.name || "COLOR ADJUST") + '</h2>' +
         prop("OWNER", asset ? asset.displayName : "Detached clip") +
         prop("PROCESS", "CLIP-LOCAL · VIDEO") +
+        (node.generation ? prop("GENERATED RECIPE", node.generation.style || "AUTO") +
+          prop("REPRODUCIBLE SEED", String(node.generation.seed)) : "") +
         '<details class="visual-editor" open><summary>COLOR PARAMETERS</summary><div class="visual-grid">' + parameters + '</div></details>' +
         positionEditor +
         (clip ? '<button class="reset-visual" data-action="select-clip" data-id="' + esc(clip.id) + '">OPEN CLIP INSPECTOR</button>' : "") +
@@ -1705,6 +1716,26 @@
         setMessage("AUTO MONTAGE GENERATED · " + generated.length + " EDITABLE CLIPS · SEED " + seed);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "AUTO MONTAGE FAILED");
+      }
+    }
+    else if (action === "generate-auto-color-effect") {
+      try {
+        const style = root.querySelector("#auto-color-style")?.value || "warm-memory";
+        const seed = Number(root.querySelector("#auto-color-seed")?.value || 42);
+        if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
+          throw new Error("Auto color seed must be an integer between 0 and 4294967295.");
+        }
+        const nodeId = createId("node");
+        store.dispatch({ type: "generate-auto-color-effect", clipId: id, nodeId, style, seed });
+        activeGraphNodeId = nodeId;
+        activeGraphEdgeId = null;
+        activeClipId = id;
+        activeAssetId = allClips().find((clip) => clip.id === id)?.assetId || activeAssetId;
+        compactPanel = "inspector";
+        render();
+        setMessage("AUTO COLOR NODE GENERATED · " + style.toUpperCase() + " · SEED " + seed);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "AUTO COLOR GENERATION FAILED");
       }
     }
     else if (action === "add-color-operation") {
