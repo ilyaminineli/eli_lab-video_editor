@@ -75,6 +75,7 @@ A named composition with canvas/time settings and a graph output.
 - `outputs`
 - `temporalPolicy`
 - `provenance`
+- Clip-local processing nodes may carry `clipId` ownership; the initial color-adjust node uses typed image input/output ports and versioned brightness, contrast, saturation and hue parameters.
 
 Node definitions are registered by a versioned node type registry. Unknown node types must be preserved as opaque data where possible and reported, not silently discarded.
 
