@@ -544,6 +544,9 @@
         if (selectedAssets.some((asset) => asset.kind !== "video" && asset.kind !== "image")) {
           throw new Error("Auto montage currently accepts video and still-image sources only.");
         }
+        if (selectedAssets.some((asset) => asset.availability !== "available")) {
+          throw new Error("Auto montage cannot use missing or offline source assets. Relink them first.");
+        }
         const frameTicks = frameDurationTicks(project.settings.frameRate);
         const plan = generateMontagePlan(selectedAssets, {
           frameTicks,
