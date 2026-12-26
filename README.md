@@ -19,6 +19,7 @@ For the most reliable local storage behavior, use a current Chromium-based brows
 - Source nodes connected to a composition output, with graph validation and composition-time evaluation.
 - Multiple video tracks with explicit bottom-to-top visual stacking order; the timeline shows the top layer first.
 - Canvas2D program compositor for overlapping local images and videos, with play/pause and playhead-aware source seeking.
+- Per-clip X/Y position, X/Y scale, rotation, crop, opacity, fit mode and blend mode, stored as editable project parameters and independently branchable across realisations.
 - A/B comparison composites each realisation independently at the same project time.
 - Video/audio timeline tracks with append placement, drag-to-place, same-track drag-to-move and inspector trimming/move controls.
 - Program viewer with source preview and multi-layer timeline composition.
@@ -33,7 +34,7 @@ For the most reliable local storage behavior, use a current Chromium-based brows
 
 M1's standalone local runtime is accepted. M2.1 adds realisation branching and A/B comparison. M2.2 adds multiple visual layers and a Canvas2D compositor.
 
-The editor is still an early experimental tool, not a finished NLE. Each realisation owns an independent composition timeline and source graph but references the project's shared source assets. Video tracks composite bottom-to-top; each track currently resolves one active clip at a time. The graph panel remains a source-to-output overview rather than a freeform node editor. Transform/crop/opacity/blend controls, direct viewer manipulation, ripple editing, waveform display, synchronized multitrack mixing and local video export remain future work. Audio is not yet mixed into the canvas compositor.
+The editor is still an early experimental tool, not a finished NLE. Each realisation owns an independent composition timeline and source graph but references the project's shared source assets. Video tracks composite bottom-to-top; each track currently resolves one active clip at a time. The graph panel remains a source-to-output overview rather than a freeform node editor. Direct viewer manipulation, animated visual parameters, masks, ripple editing, waveform display, synchronized multitrack mixing and local video export remain future work. Audio is not yet mixed into the canvas compositor.
 
 ## Optional development checks
 
