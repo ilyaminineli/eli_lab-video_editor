@@ -124,7 +124,7 @@
       ...allClips().map((clip) => clip.startTicks + clip.durationTicks)
     );
     const sources = project.composition.graph.nodes.filter((node) => node.type === "source");
-    const validation = validateGraph(project.composition.graph);
+    const validation = validateGraph(project.composition.graph, project.composition.timeline);
     const activeRealisation = project.realisations.find((item) => item.id === project.activeRealisationId) || project.realisations[0] || null;
     const compareRealisation = project.realisations.find((item) =>
       item.id !== project.activeRealisationId && item.id === compareRealisationId
@@ -451,11 +451,34 @@
     }
     return '<div class="inspect graph-inspect"><small>GRAPH NODE / OUTPUT</small><h2>COMPOSITION OUTPUT</h2>' +
       prop("OUTPUT PORTS", "VIDEO · AUDIO") +
-      prop("GRAPH STATUS", validateGraph(project.composition.graph).valid ? "VALID" : "INVALID") +
+      prop("GRAPH STATUS", validateGraph(project.composition.graph, project.composition.timeline).valid ? "VALID" : "INVALID") +
       positionEditor + '</div>';
   }
 
+  function renderGraphEdgeInspector(edge) {
+    const nodes = new Map(project.composition.graph.nodes.map((node) => [node.id, node]));
+    const from = nodes.get(edge.from.nodeId);
+    const to = nodes.get(edge.to.nodeId);
+    const nodeName = (node) => {
+      if (!node) return "Missing node";
+      if (node.type === "source") {
+        const asset = project.assets.find((item) => item.id === node.assetId);
+        return asset ? asset.displayName : "Missing source";
+      }
+      return node.name || (node.type === "output" ? "COMPOSITION OUTPUT" : node.type.toUpperCase());
+    };
+    return '<div class="inspect graph-inspect"><small>GRAPH CONNECTION / TYPED ROUTE</small><h2>' +
+      esc(nodeName(from) + " → " + nodeName(to)) + '</h2>' +
+      prop("OUTPUT", (from ? from.type : "unknown").toUpperCase() + " / " + edge.from.portId.toUpperCase()) +
+      prop("INPUT", (to ? to.type : "unknown").toUpperCase() + " / " + edge.to.portId.toUpperCase()) +
+      prop("CONNECTION ID", edge.id) +
+      '<p class="visual-hint">To reconnect, drag any output port to a new input port. This selected connection will be replaced atomically. Invalid type, occupied-input and cycle attempts leave the existing route unchanged.</p>' +
+      '<button class="reset-visual" data-action="remove-graph-connection" data-id="' + esc(edge.id) + '">REMOVE CONNECTION</button>' +
+      '<button class="reset-visual" data-action="deselect-graph-edge">DONE / DESELECT</button></div>';
+  }
+
   function renderInspector(view) {
+    if (view.activeGraphEdge) return renderGraphEdgeInspector(view.activeGraphEdge);
     if (view.activeGraphNode) return renderGraphNodeInspector(view.activeGraphNode);
     if (view.activeClip) {
       const clip = view.activeClip;
@@ -558,7 +581,7 @@
       ).join("") + '</nav>' +
       '<section class="workspace" data-active-panel="' + compactPanel + '">' + renderMediaBin(view) +
       '<section class="center">' + renderViewer(view) + renderGraph(view) + '</section>' +
-      '<aside class="panel inspector">' + heading("04", "INSPECTOR", view.activeGraphNode ? "GRAPH NODE" : view.activeClip ? "CLIP" : view.activeAsset ? "SOURCE" : "—") +
+      '<aside class="panel inspector">' + heading("04", "INSPECTOR", view.activeGraphEdge ? "CONNECTION" : view.activeGraphNode ? "GRAPH NODE" : view.activeClip ? "CLIP" : view.activeAsset ? "SOURCE" : "—") +
       renderInspector(view) +
       '<div class="unfixed"><small>UNFIXED / PRINCIPLE 01</small><b>IDENTITY ≠ REALISATION</b><p>Source material remains intact. Every edit is an interpretation, not an overwrite.</p></div></aside>' +
       '</section>' + renderTimeline(view) +
