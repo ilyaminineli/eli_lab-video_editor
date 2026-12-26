@@ -714,15 +714,11 @@
         const minimumOutputX = Math.min(10000, node.position.x + 240);
         const graph = {
           ...project.composition.graph,
-          nodes: [
-            ...project.composition.graph.nodes,
-            node,
-            ...(outputNode.position.x < minimumOutputX
-              ? []
-              : [])
-          ].map((item) => item.id === outputNode.id && item.position.x < minimumOutputX
-            ? { ...item, position: { ...item.position, x: minimumOutputX } }
-            : item),
+          nodes: [...project.composition.graph.nodes, node].map((item) =>
+            item.id === outputNode.id && (!item.position || !Number.isFinite(item.position.x) || item.position.x < minimumOutputX)
+              ? { ...item, position: { ...(item.position || { y: 180 }), x: minimumOutputX } }
+              : item
+          ),
           connections
         };
         const validation = validateGraph(graph, project.composition.timeline);
@@ -747,10 +743,9 @@
         const existing = project.composition.graph.nodes.filter((node) =>
           node.type === "color-adjust" && node.clipId === clip.id
         );
-        const previous = existing.at(-1);
-        const previousPosition = previous && previous.position
-          ? previous.position
-          : (source.position || { x: 40, y: 90 });
+        const existingPath = resolveClipProcessingPath(project.composition, source.id, clip.id, "video") || [];
+        const previous = existingPath.at(-1) || source;
+        const previousPosition = previous.position || source.position || { x: 40, y: 90 };
         const node = {
           id: command.nodeId || createId("node"),
           type: "color-adjust",
@@ -769,17 +764,36 @@
             y: previousPosition.y
           }
         };
-        const graphNodes = [...project.composition.graph.nodes, node];
-        const outputNode = graphNodes.find((item) => item.id === project.composition.graph.outputNodeId);
+        const outputNode = project.composition.graph.nodes.find((item) => item.id === project.composition.graph.outputNodeId);
+        let connections = project.composition.graph.connections;
+        if (previous.type === "color-adjust") {
+          connections = connections.filter((edge) =>
+            !(edge.from.nodeId === previous.id && edge.to.nodeId === outputNode.id && edge.to.portId === "video")
+          );
+        }
+        connections = [
+          ...connections,
+          {
+            id: createId("edge"),
+            from: { nodeId: previous.id, portId: previous.type === "source" ? "media" : "video" },
+            to: { nodeId: node.id, portId: "video" }
+          },
+          {
+            id: createId("edge"),
+            from: { nodeId: node.id, portId: "video" },
+            to: { nodeId: outputNode.id, portId: "video" }
+          }
+        ];
         const minimumOutputX = Math.min(10000, node.position.x + 240);
-        const positionedNodes = graphNodes.map((item) =>
-          item.id === outputNode.id && item.position.x < minimumOutputX
-            ? { ...item, position: { ...item.position, x: minimumOutputX } }
-            : item
-        );
-        const graphWithNode = { ...project.composition.graph, nodes: positionedNodes };
-        const graph = rebuildClipOperationConnections(graphWithNode, clip,
-          graphNodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id));
+        const graph = {
+          ...project.composition.graph,
+          nodes: [...project.composition.graph.nodes, node].map((item) =>
+            item.id === outputNode.id && (!item.position || !Number.isFinite(item.position.x) || item.position.x < minimumOutputX)
+              ? { ...item, position: { ...(item.position || { y: 180 }), x: minimumOutputX } }
+              : item
+          ),
+          connections
+        };
         const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
         const record = makeProvenanceRecord(project, "generate-auto-color-effect",
