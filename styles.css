@@ -328,3 +328,55 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
   .timeline-titlebar{min-height:42px}
   .add-video-layer{margin-right:7px;padding:4px 7px;font-size:7px}
 }
+
+
+/* ── M2.3 per-layer visual controls ─────────────────────────────────────── */
+.inspector{overflow-x:hidden;overflow-y:auto}
+.inspector>.heading{position:sticky;top:0;z-index:3;flex:none;background:var(--panel)}
+.inspect{flex:none}
+.visual-editor{
+  margin-top:15px;padding-top:10px;border-top:1px solid var(--line);
+}
+.visual-editor>summary,.crop-editor>summary{
+  cursor:pointer;list-style:none;color:#b4c1ae;font-size:8px;
+  letter-spacing:.13em;user-select:none;
+}
+.visual-editor>summary::-webkit-details-marker,.crop-editor>summary::-webkit-details-marker{display:none}
+.visual-editor>summary:before,.crop-editor>summary:before{
+  content:"＋";display:inline-block;width:16px;color:var(--accent);
+}
+.visual-editor[open]>summary:before,.crop-editor[open]>summary:before{content:"−"}
+.visual-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px 7px;margin:11px 0;
+}
+.visual-control{display:flex;min-width:0;flex-direction:column;gap:5px}
+.visual-control>span{
+  overflow:hidden;color:#849187;font-size:7px;letter-spacing:.09em;
+  white-space:nowrap;text-overflow:ellipsis;
+}
+.visual-control input,.visual-control select{
+  width:100%;min-width:0;height:27px;padding:3px 6px;
+  border:1px solid #303b33;border-radius:2px;background:#101512;
+  color:#dbe4d8;font-size:10px;font-variant-numeric:tabular-nums;
+}
+.visual-control input:focus,.visual-control select:focus{border-color:#829b52}
+.visual-control select{font-size:8px;letter-spacing:.03em}
+.visual-modes{margin-top:13px}
+.crop-editor{
+  margin-top:12px;padding-top:10px;border-top:1px solid #29332c;
+}
+.visual-hint{
+  display:block;margin-top:7px;color:#768278;font-size:8px;line-height:1.45;
+}
+.reset-visual{
+  width:100%;margin-top:12px;padding:7px 8px;
+  border:1px solid #39483a;border-radius:2px;background:#171e18;
+  color:#acb9a6;font-size:8px;letter-spacing:.1em;
+}
+.reset-visual:hover{border-color:var(--accent);color:var(--accent)}
+@media(max-width:900px){
+  .inspector{overflow:visible}
+  .inspector>.heading{position:static}
+  .visual-editor{max-width:520px}
+}
