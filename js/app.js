@@ -1134,6 +1134,10 @@
     const viewport = root.querySelector(".graph-viewport");
     const nodes = Array.from(root.querySelectorAll(".graph-node[data-graph-node]"));
     if (!viewport || !nodes.length) return;
+    if (viewport.clientWidth < 10 || viewport.clientHeight < 10) {
+      graphFitPending = true;
+      return;
+    }
     const bounds = nodes.reduce((result, node) => {
       const x = Number(node.dataset.x);
       const y = Number(node.dataset.y);
@@ -1147,7 +1151,7 @@
     }, { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
     const width = Math.max(1, bounds.right - bounds.left + 48);
     const height = Math.max(1, bounds.bottom - bounds.top + 48);
-    const zoom = Math.max(0.3, Math.min(1.3,
+    const zoom = Math.max(0.18, Math.min(1.3,
       Math.min((viewport.clientWidth - 24) / width, (viewport.clientHeight - 24) / height)));
     graphViewport.zoom = zoom;
     graphViewport.x = (viewport.clientWidth - width * zoom) / 2 - (bounds.left - 24) * zoom;
@@ -1161,7 +1165,7 @@
     const rect = viewport.getBoundingClientRect();
     const anchorX = Number.isFinite(clientX) ? clientX - rect.left : rect.width / 2;
     const anchorY = Number.isFinite(clientY) ? clientY - rect.top : rect.height / 2;
-    const nextZoom = Math.max(0.3, Math.min(1.8, graphViewport.zoom * factor));
+    const nextZoom = Math.max(0.18, Math.min(1.8, graphViewport.zoom * factor));
     const ratio = nextZoom / graphViewport.zoom;
     graphViewport.x = anchorX - (anchorX - graphViewport.x) * ratio;
     graphViewport.y = anchorY - (anchorY - graphViewport.y) * ratio;
@@ -1218,7 +1222,7 @@
     if (!interaction || interaction.kind !== "node" || !interaction.moved || !interaction.nextPosition) return;
     activeGraphNodeId = interaction.id;
     graphSuppressedNodeId = interaction.id;
-    graphSuppressClickUntil = performance.now() + 450;
+    graphSuppressClickUntil = performance.now() + 180;
     try {
       store.dispatch({ type: "move-graph-node", nodeId: interaction.id, position: interaction.nextPosition });
       setMessage("GRAPH NODE MOVED · POSITION SAVED TO THIS REALISATION");
@@ -1304,7 +1308,10 @@
         graphFitPending = true;
         store.dispatch({ type: "add-color-operation", clipId: id });
         const added = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === id).at(-1);
-        if (added) activeGraphNodeId = added.id;
+        if (added) {
+          activeGraphNodeId = added.id;
+          render();
+        }
         setMessage("COLOR NODE ADDED · PROCESSING PATH UPDATED");
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "COULD NOT ADD COLOR NODE");
