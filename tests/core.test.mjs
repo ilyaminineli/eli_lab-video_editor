@@ -857,6 +857,12 @@ test("auto montage defaults to a clean new realization while sharing original so
   const baseTrack = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
   const existingClip = createClip(video.id, videoNode.id, 0, secondsToTicks(4));
   store.dispatch({ type: "add-clip", clip: existingClip, trackId: baseTrack.id });
+  store.dispatch({ type: "add-color-operation", clipId: existingClip.id });
+  const originalBypass = store.project.composition.graph.connections.find((edge) =>
+    edge.from.nodeId === videoNode.id && edge.to.nodeId === store.project.composition.graph.outputNodeId
+  );
+  assert.ok(originalBypass);
+  store.dispatch({ type: "remove-graph-connection", edgeId: originalBypass.id });
   const originalRealisationId = store.project.activeRealisationId;
   const originalAssetIds = store.project.assets.map((asset) => asset.id);
   const originalTrackIds = store.project.composition.timeline.tracks.map((track) => track.id);
@@ -887,6 +893,11 @@ test("auto montage defaults to a clean new realization while sharing original so
   assert.equal(store.project.composition.timeline.tracks.find((item) => item.kind === "audio").clips.length, 0);
   assert.ok(store.project.composition.graph.nodes.some((node) => node.type === "source" && node.assetId === video.id));
   assert.ok(store.project.composition.graph.nodes.some((node) => node.type === "source" && node.assetId === still.id));
+  assert.equal(store.project.composition.graph.nodes.filter((node) => node.type === "color-adjust").length, 0);
+  assert.ok(store.project.composition.graph.connections.some((edge) =>
+    edge.from.nodeId === videoNode.id && edge.to.nodeId === store.project.composition.graph.outputNodeId
+  ));
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(1)).video.length, 1);
   assert.ok(store.project.provenance.some((record) => record.operationType === "create-realisation" &&
     record.parametersSnapshot.generatorId === "auto-montage"));
   store.undo();
