@@ -507,7 +507,58 @@
         });
       }
       case "generate-auto-montage": {
-        const track = project.composition.timeline.tracks.find((item) => item.id === command.trackId);
+        const createRealisation = command.createRealisation !== false;
+        let composition = project.composition;
+        let realisations = project.realisations;
+        let activeRealisationId = project.activeRealisationId;
+        const provenance = [...project.provenance];
+        let track;
+        let name;
+
+        if (createRealisation) {
+          const cloned = cloneCompositionForRealisation(project.composition);
+          const sourceAndOutputNodes = cloned.graph.nodes.filter((node) =>
+            node.type === "source" || node.type === "output"
+          );
+          const retainedNodeIds = new Set(sourceAndOutputNodes.map((node) => node.id));
+          composition = {
+            ...cloned,
+            graph: {
+              ...cloned.graph,
+              nodes: sourceAndOutputNodes,
+              connections: cloned.graph.connections.filter((edge) =>
+                retainedNodeIds.has(edge.from.nodeId) && retainedNodeIds.has(edge.to.nodeId)
+              )
+            },
+            timeline: {
+              tracks: cloned.timeline.tracks.map((item) => ({ ...item, clips: [] }))
+            }
+          };
+          let sequence = project.realisations.length + 1;
+          name = "AUTO MONTAGE " + String(sequence).padStart(2, "0");
+          while (project.realisations.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+            sequence += 1;
+            name = "AUTO MONTAGE " + String(sequence).padStart(2, "0");
+          }
+          activeRealisationId = createId("realisation");
+          realisations = [...realisations, {
+            id: activeRealisationId,
+            name,
+            composition,
+            createdAt: new Date().toISOString()
+          }];
+          provenance.push(makeProvenanceRecord(project, "create-realisation",
+            [project.composition.id], [activeRealisationId], {
+              sourceRealisationId: project.activeRealisationId,
+              name,
+              generatorId: "auto-montage"
+            }));
+          const videoTracks = composition.timeline.tracks.filter((item) => item.kind === "video");
+          const index = Number.isInteger(command.videoTrackIndex) ? command.videoTrackIndex : 0;
+          track = videoTracks[index];
+        } else {
+          track = composition.timeline.tracks.find((item) => item.id === command.trackId);
+        }
         if (!track || track.kind !== "video") throw new Error("Auto montage requires a video track.");
         const ids = Array.isArray(command.assetIds) ? [...new Set(command.assetIds)] : [];
         if (!ids.length || ids.length > 128) throw new Error("Choose between 1 and 128 visual source assets for auto montage.");
@@ -524,8 +575,8 @@
           style: command.style
         });
         const runId = command.runId || createId("generation");
-        const baseStartTicks = appendStartTicks(track);
-        const sourceNodes = new Map(project.composition.graph.nodes
+        const baseStartTicks = createRealisation ? 0 : appendStartTicks(track);
+        const sourceNodes = new Map(composition.graph.nodes
           .filter((node) => node.type === "source")
           .map((node) => [node.assetId, node]));
         const clips = plan.map((placement, index) => {
@@ -547,18 +598,25 @@
             }
           };
         });
-        const tracks = project.composition.timeline.tracks.map((item) => item.id === track.id
+        const tracks = composition.timeline.tracks.map((item) => item.id === track.id
           ? { ...item, clips: [...item.clips, ...clips].sort((left, right) => left.startTicks - right.startTicks) }
           : item);
+        const nextComposition = { ...composition, timeline: { tracks } };
         const record = makeProvenanceRecord(project, "generate-auto-montage",
           selectedAssets.map((asset) => asset.id), clips.map((clip) => clip.id), {
             runId, seed: command.seed, style: command.style || "balanced",
             targetDurationTicks: command.targetDurationTicks, frameTicks,
-            generatedClipCount: clips.length, trackId: track.id
+            generatedClipCount: clips.length, trackId: track.id,
+            createRealisation, realisationId: createRealisation ? activeRealisationId : undefined
           });
+        provenance.push(record);
         return touch(project, {
-          composition: { ...project.composition, timeline: { tracks } },
-          provenance: [...project.provenance, record],
+          composition: nextComposition,
+          realisations: createRealisation
+            ? realisations.map((item) => item.id === activeRealisationId ? { ...item, composition: nextComposition } : item)
+            : project.realisations,
+          activeRealisationId,
+          provenance,
           editorState: { ...project.editorState, selectedAssetId: clips[0] ? clips[0].assetId : undefined,
             selectedClipId: clips[0] ? clips[0].id : undefined }
         });
