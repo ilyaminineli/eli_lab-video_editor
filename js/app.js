@@ -300,7 +300,7 @@
         rate.numerator + "/" + rate.denominator + " FPS · " + project.settings.canvas.width + " × " + project.settings.canvas.height) +
         '<button class="add-video-layer" data-action="add-video-track">＋ VIDEO LAYER</button></div>' +
       '<div class="timeline-transport"><button data-action="start">⟲ START</button>' +
-      '<button data-action="toggle-playback">' + (isPlaying ? "PAUSE" : "PLAY") + '</button>' +
+      '<button data-action="toggle-playback" ' + (view.totalClips ? "" : "disabled") + '>' + (isPlaying ? "PAUSE" : "PLAY") + '</button>' +
       '<output id="timecode">' + formatTimecode(playheadTicks, rate) + '</output>' +
       '<input id="playhead" aria-label="Timeline playhead" type="range" min="0" max="' + view.timelineEndTicks +
       '" step="' + frameDurationTicks(rate) + '" value="' + Math.min(playheadTicks, view.timelineEndTicks) + '">' +
