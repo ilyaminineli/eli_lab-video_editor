@@ -34,7 +34,7 @@ Do not transplant pricing cards, testimonial layouts, marketing hero sections or
 3. **Program viewer:** composition preview is visually dominant; A/B mode compares the active realisation with a selected inactive realisation at the same project time.
 4. **Node overview:** communicate source-to-output relationships without implying an interactive node canvas before it exists.
 5. **Inspector:** show context-sensitive source or clip properties and only expose implemented actions.
-6. **Timeline:** persistent time ruler/playhead, track identity and selectable clips.
+6. **Timeline:** persistent time ruler/playhead, video-layer creation, top-to-bottom layer ordering, audio tracks and selectable clips.
 
 ## Interaction rules
 
@@ -49,6 +49,8 @@ Do not transplant pricing cards, testimonial layouts, marketing hero sections or
 
 The M1 visual pass adds a source-bin search, clearer import action, more explicit viewer/graph/inspector labels, an actionable empty viewer state, and a refined three-pane workstation layout. The M1 interaction pass adds a generated local sample session, drag-to-place from the source bin, same-track clip repositioning and a timeline playhead marker.
 
-M2.1 adds an active-realisation selector, a create-variation action and an A/B comparison mode. Creating a variation clones composition/graph/timeline identities while sharing source assets. Comparison is side-by-side and follows the shared project playhead. These controls operate on the canonical project model; cross-track moves, multi-layer compositing, a freeform node canvas and synchronized audio comparison remain out of scope.
+M2.1 adds an active-realisation selector, a create-variation action and an A/B comparison mode. Creating a variation clones composition/graph/timeline identities while sharing source assets. Comparison is side-by-side and follows the shared project playhead.
+
+M2.2 adds a **＋ VIDEO LAYER** timeline action and a play/pause transport. Video tracks are presented top-to-bottom while the project stores their compositing order bottom-to-top. The viewer composites active local image/video layers into a project-sized canvas; the same compositor is used independently for both sides of A/B comparison. Per-layer transform controls, a freeform node canvas and synchronized multitrack audio remain out of scope until their respective milestones.
 
 Future visual changes should be reviewed against the actual project model and interaction flow. Prefer one clear hierarchy over accumulating panels and decorative controls.
