@@ -14,7 +14,7 @@
 - [x] Review and approve M0 specification before M1.
 
 ## M1 — Application shell and first vertical slice
-**Status: standalone browser-native vertical slice implemented; direct-browser acceptance pending**
+**Status: complete · user-accepted**
 
 - [x] Standalone HTML/CSS/JavaScript application entry point; no hosted runtime.
 - [x] Remove React, TypeScript and Vite from the active application.
@@ -31,22 +31,28 @@
 - [x] Core tests run directly against the same JavaScript project core used by the browser.
 - [x] Drag-based timeline placement and same-track clip repositioning.
 - [x] Generated local sample session for immediate UI evaluation without importing personal media.
-- [ ] Direct-browser acceptance for import, scrub/preview, save/reopen and source relinking.
-- [ ] Verify storage behavior in each target browser under a `file://` origin.
+- [x] Direct-browser acceptance for the standalone local application confirmed by the user.
 
-**Exit:** open `index.html` directly, import a local clip, append it to the timeline, route its source node to the graph output, preview it at project time, save/reopen the project and relink missing sources. Automated model tests are in place; browser acceptance remains pending. The viewer resolves one active clip per track and is not a multi-layer compositor. The generated sample session is an evaluation aid, not a substitute for browser acceptance.
+**Exit:** user opens `index.html` directly and confirms the local editor works. Source media stays local; the project can be edited, saved/reopened and exported as JSON. The viewer resolves one active clip per track and is not a multi-layer compositor.
 
 ## M2 — Experimental composition
+**Status: in progress · M2.1 realisation branching implemented**
 
-- Typed graph nodes and graph editor.
-- Multiple visual layers and compositing.
-- Transform, crop, opacity and blend operations.
-- Direct manipulation in viewer.
-- Multiple realisations sharing source assets.
-- Side-by-side or rapid comparison.
-- Provenance and selective adoption of changes.
+- [x] Multiple editable realisations in one project, sharing the same source asset registry.
+- [x] Independent cloned composition, graph, track and clip identities per realisation.
+- [x] Switch between active realisations without overwriting inactive edits.
+- [x] Side-by-side A/B preview comparison at the same project playhead.
+- [x] Provenance records for creating, switching and renaming realisations.
+- [x] Project schema v1 → v2 migration for existing M1 projects.
+- [ ] Typed graph operations and an editable graph canvas.
+- [ ] Multiple visual layers and actual compositing in the viewer.
+- [ ] Transform, crop, opacity and blend operations.
+- [ ] Direct manipulation in the viewer.
+- [ ] Selective adoption of edits or nodes between realisations.
 
-**Exit:** produce and compare at least two materially different editable interpretations of the same source.
+**M2.1 exit:** create a variation from shared sources, make a different timeline edit, switch between the two, and compare them without losing either state. Core model coverage is in place; direct-browser acceptance of the realisation workflow remains to be completed.
+
+**M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
 ## M3 — Temporal and visual instruments
 
