@@ -445,6 +445,9 @@
     const composition = compositionOverride || project.composition;
     const assets = new Map(project.assets.map((asset) => [asset.id, asset]));
     const sourceNodes = new Map(composition.graph.nodes.filter((node) => node.type === "source").map((node) => [node.id, node]));
+    const videoLayerOrder = new Map(
+      composition.timeline.tracks.filter((track) => track.kind === "video").map((track, index) => [track.id, index])
+    );
     const resolveTrack = (trackKind) => {
       const evaluated = [];
       const connectedSourceIds = new Set(composition.graph.connections
@@ -468,7 +471,7 @@
         const sourceTimeTicks = active.sourceInTicks + Math.round(elapsed * rate.numerator / rate.denominator);
         if (sourceTimeTicks < active.sourceOutTicks) evaluated.push({
           clip: active, asset, sourceTimeTicks, trackId: track.id, trackName: track.name,
-          layerIndex: trackKind === "video" ? evaluated.length : undefined
+          layerIndex: trackKind === "video" ? videoLayerOrder.get(track.id) : undefined
         });
       }
       return evaluated;
