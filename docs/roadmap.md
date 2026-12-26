@@ -54,6 +54,9 @@
 - [ ] Direct manipulation in the viewer.
 - [x] Typed clip-local color-processing nodes with validated parameters, provenance and undo/redo.
 - [x] Graph evaluation exposes node operations to the Canvas2D compositor; realisation cloning remaps node ownership.
+- [x] Compact workspace panel navigation for media, viewer, graph and Inspector on tablet/mobile widths.
+- [x] Responsive timeline sizing, touch-sized clip/control targets and zoom controls that also drive drop-position mapping.
+- [x] Graph operation nodes are selectable and route directly to their owning clip in the Inspector.
 - [ ] Spatial node-canvas editing, explicit connection manipulation and multi-node parameter routing.
 - [ ] Selective adoption of edits or nodes between realisations.
 
@@ -63,7 +66,7 @@
 
 **M2.3 exit:** edit visual properties on one layer and see those properties apply in the program compositor; compare independent treatments across realisations; save/reopen without losing visual parameters. Model and runtime wiring tests are in place; browser acceptance using overlapping local image/video sources remains pending.
 
-**M2.4 slice:** the first typed color node is implemented as a real clip-local processing operation and reaches the preview compositor. The graph overview lists the operation nodes; spatial node placement and connection editing remain open for the next M2.4 increment.
+**M2.4 slice:** the first typed color node is implemented as a real clip-local processing operation and reaches the preview compositor. Graph operations are selectable and open their owning clip in the Inspector. A responsive four-panel navigation and zoom-aware timeline are now in place for compact viewports. Spatial node placement and connection editing remain open for the next M2.4 increment.
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
