@@ -27,7 +27,7 @@ function addSampleAsset(store, asset = sampleAsset()) {
 
 test("project starts with a valid shared graph and video/audio tracks", () => {
   const project = createProject();
-  assert.equal(project.schemaVersion, 1);
+  assert.equal(project.schemaVersion, 2);
   assert.equal(project.composition.timeline.tracks.length, 2);
   assert.equal(project.composition.graph.nodes[0].type, "output");
   assert.equal(validateGraph(project.composition.graph).valid, true);
@@ -194,4 +194,49 @@ test("composition evaluator respects typed video and audio output ports", () => 
     },
   };
   assert.equal(evaluateCompositionAtTime(wrongPort, 0).video.length, 0);
+});
+
+
+test("realisation branches share source assets but own independent composition identities and edits", () => {
+  const store = new ProjectStore(createProject());
+  const sourceNode = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const originalClip = createClip("asset_test", sourceNode.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip: originalClip, trackId: track.id });
+  const originalRealisationId = store.project.activeRealisationId;
+
+  store.dispatch({ type: "create-realisation", name: "CUT B" });
+  const branch = store.project;
+  const branchRealisationId = branch.activeRealisationId;
+  const branchClip = branch.composition.timeline.tracks.find((item) => item.kind === "video").clips[0];
+
+  assert.notEqual(branchRealisationId, originalRealisationId);
+  assert.equal(branch.assets[0].id, "asset_test");
+  assert.notEqual(branchClip.id, originalClip.id);
+  assert.notEqual(branchClip.sourceNodeId, originalClip.sourceNodeId);
+  assert.equal(branch.composition.graph.connections.length, 1);
+  assert.equal(validateGraph(branch.composition.graph).valid, true);
+
+  store.dispatch({ type: "move-clip", clipId: branchClip.id, startTicks: secondsToTicks(3) });
+  store.dispatch({ type: "switch-realisation", realisationId: originalRealisationId });
+  const originalAfterSwitch = store.project.composition.timeline.tracks.find((item) => item.kind === "video").clips[0];
+  assert.equal(originalAfterSwitch.startTicks, 0);
+
+  store.dispatch({ type: "switch-realisation", realisationId: branchRealisationId });
+  const branchAfterSwitch = store.project.composition.timeline.tracks.find((item) => item.kind === "video").clips[0];
+  assert.equal(branchAfterSwitch.startTicks, secondsToTicks(3));
+  assert.ok(store.project.provenance.some((record) => record.operationType === "create-realisation"));
+});
+
+test("schema v1 projects migrate to one initial realisation without changing composition identity", () => {
+  const current = createProject();
+  const legacy = { ...current, schemaVersion: 1 };
+  delete legacy.realisations;
+  delete legacy.activeRealisationId;
+  const parsed = parseProjectDocument(JSON.stringify(legacy));
+  assert.equal(parsed.schemaVersion, 2);
+  assert.equal(parsed.realisations.length, 1);
+  assert.equal(parsed.activeRealisationId, parsed.realisations[0].id);
+  assert.equal(parsed.composition.id, current.composition.id);
+  assert.equal(parsed.realisations[0].composition.id, current.composition.id);
 });
