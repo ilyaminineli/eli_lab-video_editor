@@ -48,6 +48,14 @@ The current M1 application is delivered as local static files: `index.html`, `st
 
 The browser shell owns DOM presentation and event wiring. The JavaScript project core owns the canonical project schema, commands, provenance, undo/redo, graph validation/evaluation, timebase and browser-local persistence. Media bytes remain in browser object URLs; only project metadata and local-file references are persisted.
 
+## Realisation model (M2.1)
+
+A project owns one immutable source asset registry and one or more editable realisations. Each realisation stores an independently identified composition snapshot (graph, tracks and clips). `project.composition` is the active realisation's composition view for the authoring shell; project commands synchronize that view back into the active realisation record. A switch changes the active ID and composition together.
+
+A new realisation clones composition, graph node/edge, track and clip identities while retaining asset IDs. This makes source material shared but edit state independent. A/B comparison evaluates the selected inactive realisation at the same project playhead; it does not create a second project or a duplicate media library.
+
+Schema version 2 adds the realisation registry and active-realisation pointer. Version 1 projects migrate into a single initial realisation without changing their composition or asset identities.
+
 ## Boundaries
 
 ### Project core
