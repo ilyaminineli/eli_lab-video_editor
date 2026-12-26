@@ -1,6 +1,6 @@
 # UI Direction — ELI LAB Video Editor
 
-Status: **M1 workstation visual pass established**
+Status: **M2.4 responsive workstation and procedural controls implemented; browser acceptance pending**
 
 ## Design intent
 
