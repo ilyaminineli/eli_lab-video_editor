@@ -1,0 +1,158 @@
+# Project Data Model
+
+Status: M0 conceptual contract. Concrete TypeScript interfaces and schema validation are implemented in M1.
+
+## Design rules
+
+1. Source assets are immutable references; edits create operations and references.
+2. Timeline and node graph are views over one composition model.
+3. Time is stored in integer ticks with a rational frame rate.
+4. Every entity has a stable ID.
+5. Multiple realisations share source assets but own independent edit states.
+6. Provenance links every derived output to its inputs and operation history.
+7. UI layout state is separated from render semantics.
+8. The document is versioned and migratable.
+
+## Top-level project
+
+```text
+Project
+  id
+  schemaVersion
+  metadata
+  settings
+    canvas: width, height, pixelAspectRatio
+    frameRate: numerator, denominator
+    timebase
+    color: workingSpace, transferFunction (future-ready)
+  assets[]
+  compositions[]
+  realisations[]
+  activeRealisationId
+  provenance[]
+  editorState
+```
+
+## Core entities
+
+### Asset
+
+Represents a local source or generated resource.
+
+- `id`
+- `kind`: video | audio | image | vector | text | generated
+- `displayName`
+- `sourceReference`: relative path, optional file handle metadata, or package reference
+- `availability`: available | missing | permission-required
+- `mediaMetadata`: duration, dimensions, frame rate, codecs, audio channels, sample rate
+- `fingerprint`: optional size/hash/metadata identity for relinking
+- `createdAt`
+
+Do not serialize ephemeral object URLs as durable asset references.
+
+### Composition
+
+A named composition with canvas/time settings and a graph output.
+
+- `id`
+- `name`
+- `settings`
+- `graph`
+- `timeline`
+- `outputNodeId`
+
+### Graph node
+
+- `id`
+- `type`
+- `version`
+- `parameters`
+- `inputs`
+- `outputs`
+- `temporalPolicy`
+- `provenance`
+
+Node definitions are registered by a versioned node type registry. Unknown node types must be preserved as opaque data where possible and reported, not silently discarded.
+
+### Timeline
+
+- `tracks[]`
+- `clips[]`
+- `keyframes[]`
+- `markers[]`
+- `playhead` (editor state, not necessarily semantic project data)
+
+A clip stores source/graph reference, project start, source in/out, playback rate, enabled state, compositing/audio properties and optional automation. Track ordering and clip overlap are explicit.
+
+### Realisation
+
+An independent interpretation of a composition.
+
+- `id`
+- `name`
+- `compositionId`
+- `parentRealisationId` (optional)
+- `graphState` / graph revision
+- `timelineState` / timeline revision
+- `creativeMode`
+- `visualFamily`
+- `constraints`
+- `createdAt`
+
+A realisation is not merely a rendered video file. It is an editable state that can be compared, branched and revised.
+
+### Provenance record
+
+- `id`
+- `operationId`
+- `inputEntityIds[]`
+- `outputEntityIds[]`
+- `operationType`
+- `parametersSnapshot`
+- `author`: user | system-assisted
+- `timestamp`
+- `parentRecordIds[]`
+
+## Time representation
+
+Store project time as integer ticks. Store frame rate as a rational pair (for example 30000/1001), and define a project timebase capable of representing frame and audio sample boundaries. Never use floating-point seconds as the canonical persisted edit coordinate.
+
+Keep these domains separate:
+- source media timestamp;
+- clip-local time;
+- composition/project time;
+- audio sample position;
+- frame index.
+
+All conversions must use explicit rounding policies.
+
+## Graph constraints
+
+- Typed ports and validated connections.
+- Stable node IDs and versioned node implementations.
+- No accidental cycles.
+- Explicit delay/feedback semantics if feedback is introduced.
+- Deterministic parameter serialization.
+- Cache keys include node version, parameters, upstream revisions and evaluation time.
+- A node failure must not corrupt the project document.
+
+## Persistence
+
+- Project document: versioned JSON.
+- Local metadata/index: IndexedDB.
+- Generated cache/proxies: OPFS where supported.
+- Source media: user-managed original files; never silently copied to a cloud.
+- Portable package: project JSON plus optional user-selected media inclusion and relative asset paths.
+- Reopen: resolve asset references, request permission or offer relinking.
+
+## Undo/redo
+
+All user-visible changes are commands with reversible effects or immutable before/after snapshots. Undo history is project-local during the editing session; durable history/provenance is a separate concept and should not cause unbounded document growth.
+
+## Migration policy
+
+- Every project has `schemaVersion`.
+- Migrations are sequential, deterministic and tested.
+- Preserve unknown optional fields where possible.
+- Back up the original project before destructive migration.
+- Never silently drop unsupported nodes, assets or provenance.
