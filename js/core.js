@@ -129,9 +129,21 @@
   function validateGraph(graph) {
     const errors = [];
     const nodeById = new Map();
+    const portTypes = (node, direction) => {
+      if (node.type === "source") return direction === "output" ? { media: node.mediaType === "audio" ? "audio" : "image" } : {};
+      if (node.type === "color-adjust") return direction === "input" ? { image: "image" } : { image: "image" };
+      if (node.type === "output") return direction === "input" ? { video: "video", audio: "audio" } : {};
+      return {};
+    };
     for (const node of graph.nodes) {
       if (nodeById.has(node.id)) errors.push("Duplicate node id: " + node.id);
       nodeById.set(node.id, node);
+      if (node.type === "color-adjust") {
+        const p = node.parameters || {};
+        for (const key of ["brightness", "contrast", "saturation", "hue"]) {
+          if (!Number.isFinite(p[key])) errors.push("Color node has an invalid " + key + " parameter: " + node.id);
+        }
+      }
     }
     const output = nodeById.get(graph.outputNodeId);
     if (!output || output.type !== "output") errors.push("Graph output node is missing or invalid.");
@@ -147,12 +159,24 @@
         errors.push("Connection references a missing node: " + edge.id);
         continue;
       }
-      if (source.type !== "source" || target.type !== "output") {
-        errors.push("Unsupported connection endpoints: " + edge.id);
+      const sourceType = portTypes(source, "output")[edge.from.portId];
+      const targetType = portTypes(target, "input")[edge.to.portId];
+      if (!sourceType || !targetType || sourceType !== targetType) {
+        errors.push("Connection port type mismatch: " + edge.id);
         continue;
       }
-      const expectedPort = source.mediaType === "audio" ? "audio" : "video";
-      if (edge.from.portId !== "media" || edge.to.portId !== expectedPort) errors.push("Connection port type mismatch: " + edge.id);
+      if (target.type === "output" && source.type !== "source" && source.type !== "color-adjust") {
+        errors.push("Unsupported output connection: " + edge.id);
+        continue;
+      }
+      if (source.type === "color-adjust" && target.type !== "color-adjust" && target.type !== "output") {
+        errors.push("Unsupported processing connection: " + edge.id);
+        continue;
+      }
+      if (source.type === "source" && target.type !== "color-adjust" && target.type !== "output") {
+        errors.push("Unsupported source connection: " + edge.id);
+        continue;
+      }
       const outgoing = adjacency.get(source.id) || [];
       outgoing.push(target.id);
       adjacency.set(source.id, outgoing);
@@ -217,7 +241,7 @@
       graph: {
         ...composition.graph,
         outputNodeId: nodeIds.get(composition.graph.outputNodeId),
-        nodes: composition.graph.nodes.map((node) => ({ ...node, id: nodeIds.get(node.id), position: { ...node.position } })),
+        nodes: composition.graph.nodes.map((node) => ({ ...node, id: nodeIds.get(node.id), clipId: node.clipId ? clipIds.get(node.clipId) || node.clipId : undefined, position: { ...node.position } })),
         connections: composition.graph.connections.map((edge) => ({
           ...edge,
           id: createId("edge"),
@@ -359,6 +383,76 @@
           throw new Error("Opposing crop edges must leave at least 1% of the source visible.");
         }
         return updateClip(project, command.clipId, (clip) => ({ ...clip, visual }), "set-clip-visual", patch);
+      }
+      case "add-color-operation": {
+        const clip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((item) => item.id === command.clipId);
+        if (!clip) throw new Error("Timeline clip does not exist.");
+        const asset = project.assets.find((item) => item.id === clip.assetId);
+        if (!asset || asset.kind === "audio") throw new Error("Color operations require a visual clip.");
+        const source = project.composition.graph.nodes.find((node) => node.id === clip.sourceNodeId);
+        if (!source || source.type !== "source") throw new Error("Clip source node is invalid.");
+        const existing = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === clip.id);
+        const node = {
+          id: createId("node"), type: "color-adjust", version: 1, clipId: clip.id,
+          name: "COLOR / " + String(existing.length + 1).padStart(2, "0"),
+          parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 },
+          position: { x: 300 + existing.length * 220, y: 180 + existing.length * 80 }
+        };
+        const previous = existing.at(-1);
+        const fromNodeId = previous ? previous.id : source.id;
+        const graph = {
+          ...project.composition.graph,
+          nodes: [...project.composition.graph.nodes, node],
+          connections: [...project.composition.graph.connections,
+            { id: createId("edge"), from: { nodeId: fromNodeId, portId: previous ? "image" : "media" }, to: { nodeId: node.id, portId: "image" } },
+            { id: createId("edge"), from: { nodeId: node.id, portId: "image" }, to: { nodeId: project.composition.graph.outputNodeId, portId: "video" } }
+          ]
+        };
+        const validation = validateGraph(graph);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        const record = makeProvenanceRecord(project, "add-color-operation", [clip.id, source.id], [node.id], { clipId: clip.id, nodeType: node.type });
+        return touch(project, {
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record]
+        });
+      }
+      case "set-node-parameters": {
+        const node = project.composition.graph.nodes.find((item) => item.id === command.nodeId);
+        if (!node || node.type !== "color-adjust") throw new Error("Editable color node does not exist.");
+        const patch = command.patch || {};
+        const allowed = new Set(["brightness", "contrast", "saturation", "hue"]);
+        const parameters = { ...(node.parameters || {}) };
+        for (const [key, value] of Object.entries(patch)) {
+          if (!allowed.has(key)) throw new Error("Unsupported color parameter: " + key);
+          if (!Number.isFinite(value)) throw new Error("Color parameters must be finite numbers.");
+          if (key === "hue" ? (value < -360 || value > 360) : (value < 0 || value > 4)) {
+            throw new Error("Color parameter is outside its supported range: " + key);
+          }
+          parameters[key] = value;
+        }
+        const graph = {
+          ...project.composition.graph,
+          nodes: project.composition.graph.nodes.map((item) => item.id === node.id ? { ...item, parameters } : item)
+        };
+        const record = makeProvenanceRecord(project, "set-node-parameters", [node.id], [node.id], patch);
+        return touch(project, {
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record]
+        });
+      }
+      case "remove-graph-node": {
+        const node = project.composition.graph.nodes.find((item) => item.id === command.nodeId);
+        if (!node || node.type !== "color-adjust") throw new Error("Removable processing node does not exist.");
+        const graph = {
+          ...project.composition.graph,
+          nodes: project.composition.graph.nodes.filter((item) => item.id !== node.id),
+          connections: project.composition.graph.connections.filter((edge) => edge.from.nodeId !== node.id && edge.to.nodeId !== node.id)
+        };
+        const record = makeProvenanceRecord(project, "remove-graph-node", [node.id], [node.clipId], { nodeType: node.type });
+        return touch(project, {
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record]
+        });
       }
       case "move-clip": {
         if (!Number.isSafeInteger(command.startTicks) || command.startTicks < 0) throw new Error("Clip start must be a non-negative integer tick value.");
@@ -528,7 +622,9 @@
         if (sourceTimeTicks < active.sourceOutTicks) evaluated.push({
           clip: active, asset, sourceTimeTicks, trackId: track.id, trackName: track.name,
           layerIndex: trackKind === "video" ? videoLayerOrder.get(track.id) : undefined,
-          visual: normalizeClipVisual(active.visual)
+          visual: normalizeClipVisual(active.visual),
+          operations: composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === active.id)
+            .map((node) => ({ id: node.id, type: node.type, parameters: { ...node.parameters } }))
         });
       }
       return evaluated;
