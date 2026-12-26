@@ -428,6 +428,15 @@ test("typed color operation nodes attach to a clip and validate as a source-to-o
   assert.equal(validateGraph(graph).valid, true);
   assert.ok(graph.connections.some((edge) => edge.from.nodeId === source.id && edge.to.nodeId === node.id));
   assert.ok(graph.connections.some((edge) => edge.from.nodeId === node.id && edge.to.nodeId === graph.outputNodeId));
+
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  const operations = store.project.composition.graph.nodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id);
+  const second = operations[1];
+  assert.equal(second.position.x, node.position.x + 240);
+  assert.equal(second.position.y, node.position.y);
+  const output = store.project.composition.graph.nodes.find((item) => item.id === graph.outputNodeId);
+  assert.ok(output.position.x >= second.position.x + 240);
+  assert.ok(validateGraph(store.project.composition.graph).valid);
 });
 
 test("composition evaluation exposes clip-local graph operations to the compositor", () => {
