@@ -41,7 +41,7 @@ Read `docs/M2.4-implementation-notes.md`, `docs/architecture.md`, `docs/roadmap.
 ## Verification and acceptance
 
 - `npm test` runs the project model and standalone runtime tests; `npm run check` checks the classic scripts.
-- Current latest CI run at the time of this update: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/51960653876 (30 tests passed). A later code change must be verified by its own run.
+- Latest verified CI run for this implementation slice: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/51960941854 (standalone script check passed; 30 tests passed, 0 failed). A later code change must be verified by its own run.
 - Browser acceptance with real imported local media, compact touch layouts and pointer/touch graph gestures remains outstanding. Do not claim it is complete based only on Node tests or CI.
 
 ## Session start checklist
