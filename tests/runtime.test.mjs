@@ -27,5 +27,11 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(core.includes("case \"set-clip-visual\""));
   assert.ok(app.includes("hasVisualTimeline"));
   assert.ok(app.includes("function togglePlayback"));
+  assert.ok(app.includes("data-action=\"set-workspace-panel\""));
+  assert.ok(app.includes("data-action=\"zoom-in\""));
+  assert.ok(app.includes("timelineZoom"));
+  assert.ok(css.includes("@media(max-width:900px)"));
+  assert.ok(css.includes(".workspace-tabs"));
+  assert.ok(css.includes("[data-active-panel=\"inspector\"]"));
   assert.doesNotMatch(app, /from\s+["']react|createRoot\(|React\.createElement/);
 });
