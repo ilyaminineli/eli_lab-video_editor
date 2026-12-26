@@ -131,3 +131,8 @@ WebCodecs, WebGPU, OPFS and File System Access are capability-enhancing APIs, no
 - [MDN — VideoEncoder compatibility](https://developer.mozilla.org/en-US/docs/Web/API/VideoEncoder)
 
 WebCodecs provides codec primitives, not a complete media-container demux/mux system. That boundary must remain explicit.
+
+
+### Responsive workstation behavior
+
+The application shell keeps one canonical project state while compact layouts switch the visible authoring panel. The panel switcher changes only presentation; media, viewer, graph, Inspector and timeline remain adapters over the same project. Timeline zoom is a view parameter shared by ruler spacing, clip geometry and pointer-to-time conversion, so responsive changes do not alter project timing. The compact layout keeps the timeline persistent and uses progressive disclosure for source bin, graph and Inspector access.
