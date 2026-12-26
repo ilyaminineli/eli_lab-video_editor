@@ -48,6 +48,14 @@ The current M1 application is delivered as local static files: `index.html`, `st
 
 The browser shell owns DOM presentation and event wiring. The JavaScript project core owns the canonical project schema, commands, provenance, undo/redo, graph validation/evaluation, timebase and browser-local persistence. Media bytes remain in browser object URLs; only project metadata and local-file references are persisted.
 
+### M2.2 — Multi-layer composition
+
+Video tracks are stored in bottom-to-top order in the composition timeline. The evaluator returns one active visual clip per video track at a project time, preserving that stable track order and the original track index. The timeline presents the stack in reverse vertical order so the uppermost visual layer appears first.
+
+The program viewer uses a Canvas2D compositor for timeline output. It draws image and video sources into the project canvas in evaluator order, fitting each source into the project frame. Source video elements remain browser-managed local object URLs and are cached per timeline clip and preview surface; they are not persisted as project data. The playhead clock drives video seeking and playback-rate mapping. In A/B mode, the active and comparison realisations are evaluated independently at the same project time and drawn to separate canvases.
+
+Audio preview remains outside this compositor. This slice does not claim synchronized multi-track audio mixing; that remains M5.
+
 ## Realisation model (M2.1)
 
 A project owns one immutable source asset registry and one or more editable realisations. Each realisation stores an independently identified composition snapshot (graph, tracks and clips). `project.composition` is the active realisation's composition view for the authoring shell; project commands synchronize that view back into the active realisation record. A switch changes the active ID and composition together.
