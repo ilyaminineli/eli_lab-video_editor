@@ -83,6 +83,8 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 
 - Viewer direct-manipulation handles for clip transforms with snapping, guides, keyboard precision and command-based undo grouping.
 - Frame-accurate time model with explicit source, clip and composition time domains.
+- Versioned automation target registry with explicit owner, value type, units, ranges and permitted time domains.
+- Automation lanes for transform, opacity, effect and text parameters, initially using project/clip tick domains and hold/linear interpolation.
 - Keyframe tracks for transform, opacity, effect and text parameters.
 - Interpolation modes, easing curves and editable motion paths.
 - Freeze, repeat, reverse, speed changes and time remapping.
