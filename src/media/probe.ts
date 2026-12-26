@@ -56,11 +56,13 @@ function probeAV(url: string, kind: "video" | "audio", mimeType: string): Promis
     const media = kind === "video" ? document.createElement("video") : new Audio();
     media.preload = "metadata";
     media.onloadedmetadata = () => {
-      const duration = Number.isFinite(media.duration) ? secondsToTicks(media.duration) : secondsToTicks(10);
+      const durationTicks = Number.isFinite(media.duration) && media.duration >= 0
+        ? Math.max(secondsToTicks(media.duration), 1)
+        : undefined;
       const video = media instanceof HTMLVideoElement ? media : undefined;
       resolve({
         mimeType,
-        durationTicks: Math.max(duration, 1),
+        ...(durationTicks === undefined ? {} : { durationTicks }),
         ...(video ? { width: video.videoWidth, height: video.videoHeight } : {}),
       });
       media.removeAttribute("src");
