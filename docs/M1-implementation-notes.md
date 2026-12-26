@@ -1,6 +1,6 @@
 # M1 — Implementation Notes
 
-Status: **In progress — first executable slice committed**
+Status: **In progress — first executable slice committed; CI build verified**
 
 ## Delivered in this slice
 
@@ -33,26 +33,25 @@ Status: **In progress — first executable slice committed**
 
 - Import creates a source asset and source node connected to the shared composition output.
 - A source can be appended to its corresponding video/audio track.
-- Existing clip end can be trimmed in the inspector.
+- Inspector controls can move a selected clip by one-second increments and trim its end by one-second increments.
 - Graph and timeline both refer to the same asset and source-node IDs.
 
 ## Deliberate M1 limits
 
-The current viewer displays a selected source file. It does **not** yet evaluate and play a timeline-time composition through the graph. The graph is currently a readable source-to-output overview, not a fully interactive node canvas. Timeline clips can be appended and trimmed, but there is no drag placement, ripple editing, waveform, compositing, or playback transport. These gaps are why M1 remains in progress.
+The current viewer displays a selected source file. It does **not** yet evaluate and play a timeline-time composition through the graph. The graph is currently a readable source-to-output overview, not a fully interactive node canvas. Timeline clips can be appended and adjusted with inspector controls, but there is no drag-based placement, ripple editing, waveform, compositing, or playback transport. These gaps are why M1 remains in progress.
 
 No render/export controls are presented as working features. WebCodecs, muxing, WebGPU, proxy generation and media packaging remain out of scope until their capability and resource behavior is tested.
 
 ## Verification performed
 
-- tsc -p tsconfig.core.test.json — passed locally.
-- node --test tests/*.test.mjs — 9 tests passed.
-- Application source was type-checked against temporary React type stubs because package installation could not reach the npm registry in this environment. This does not replace a real dependency-resolved Vite build.
-- GitHub Actions is configured to install the declared dependencies, run the core tests and run the Vite production build on push/PR.
+- GitHub Actions run #20 on commit `8dc5f765857bb03665d0c9342361055f44d26bd8`: **passed**.
+- `npm test`: TypeScript compilation for the core and all 9 Node tests passed.
+- `npm run build`: full application TypeScript check and Vite production build passed with dependencies installed in CI.
+- The local container could not complete `npm install` because registry access timed out; the dependency-resolved CI build is the authoritative full-build verification.
 
 ## Immediate follow-up
 
-1. Resolve real dependency installation and obtain a green production build.
-2. Add a composition-time preview controller so the viewer evaluates the active timeline clip at project time.
-3. Add explicit clip placement/move controls and track-level selection.
-4. Add persistence/relink integration tests in a browser-capable environment.
-5. Only then mark the M1 vertical-slice exit criteria complete.
+1. Add a composition-time preview controller so the viewer evaluates the active timeline clip at project time.
+2. Implement a graph editing surface and connect it to the same canonical composition model.
+3. Add drag-based clip placement and browser persistence/relink integration tests.
+4. Only then mark the M1 vertical-slice exit criteria complete.
