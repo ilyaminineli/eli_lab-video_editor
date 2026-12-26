@@ -12,7 +12,8 @@
     ProjectStore, ProjectRepository, createProject, createId, createClip,
     appendStartTicks, secondsToTicks, ticksToSeconds, frameDurationTicks,
     formatTimecode, evaluateCompositionAtTime, validateGraph,
-    normalizeProjectForReopen, parseProjectDocument
+    normalizeProjectForReopen, parseProjectDocument,
+    normalizeClipVisual, DEFAULT_CLIP_VISUAL, CLIP_BLEND_MODES, CLIP_FIT_MODES
   } = Core;
 
   const repository = new ProjectRepository();
@@ -240,16 +241,55 @@
       '<div class="graph-foot">SHARED PROJECT MODEL · ' + view.validation.errors.length + ' VALIDATION ERRORS</div></section>';
   }
 
+  function visualNumber(label, field, value, step, min, max, displayMultiplier) {
+    const shown = displayMultiplier ? value * displayMultiplier : value;
+    return '<label class="visual-control"><span>' + label + '</span><input type="number" data-visual-field="' +
+      field + '" data-display-multiplier="' + (displayMultiplier || 1) + '" step="' + step + '" min="' + min +
+      '" max="' + max + '" value="' + Number(shown.toFixed(3)) + '"></label>';
+  }
+
+  function visualSelect(label, field, value, options) {
+    return '<label class="visual-control visual-select"><span>' + label + '</span><select data-visual-field="' + field + '">' +
+      options.map((option) => '<option value="' + esc(option.value) + '" ' + (option.value === value ? "selected" : "") +
+        '>' + esc(option.label) + '</option>').join("") + '</select></label>';
+  }
+
+  function renderVisualInspector(clip) {
+    const visual = normalizeClipVisual(clip.visual);
+    const fitOptions = CLIP_FIT_MODES.map((value) => ({ value, label: value.toUpperCase() }));
+    const blendOptions = CLIP_BLEND_MODES.map((value) => ({ value, label: value.replace(/-/g, " ").toUpperCase() }));
+    return '<details class="visual-editor" open><summary>VISUAL PARAMETERS</summary>' +
+      '<div class="visual-grid">' +
+      visualNumber("X / PX", "x", visual.x, 1, -100000, 100000) +
+      visualNumber("Y / PX", "y", visual.y, 1, -100000, 100000) +
+      visualNumber("SCALE X / %", "scaleX", visual.scaleX, 1, 0.1, 10000, 100) +
+      visualNumber("SCALE Y / %", "scaleY", visual.scaleY, 1, 0.1, 10000, 100) +
+      visualNumber("ROTATION / °", "rotation", visual.rotation, 1, -36000, 36000) +
+      visualNumber("OPACITY / %", "opacity", visual.opacity, 1, 0, 100, 100) +
+      '</div><div class="visual-grid visual-modes">' +
+      visualSelect("FIT", "fitMode", visual.fitMode, fitOptions) +
+      visualSelect("BLEND", "blendMode", visual.blendMode, blendOptions) +
+      '</div><details class="crop-editor"><summary>CROP BOUNDS</summary><div class="visual-grid">' +
+      visualNumber("LEFT / %", "cropLeft", visual.cropLeft, 1, 0, 95, 100) +
+      visualNumber("TOP / %", "cropTop", visual.cropTop, 1, 0, 95, 100) +
+      visualNumber("RIGHT / %", "cropRight", visual.cropRight, 1, 0, 95, 100) +
+      visualNumber("BOTTOM / %", "cropBottom", visual.cropBottom, 1, 0, 95, 100) +
+      '</div><small class="visual-hint">Crop values are relative to the source bounds. Leave at least 1% visible on each axis.</small></details>' +
+      '<button class="reset-visual" data-action="reset-visual">RESET VISUAL PARAMETERS</button></details>';
+  }
+
   function renderInspector(view) {
     if (view.activeClip) {
       const clip = view.activeClip;
       const asset = project.assets.find((item) => item.id === clip.assetId);
+      const visualEditor = asset && asset.kind !== "audio" ? renderVisualInspector(clip) : "";
       return '<div class="inspect"><small>TIMELINE CLIP / EDITABLE</small><h2>' + esc(asset ? asset.displayName : "Unknown source") + '</h2>' +
         prop("START", ticksToSeconds(clip.startTicks).toFixed(2) + " s") +
         prop("DURATION", ticksToSeconds(clip.durationTicks).toFixed(2) + " s") +
         prop("SOURCE IN", ticksToSeconds(clip.sourceInTicks).toFixed(2) + " s") +
         '<div class="edit-row"><span>MOVE</span><button data-action="move" data-delta="-1">−1s</button><button data-action="move" data-delta="1">＋1s</button></div>' +
-        '<div class="edit-row"><span>TRIM END</span><button data-action="trim" data-delta="-1">−1s</button><button data-action="trim" data-delta="1">＋1s</button></div></div>';
+        '<div class="edit-row"><span>TRIM END</span><button data-action="trim" data-delta="-1">−1s</button><button data-action="trim" data-delta="1">＋1s</button></div>' +
+        visualEditor + '</div>';
     }
     if (view.activeAsset) {
       const asset = view.activeAsset;
@@ -431,10 +471,43 @@
         sourceHeight = element.naturalHeight;
       }
       if (sourceWidth <= 0 || sourceHeight <= 0) continue;
-      const scale = Math.min(width / sourceWidth, height / sourceHeight);
-      const drawWidth = sourceWidth * scale;
-      const drawHeight = sourceHeight * scale;
-      context.drawImage(element, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+      const visual = layer.visual || normalizeClipVisual(layer.clip.visual);
+      const sourceX = sourceWidth * visual.cropLeft;
+      const sourceY = sourceHeight * visual.cropTop;
+      const croppedWidth = sourceWidth * (1 - visual.cropLeft - visual.cropRight);
+      const croppedHeight = sourceHeight * (1 - visual.cropTop - visual.cropBottom);
+      if (croppedWidth <= 0 || croppedHeight <= 0) continue;
+
+      let drawWidth;
+      let drawHeight;
+      if (visual.fitMode === "stretch") {
+        drawWidth = width;
+        drawHeight = height;
+      } else if (visual.fitMode === "native") {
+        drawWidth = croppedWidth;
+        drawHeight = croppedHeight;
+      } else {
+        const fitScale = visual.fitMode === "cover"
+          ? Math.max(width / croppedWidth, height / croppedHeight)
+          : Math.min(width / croppedWidth, height / croppedHeight);
+        drawWidth = croppedWidth * fitScale;
+        drawHeight = croppedHeight * fitScale;
+      }
+
+      context.save();
+      context.globalAlpha = visual.opacity;
+      try { context.globalCompositeOperation = visual.blendMode; } catch (_) {
+        context.globalCompositeOperation = "source-over";
+      }
+      context.translate(width / 2 + visual.x, height / 2 + visual.y);
+      context.rotate(visual.rotation * Math.PI / 180);
+      context.scale(visual.scaleX, visual.scaleY);
+      context.drawImage(
+        element,
+        sourceX, sourceY, croppedWidth, croppedHeight,
+        -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight
+      );
+      context.restore();
     }
   }
 
@@ -890,6 +963,16 @@
       }
     }
     else if (action === "toggle-playback") togglePlayback();
+    else if (action === "reset-visual") {
+      if (activeClipId) {
+        try {
+          store.dispatch({ type: "set-clip-visual", clipId: activeClipId, patch: { ...DEFAULT_CLIP_VISUAL } });
+          setMessage("VISUAL PARAMETERS RESET");
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : "RESET FAILED");
+        }
+      }
+    }
     else if (action === "start") {
       playheadTicks = 0;
       if (isPlaying) {
@@ -935,6 +1018,17 @@
     } else if (target.id === "compare-realisation-select") {
       compareRealisationId = target.value;
       render();
+    } else if (target.dataset.visualField && activeClipId) {
+      const field = target.dataset.visualField;
+      const multiplier = Number(target.dataset.displayMultiplier || 1);
+      const value = target instanceof HTMLSelectElement ? target.value : Number(target.value) / multiplier;
+      try {
+        store.dispatch({ type: "set-clip-visual", clipId: activeClipId, patch: { [field]: value } });
+        setMessage("VISUAL PARAMETER UPDATED · " + field.toUpperCase());
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "VISUAL UPDATE FAILED");
+        render();
+      }
     } else if (target.id === "playhead") {
       playheadTicks = Number(target.value);
       if (isPlaying) {
