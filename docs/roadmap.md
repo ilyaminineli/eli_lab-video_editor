@@ -14,7 +14,7 @@
 - [x] Review and approve M0 specification before M1.
 
 ## M1 — Application shell and first vertical slice
-**Status: in progress — first executable slice committed; CI green**
+**Status: core vertical slice implemented; browser acceptance pending**
 
 - [x] TypeScript/Vite/React application scaffold and desktop workspace.
 - [x] Framework-independent project core, commands, transactions and undo/redo.
@@ -23,15 +23,17 @@
 - [x] One composition output and source nodes with typed source connections.
 - [x] Basic video/audio timeline tracks, append placement and clip-end trimming.
 - [x] Inspector controls for moving and trimming selected clips.
-- [x] Local source preview and media library.
+- [x] Local media preview and media library.
+- [x] Project-time composition evaluator connected to timeline and graph source routes.
+- [x] Timeline playhead scrubber and native media playback time synchronization.
 - [x] IndexedDB project metadata persistence and JSON project interchange.
 - [x] Missing-source relinking while preserving source/clip/node identity.
-- [x] Core tests for time math, graph validation, commands and project reopen behavior.
-- [x] Dependency-resolved TypeScript check and Vite production build confirmed green in GitHub Actions run #20.
-- [ ] Composition-time preview evaluated from timeline + graph (viewer currently previews a selected source).
-- [ ] Drag-based clip placement and browser persistence/relink integration test.
+- [x] Core tests for time math, graph validation, command history, project reopen and composition-time evaluation.
+- [x] Dependency-resolved TypeScript check and Vite production build confirmed green in GitHub Actions run #27.
+- [ ] Browser end-to-end test for import, scrub/preview, save/reopen and source relinking.
+- [ ] Drag-based timeline placement.
 
-**Exit:** import a local clip, place it on the timeline, connect it through the graph, preview the composition at project time, save, reopen and retain the edit. The current slice does not yet meet this exit criterion.
+**Exit:** the first vertical-slice interaction is implemented: import a local clip, append it to the timeline, route its source node to the graph output, preview it at project time, save and reopen the project. Automated browser acceptance remains pending; the viewer currently resolves one active clip per track and is not a multi-layer compositor.
 
 ## M2 — Experimental composition
 
