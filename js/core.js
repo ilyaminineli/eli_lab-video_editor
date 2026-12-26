@@ -330,6 +330,36 @@
           provenance: [...project.provenance, record]
         });
       }
+      case "set-clip-visual": {
+        const patch = command.patch || {};
+        const allowed = new Set([
+          "x", "y", "scaleX", "scaleY", "rotation", "opacity",
+          "cropLeft", "cropTop", "cropRight", "cropBottom", "fitMode", "blendMode"
+        ]);
+        const visual = normalizeClipVisual(
+          project.composition.timeline.tracks.flatMap((track) => track.clips).find((clip) => clip.id === command.clipId)?.visual
+        );
+        for (const [key, value] of Object.entries(patch)) {
+          if (!allowed.has(key)) throw new Error("Unsupported visual parameter: " + key);
+          if (["fitMode", "blendMode"].includes(key)) {
+            if (typeof value !== "string") throw new Error("Visual mode must be a string.");
+            if (key === "fitMode" && !CLIP_FIT_MODES.includes(value)) throw new Error("Unsupported fit mode: " + value);
+            if (key === "blendMode" && !CLIP_BLEND_MODES.includes(value)) throw new Error("Unsupported blend mode: " + value);
+          } else {
+            if (!Number.isFinite(value)) throw new Error("Visual parameters must be finite numbers.");
+            if ((key === "scaleX" || key === "scaleY") && (value < 0.001 || value > 100)) throw new Error("Scale must be between 0.1% and 10000%.");
+            if (key === "opacity" && (value < 0 || value > 1)) throw new Error("Opacity must be between 0 and 1.");
+            if (key.startsWith("crop") && (value < 0 || value > 0.95)) throw new Error("Crop values must be between 0 and 0.95.");
+            if ((key === "x" || key === "y") && (value < -100000 || value > 100000)) throw new Error("Position is outside the supported canvas range.");
+            if (key === "rotation" && Math.abs(value) > 36000) throw new Error("Rotation is outside the supported range.");
+          }
+          visual[key] = value;
+        }
+        if (visual.cropLeft + visual.cropRight >= 0.99 || visual.cropTop + visual.cropBottom >= 0.99) {
+          throw new Error("Opposing crop edges must leave at least 1% of the source visible.");
+        }
+        return updateClip(project, command.clipId, (clip) => ({ ...clip, visual }), "set-clip-visual", patch);
+      }
       case "move-clip": {
         if (!Number.isSafeInteger(command.startTicks) || command.startTicks < 0) throw new Error("Clip start must be a non-negative integer tick value.");
         return updateClip(project, command.clipId, (clip) => ({ ...clip, startTicks: command.startTicks }), "move-clip", { startTicks: command.startTicks });
@@ -429,10 +459,36 @@
     emit() { for (const listener of this.listeners) listener(this.current); }
   }
 
+  const DEFAULT_CLIP_VISUAL = Object.freeze({
+    x: 0, y: 0,
+    scaleX: 1, scaleY: 1,
+    rotation: 0,
+    opacity: 1,
+    cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0,
+    fitMode: "contain",
+    blendMode: "source-over"
+  });
+
+  const CLIP_BLEND_MODES = Object.freeze([
+    "source-over", "multiply", "screen", "overlay", "darken", "lighten",
+    "color-dodge", "color-burn", "hard-light", "soft-light", "difference",
+    "exclusion", "hue", "saturation", "color", "luminosity"
+  ]);
+
+  const CLIP_FIT_MODES = Object.freeze(["contain", "cover", "stretch", "native"]);
+
+  function normalizeClipVisual(visual) {
+    const value = { ...DEFAULT_CLIP_VISUAL, ...(visual || {}) };
+    if (value.blendMode && !CLIP_BLEND_MODES.includes(value.blendMode)) value.blendMode = "source-over";
+    if (value.fitMode && !CLIP_FIT_MODES.includes(value.fitMode)) value.fitMode = "contain";
+    return value;
+  }
+
   function createClip(assetId, sourceNodeId, startTicks, durationTicks) {
     return {
       id: createId("clip"), assetId, sourceNodeId, startTicks, durationTicks,
-      sourceInTicks: 0, sourceOutTicks: durationTicks, playbackRate: { numerator: 1, denominator: 1 }
+      sourceInTicks: 0, sourceOutTicks: durationTicks, playbackRate: { numerator: 1, denominator: 1 },
+      visual: { ...DEFAULT_CLIP_VISUAL }
     };
   }
 
@@ -471,7 +527,8 @@
         const sourceTimeTicks = active.sourceInTicks + Math.round(elapsed * rate.numerator / rate.denominator);
         if (sourceTimeTicks < active.sourceOutTicks) evaluated.push({
           clip: active, asset, sourceTimeTicks, trackId: track.id, trackName: track.name,
-          layerIndex: trackKind === "video" ? videoLayerOrder.get(track.id) : undefined
+          layerIndex: trackKind === "video" ? videoLayerOrder.get(track.id) : undefined,
+          visual: normalizeClipVisual(active.visual)
         });
       }
       return evaluated;
@@ -569,7 +626,8 @@
     PROJECT_SCHEMA_VERSION, TICKS_PER_SECOND, createId, secondsToTicks, ticksToSeconds,
     frameDurationTicks, formatTimecode, createProject, normalizeProjectForReopen,
     parseProjectDocument, validateGraph, createSourceConnection, reduceProject,
-    ProjectStore, createClip, appendStartTicks, evaluateCompositionAtTime, ProjectRepository
+    ProjectStore, createClip, appendStartTicks, evaluateCompositionAtTime, ProjectRepository,
+    DEFAULT_CLIP_VISUAL, CLIP_BLEND_MODES, CLIP_FIT_MODES, normalizeClipVisual
   };
   root.ELIEditorCore = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
