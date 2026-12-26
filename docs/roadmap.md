@@ -28,8 +28,8 @@
 - [x] Timeline playhead scrubber and native media playback time synchronization.
 - [x] IndexedDB project metadata persistence and JSON project interchange.
 - [x] Missing-source relinking while preserving source/clip/node identity.
-- [x] Core tests for time math, graph validation, command history, project reopen and composition-time evaluation.
-- [x] Dependency-resolved TypeScript check and Vite production build confirmed green in GitHub Actions run #27.
+- [x] Core tests for time math, graph validation, command history, project reopen, composition-time evaluation and typed output-port routing.
+- [x] Dependency-resolved TypeScript check and Vite production build confirmed green in GitHub Actions run #33.
 - [ ] Browser end-to-end test for import, scrub/preview, save/reopen and source relinking.
 - [ ] Drag-based timeline placement.
 
