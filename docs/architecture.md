@@ -56,6 +56,10 @@ The program viewer uses a Canvas2D compositor for timeline output. It draws imag
 
 Audio preview remains outside this compositor. This slice does not claim synchronized multi-track audio mixing; that remains M5.
 
+### M2.3 — Per-clip visual parameters
+
+Visual treatments are stored on the clip instance, not on the shared source asset. The command layer validates position, scale, rotation, normalized crop, opacity, fit mode and blend mode, then records the edit in provenance. Canvas2D applies crop → fit → position → rotation → scale → opacity/blend in a saved drawing context. A/B comparison evaluates the same clip-level visual schema independently for each realisation. Existing schema-v2 clips without a visual object receive neutral defaults at evaluation time.
+
 ## Realisation model (M2.1)
 
 A project owns one immutable source asset registry and one or more editable realisations. Each realisation stores an independently identified composition snapshot (graph, tracks and clips). `project.composition` is the active realisation's composition view for the authoring shell; project commands synchronize that view back into the active realisation record. A switch changes the active ID and composition together.
