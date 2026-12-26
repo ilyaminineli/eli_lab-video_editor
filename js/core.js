@@ -363,26 +363,61 @@
       }
       return this.databasePromise;
     }
+    readLocalProjects() {
+      try {
+        const raw = root.localStorage.getItem("eli-lab-video-editor:projects");
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        throw new Error("Local browser storage is unavailable. Use EXPORT JSON to keep a portable project copy.");
+      }
+    }
+    writeLocalProjects(projects) {
+      try {
+        root.localStorage.setItem("eli-lab-video-editor:projects", JSON.stringify(projects));
+      } catch (_) {
+        throw new Error("Browser storage is unavailable or full. Use EXPORT JSON to keep a portable project copy.");
+      }
+    }
     async save(project) {
-      const database = await this.openDatabase();
-      const transaction = database.transaction("projects", "readwrite");
-      transaction.objectStore("projects").put(project);
-      await new Promise((resolve, reject) => {
-        transaction.oncomplete = resolve;
-        transaction.onerror = () => reject(transaction.error || new Error("Could not save the project."));
-        transaction.onabort = () => reject(transaction.error || new Error("Project save was cancelled."));
-      });
+      try {
+        const database = await this.openDatabase();
+        const transaction = database.transaction("projects", "readwrite");
+        transaction.objectStore("projects").put(project);
+        await new Promise((resolve, reject) => {
+          transaction.oncomplete = resolve;
+          transaction.onerror = () => reject(transaction.error || new Error("Could not save the project."));
+          transaction.onabort = () => reject(transaction.error || new Error("Project save was cancelled."));
+        });
+      } catch (_) {
+        const projects = this.readLocalProjects();
+        const index = projects.findIndex((item) => item.id === project.id);
+        if (index < 0) projects.push(project);
+        else projects[index] = project;
+        this.writeLocalProjects(projects);
+      }
     }
     async get(id) {
-      const database = await this.openDatabase();
-      const transaction = database.transaction("projects", "readonly");
-      return requestResult(transaction.objectStore("projects").get(id));
+      try {
+        const database = await this.openDatabase();
+        const transaction = database.transaction("projects", "readonly");
+        const result = await requestResult(transaction.objectStore("projects").get(id));
+        if (result) return result;
+      } catch (_) {}
+      return this.readLocalProjects().find((item) => item.id === id);
     }
     async list() {
-      const database = await this.openDatabase();
-      const transaction = database.transaction("projects", "readonly");
-      const projects = await requestResult(transaction.objectStore("projects").getAll());
-      return projects.map(({ id, name, updatedAt }) => ({ id, name, updatedAt })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      try {
+        const database = await this.openDatabase();
+        const transaction = database.transaction("projects", "readonly");
+        const projects = await requestResult(transaction.objectStore("projects").getAll());
+        if (projects.length) {
+          return projects.map(({ id, name, updatedAt }) => ({ id, name, updatedAt })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        }
+      } catch (_) {}
+      return this.readLocalProjects()
+        .map(({ id, name, updatedAt }) => ({ id, name, updatedAt }))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     }
   }
 
