@@ -306,3 +306,30 @@ test("composition evaluator returns simultaneous video layers in bottom-to-top t
   assert.deepEqual(result.video.map((layer) => layer.trackId), [bottomTrack.id, topTrack.id]);
   assert.equal(validateGraph(store.project.composition.graph).valid, true);
 });
+
+
+test("video evaluator preserves a track's layer index when lower layers are inactive", () => {
+  const store = new ProjectStore(createProject());
+  const bottomAsset = sampleAsset("asset_lower", "video");
+  const topAsset = sampleAsset("asset_upper", "video");
+  const bottomNode = addSampleAsset(store, bottomAsset);
+  const bottomTrack = store.project.composition.timeline.tracks.find((track) => track.kind === "video");
+  store.dispatch({
+    type: "add-clip",
+    clip: createClip(bottomAsset.id, bottomNode.id, secondsToTicks(5), secondsToTicks(4)),
+    trackId: bottomTrack.id
+  });
+  store.dispatch({ type: "add-video-track" });
+  const topTrack = store.project.composition.timeline.tracks.find((track) => track.id !== bottomTrack.id && track.kind === "video");
+  const topNode = addSampleAsset(store, topAsset);
+  store.dispatch({
+    type: "add-clip",
+    clip: createClip(topAsset.id, topNode.id, 0, secondsToTicks(8)),
+    trackId: topTrack.id
+  });
+
+  const result = evaluateCompositionAtTime(store.project, secondsToTicks(2));
+  assert.equal(result.video.length, 1);
+  assert.equal(result.video[0].trackId, topTrack.id);
+  assert.equal(result.video[0].layerIndex, 1);
+});
