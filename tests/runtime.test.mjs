@@ -18,6 +18,6 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   ]);
   assert.ok(css.includes(".shell"));
   assert.ok(core.includes("class ProjectStore"));
-  assert.ok(app.includes("function render()"));
+  assert.match(app, /function render\\(/);
   assert.doesNotMatch(app, /from\s+["']react|createRoot\(|React\.createElement/);
 });
