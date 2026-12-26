@@ -68,6 +68,12 @@ Experimental tools must not make the application unpredictable or inaccessible.
 
 **Product behavior:** provide keyboard access, undo/redo, visible selection, reduced-motion support for the interface, adjustable preview quality and clear operation feedback.
 
+## 11. Automation is a proposal, not authorship
+
+A generator may offer structure, sequencing or processing, but it does not know what the artist intended.
+
+**Product behavior:** generated cuts and effects remain ordinary editable clip/node instances. A generation run exposes its source set, recipe/version, seed and constraints. The default Auto Montage path creates a separate realisation so the current edit remains intact. The user may inspect, reorder, trim, reconnect, parameter-edit, reject or branch a result. There is no hidden “best result” ranking or automatic application of analysis-derived judgments.
+
 ## Product review questions
 
 Before accepting a feature, ask:
