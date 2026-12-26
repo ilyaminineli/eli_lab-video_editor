@@ -2,17 +2,11 @@
 
 A local-first experimental audiovisual editor. Timeline editing and node-based composition operate on one shared, non-destructive project model. The first build focuses on source material, structural editing and multiple possible interpretations—not feature parity with a conventional NLE.
 
-## Live browser preview
+## Runtime direction
 
-The hosted preview URL is:
+This project is intended to run locally as a browser-native HTML/CSS/JavaScript application. It should not require a hosted deployment, GitHub Pages, Node.js or an npm install just to open the editor.
 
-**https://ilyaminineli.github.io/eli_lab-video_editor/**
-
-One-time repository setup is still required: in **Settings → Pages**, set **Build and deployment → Source** to **GitHub Actions**. The GitHub Actions integration available to this session can commit the workflow but cannot create the Pages site itself (GitHub rejects that API operation for this connection). After that setting is enabled, pushes to `main` automatically run tests, build the app and deploy the preview. The workflow can also be run manually from the Actions tab.
-
-No Node.js, npm install or local server is required to use the hosted preview. The same app can still be run locally for development.
-
-The hosted page serves the application code only. Media you import is processed in your browser; source media is not uploaded to GitHub or sent to an application server. Project persistence uses that browser's IndexedDB, so projects are local to the browser/device. Do not treat the public preview as a private or authenticated workspace.
+**Migration status:** the current M1 shell is still React + TypeScript + Vite. It is not yet a standalone `file://` application; opening the root `index.html` directly will only show the mount shell. The remaining work is to move the UI and browser-side runtime to plain local web files while preserving the existing project model and editing behavior. Until that port is complete, the existing development workflow below remains necessary for contributors.
 
 ## Current implementation
 
