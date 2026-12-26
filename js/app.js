@@ -1289,6 +1289,156 @@
     }
   }
 
+  function timelineFrameSnap(ticks) {
+    const frameTicks = frameDurationTicks(project.settings.frameRate);
+    return Math.max(0, Math.round(ticks / frameTicks) * frameTicks);
+  }
+
+  function clearTimelinePointerPreview(interaction) {
+    if (!interaction) return;
+    if (interaction.preview && interaction.preview.parentNode) interaction.preview.parentNode.removeChild(interaction.preview);
+    if (interaction.element) {
+      interaction.element.style.opacity = "";
+      if (interaction.kind === "move") {
+        interaction.element.style.left = interaction.originalLeft + "px";
+      } else if (interaction.kind === "trim-end") {
+        interaction.element.style.width = interaction.originalWidth + "px";
+      }
+    }
+  }
+
+  root.addEventListener("pointerdown", (event) => {
+    const timeline = event.target.closest(".timeline");
+    const handle = event.target.closest(".clip-move-handle, .clip-trim-handle");
+    if (!timeline || !handle || event.button !== 0) return;
+    const clipElement = handle.closest(".clip[data-drag-clip]");
+    const lane = clipElement && clipElement.closest(".lane[data-track-id]");
+    if (!clipElement || !lane) return;
+    const clip = allClips().find((item) => item.id === clipElement.dataset.dragClip);
+    if (!clip) return;
+    const track = project.composition.timeline.tracks.find((item) => item.id === lane.dataset.trackId);
+    if (!track) return;
+    event.preventDefault();
+    timelinePointer = {
+      kind: handle.dataset.clipHandle === "trim-end" ? "trim-end" : "move",
+      id: clip.id,
+      element: clipElement,
+      sourceTrackId: track.id,
+      sourceTrackKind: track.kind,
+      sourceLane: lane,
+      clientX: event.clientX,
+      startTicks: clip.startTicks,
+      durationTicks: clip.durationTicks,
+      grabOffsetPx: event.clientX - clipElement.getBoundingClientRect().left,
+      originalLeft: Number.parseFloat(clipElement.style.left || "0"),
+      originalWidth: Number.parseFloat(clipElement.style.width || "70"),
+      moved: false,
+      nextStartTicks: clip.startTicks,
+      nextDurationTicks: clip.durationTicks,
+      targetTrackId: track.id
+    };
+  });
+
+  window.addEventListener("pointermove", (event) => {
+    const interaction = timelinePointer;
+    if (!interaction) return;
+    const dx = event.clientX - interaction.clientX;
+    if (Math.abs(dx) > 3) interaction.moved = true;
+    if (!interaction.moved) return;
+    if (event.cancelable) event.preventDefault();
+    if (interaction.kind === "trim-end") {
+      const deltaTicks = secondsToTicks(dx / timelineZoom);
+      let duration = Math.max(frameDurationTicks(project.settings.frameRate),
+        timelineFrameSnap(interaction.durationTicks + deltaTicks));
+      const clip = allClips().find((item) => item.id === interaction.id);
+      const asset = clip && project.assets.find((item) => item.id === clip.assetId);
+      if (asset && asset.kind === "video" && Number.isSafeInteger(asset.metadata.durationTicks)) {
+        duration = Math.min(duration, Math.max(frameDurationTicks(project.settings.frameRate),
+          timelineFrameSnap(asset.metadata.durationTicks - clip.sourceInTicks)));
+      }
+      interaction.nextDurationTicks = duration;
+      interaction.element.style.width = Math.max(70, ticksToSeconds(duration) * timelineZoom) + "px";
+      return;
+    }
+    const hit = document.elementFromPoint(event.clientX, event.clientY);
+    const candidateLane = hit && hit.closest(".lane[data-track-id]");
+    const candidateTrack = candidateLane
+      ? project.composition.timeline.tracks.find((item) => item.id === candidateLane.dataset.trackId)
+      : null;
+    const lane = candidateTrack && candidateTrack.kind === interaction.sourceTrackKind
+      ? candidateLane
+      : interaction.sourceLane;
+    const track = lane && project.composition.timeline.tracks.find((item) => item.id === lane.dataset.trackId);
+    if (!lane || !track) return;
+    interaction.targetTrackId = track.id;
+    interaction.targetLane = lane;
+    const rect = lane.getBoundingClientRect();
+    const left = Math.max(0, event.clientX - rect.left - interaction.grabOffsetPx);
+    const startTicks = timelineFrameSnap(secondsToTicks(left / timelineZoom));
+    interaction.nextStartTicks = startTicks;
+    if (track.id === interaction.sourceTrackId) {
+      interaction.element.style.opacity = "";
+      interaction.element.style.left = (ticksToSeconds(startTicks) * timelineZoom) + "px";
+      if (interaction.preview && interaction.preview.parentNode) interaction.preview.parentNode.removeChild(interaction.preview);
+      interaction.preview = null;
+    } else {
+      interaction.element.style.opacity = "0.35";
+      if (!interaction.preview) {
+        interaction.preview = document.createElement("div");
+        interaction.preview.className = "timeline-drop-preview";
+        interaction.preview.textContent = "MOVE CLIP";
+        lane.appendChild(interaction.preview);
+      } else if (interaction.preview.parentNode !== lane) {
+        interaction.preview.parentNode?.removeChild(interaction.preview);
+        lane.appendChild(interaction.preview);
+      }
+      interaction.preview.style.left = (ticksToSeconds(startTicks) * timelineZoom) + "px";
+      interaction.preview.style.width = interaction.originalWidth + "px";
+    }
+  }, { passive: false });
+
+  window.addEventListener("pointerup", (event) => {
+    const interaction = timelinePointer;
+    timelinePointer = null;
+    if (!interaction) return;
+    if (!interaction.moved) {
+      clearTimelinePointerPreview(interaction);
+      return;
+    }
+    timelineSuppressClickUntil = performance.now() + 220;
+    if (interaction.kind === "trim-end") {
+      try {
+        store.dispatch({ type: "trim-clip", clipId: interaction.id, durationTicks: interaction.nextDurationTicks });
+        activeClipId = interaction.id;
+        activeGraphNodeId = null;
+        activeGraphEdgeId = null;
+        setMessage("CLIP END TRIMMED · SOURCE MEDIA RETAINED");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "TRIM FAILED");
+        render();
+      }
+      return;
+    }
+    const hit = document.elementFromPoint(event.clientX, event.clientY);
+    const candidateLane = hit && hit.closest(".lane[data-track-id]");
+    const candidateTrack = candidateLane
+      ? project.composition.timeline.tracks.find((item) => item.id === candidateLane.dataset.trackId)
+      : null;
+    const targetTrackId = candidateTrack && candidateTrack.kind === interaction.sourceTrackKind
+      ? candidateTrack.id
+      : interaction.targetTrackId;
+    clearTimelinePointerPreview(interaction);
+    dropOnTimeline("clip", interaction.id, targetTrackId, interaction.nextStartTicks);
+  });
+
+  window.addEventListener("pointercancel", () => {
+    const interaction = timelinePointer;
+    timelinePointer = null;
+    if (!interaction) return;
+    clearTimelinePointerPreview(interaction);
+    if (interaction.moved) render();
+  });
+
   root.addEventListener("pointerdown", (event) => {
     const viewport = event.target.closest(".graph-viewport");
     if (!viewport || event.button !== 0) return;
@@ -1416,6 +1566,7 @@
   }, { passive: false });
 
   root.addEventListener("click", (event) => {
+    if (performance.now() < timelineSuppressClickUntil && event.target.closest(".clip")) return;
     const wire = event.target.closest(".graph-wire-hit[data-edge-id]");
     if (wire) {
       activeGraphEdgeId = wire.dataset.edgeId;
