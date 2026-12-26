@@ -86,3 +86,14 @@ Decisions are recorded with status and rationale. Reversing a confirmed decision
 **Rendering:** The local browser preview composites image and video sources into the project canvas using Canvas2D. Source media remains in local object URLs and is cached per clip/preview surface, not serialized. Each realisation is evaluated independently for A/B comparison.
 
 **Trade-off:** This is the baseline compositor. Per-layer transforms, crop, opacity and blend modes remain M2.3. Audio remains outside the video compositor; synchronized multitrack mixing remains M5.
+
+
+## D-012 — External editors are capability references, not runtime dependencies
+
+**Status:** Confirmed
+
+**Decision:** FilmCraft, Olive, FFCreator and FreeCut inform product capability, workflow and validation goals. Their code, UI frameworks, rendering libraries and runtime architectures are not adopted as dependencies in the standalone editor.
+
+**Rationale:** The product combines the editing depth of an NLE, graph-based visual composition, declarative scene/object motion and browser-local processing, but its defining behavior is UNFIXED: preserve sources and make interpretations branchable, inspectable and reversible.
+
+**Consequences:** Maintain the static HTML/CSS/JavaScript entry point and one canonical project model. Use capability-detected browser APIs with a Canvas2D baseline. Any future code or dependency reuse requires an explicit license, provenance, size and compatibility review. See `docs/reference-projects.md`.
