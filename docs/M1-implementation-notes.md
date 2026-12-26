@@ -1,6 +1,6 @@
 # M1 — Implementation Notes
 
-Status: **Standalone browser-native vertical slice implemented; direct-browser acceptance pending**
+Status: **Complete · direct-browser acceptance confirmed by user**
 
 ## Runtime
 
@@ -17,7 +17,7 @@ Open `index.html` directly. There is no dependency installation or build step fo
 
 ## Project core
 
-- Versioned ProjectDocument schema (version 1).
+- Versioned ProjectDocument schema, now version 2; schema v1 projects migrate into one initial realisation while preserving their composition and asset identities.
 - One composition with an output node, typed video/audio source nodes and video/audio timeline tracks.
 - Integer project ticks at 141,120,000 ticks per second; this exactly represents common integer and 1001-based video frame rates plus 44.1/48/96/192 kHz audio sample boundaries. Frame rate remains a rational pair.
 - Immutable reducers for adding assets/clips, relinking assets, moving/trimming clips and renaming projects.
@@ -32,6 +32,7 @@ Open `index.html` directly. There is no dependency installation or build step fo
 - Media metadata is probed locally; preview uses browser object URLs and native media elements.
 - Source file bytes are not written into browser project storage and are not sent to a server.
 - Project metadata is stored in IndexedDB, with localStorage fallback where IndexedDB is unavailable.
+- The M1 user acceptance confirmed that the standalone application opens and works locally.
 - Project metadata can also be exported/imported as JSON.
 - On reopen, source references become missing; relinking attaches a newly selected local file to the existing asset identity and preserves timeline/graph references.
 
@@ -59,11 +60,6 @@ No render/export controls are presented as working features. WebCodecs, muxing, 
 - Project core tests exercise the browser JavaScript implementation directly; they no longer compile TypeScript copies.
 - `npm run check` checks both standalone scripts with Node's parser.
 - `npm test` runs the core model tests with Node's built-in test runner.
-- Direct `file://` browser acceptance is still required for media import, playback/scrubbing, save/reopen, relinking and localStorage/IndexedDB behavior.
+- The user confirmed direct `file://` browser acceptance and reported that the application works.
 
-## Remaining acceptance work
-
-1. Test direct opening of `index.html` in the target browser.
-2. Verify local media import, playback, project-time scrubbing, save/reopen and relinking.
-3. Confirm local storage fallback and clear user-facing messaging for browser storage restrictions.
-4. Continue the next editing milestone only after this local runtime is stable.
+M1 is closed. New editor capabilities continue under the M2 milestone notes.
