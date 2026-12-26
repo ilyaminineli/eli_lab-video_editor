@@ -52,7 +52,9 @@
 - [x] Inspector controls write visual changes through project commands with provenance and undo/redo.
 - [x] Canvas compositor applies per-layer transforms, crop, opacity and blend in track order.
 - [ ] Direct manipulation in the viewer.
-- [ ] Typed graph operations and an editable graph canvas.
+- [x] Typed clip-local color-processing nodes with validated parameters, provenance and undo/redo.
+- [x] Graph evaluation exposes node operations to the Canvas2D compositor; realisation cloning remaps node ownership.
+- [ ] Spatial node-canvas editing, explicit connection manipulation and multi-node parameter routing.
 - [ ] Selective adoption of edits or nodes between realisations.
 
 **M2.1 exit:** create a variation from shared sources, make a different timeline edit, switch between the two, and compare them without losing either state. Core model coverage is in place; direct-browser acceptance of the realisation workflow remains to be completed.
@@ -60,6 +62,8 @@
 **M2.2 exit:** add at least two video layers, place overlapping sources on separate tracks, and see them composited in track order in the program viewer. The canvas compositor and transport are implemented; direct-browser acceptance with actual local video and image files remains to be completed.
 
 **M2.3 exit:** edit visual properties on one layer and see those properties apply in the program compositor; compare independent treatments across realisations; save/reopen without losing visual parameters. Model and runtime wiring tests are in place; browser acceptance using overlapping local image/video sources remains pending.
+
+**M2.4 slice:** the first typed color node is implemented as a real clip-local processing operation and reaches the preview compositor. The graph overview lists the operation nodes; spatial node placement and connection editing remain open for the next M2.4 increment.
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
