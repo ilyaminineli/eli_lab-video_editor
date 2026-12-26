@@ -49,8 +49,9 @@
 - [x] Playhead-aware layer seeking and a project-clock play/pause transport.
 - [x] A/B comparison evaluates and composites each realisation independently at the shared playhead.
 - [ ] Typed graph operations and an editable graph canvas.
-- [ ] Transform, crop, opacity and blend operations.
+- [ ] Per-layer transform, fit/fill, opacity, crop and blend operations.
 - [ ] Direct manipulation in the viewer.
+- [ ] Typed graph operations and an editable graph canvas.
 - [ ] Selective adoption of edits or nodes between realisations.
 
 **M2.1 exit:** create a variation from shared sources, make a different timeline edit, switch between the two, and compare them without losing either state. Core model coverage is in place; direct-browser acceptance of the realisation workflow remains to be completed.
@@ -59,49 +60,61 @@
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
+M2 feature direction is informed by [FilmCraft](https://github.com/storytold/filmcraft), [Olive](https://github.com/olive-editor/olive), [FFCreator](https://github.com/tnfe/FFCreator) and [FreeCut](https://github.com/walterlow/freecut), interpreted through the UNFIXED principle that sources remain shared and preserved while realisations hold independent, editable interpretations. See [reference-project analysis](reference-projects.md).
+
 ## M3 — Temporal and visual instruments
 
-- Frame-accurate time model.
-- Keyframes and interpolation.
+- Frame-accurate time model with explicit source, clip and composition time domains.
+- Keyframe tracks for transform, opacity, effect and text parameters.
+- Interpolation modes, easing curves and editable motion paths.
 - Freeze, repeat, reverse, speed changes and time remapping.
-- Visual processing nodes.
-- Preview-quality controls and cache invalidation.
+- Scene transitions and transition alignment.
+- Visual processing nodes, masks and keyable parameters.
+- Preview-quality controls, frame cache and deterministic cache invalidation.
 - Optional ARCHIVE PLATE, COLLAGE and DOCUMENT material grammars.
+- Temporal realisation branching: alternate timing structures over shared source assets.
 
-## M4 — Typography and motion
+## M4 — Generative materials, typography and motion
 
-- Text/vector source objects.
-- Kinetic typography and layout animation.
-- Motion curves and reusable structures.
-- Multi-format composition adaptation.
-- Typography treated as a first-class composition material.
+- Text/vector/shape source objects and editable layer hierarchies.
+- Procedural generators: solid, pattern, noise, geometry, grids, charts and data-driven graphics.
+- Kinetic typography, typographic systems and layout animation.
+- Motion presets as editable parameter/keyframe structures, not baked templates.
+- Scene/object composition with explicit duration, transition and animation curves.
+- Reusable compositions, compound scenes and multi-format adaptation.
+- Typography and generative output treated as first-class composition material.
 
 ## M5 — Audio and audiovisual relationships
 
-- Multitrack audio timeline.
-- Waveforms and envelopes.
-- Mixing, routing and effects.
-- AudioWorklet playback.
-- Spectral/transient analysis as optional data sources.
-- Explicit, editable audio-to-visual relationships.
+- Multitrack audio timeline with clip, track and master controls.
+- Waveforms, envelopes, fades, gain, pan and pitch/time behavior.
+- Mixing, routing, submixes and effects.
+- AudioWorklet playback with an audio-clock-driven playhead.
+- Loudness, spectral and transient analysis as optional data sources.
+- Keyframeable audio parameters and automation lanes.
+- Explicit, editable audio-to-visual relationships and reactive modulation.
 
 ## M6 — Local rendering and export
 
-- Capability-based codec selection.
-- WebCodecs encode/decode where supported.
-- Container muxing/demuxing.
-- Worker-based render queue.
-- Export profiles, progress, cancellation and recovery.
-- Audio/video sync and validation tests.
+- Capability-based decode/encode/container selection with a visible compatibility report.
+- WebCodecs encode/decode where supported; optional local WASM fallback only after size/performance review.
+- Container muxing/demuxing separated from codecs.
+- Worker-based render queue with immutable project snapshots.
+- Export profiles for dimensions, frame rate, alpha, audio and quality.
+- Progress, cancellation, pause/resume and recovery.
+- Audio/video sync, deterministic frame-count checks and export validation tests.
 - Local fallback strategy for unsupported codec combinations.
 
 ## M7 — Advanced workstation
 
-- Advanced graph operations and compositing.
-- Performance-oriented/live operation mode.
-- Extensible node registry and documented extension API.
-- Advanced variation laboratory.
-- Proxy management and larger-project optimization.
-- Further colour-management and delivery workflows.
+- Task-based workspaces (EDIT, COMPOSE, COLOR, MOTION, AUDIO, OUTPUT) that only rearrange views over the same project.
+- Advanced graph operations, compound compositions and reusable node groups.
+- Performance-oriented/live operation mode and controlled real-time input.
+- Extensible node registry, command registry and documented extension API.
+- Advanced variation laboratory: branch lineage, diff, compare, merge and selective adoption.
+- Proxy/thumbnail/waveform management and larger-project optimization.
+- Diagnostics, cache inspection, events and performance profiling.
+- Further colour management, interchange and delivery workflows.
+- Optional local automation/control API for reproducible, auditable operations.
 
 Milestones may overlap only when shared foundations are stable. Do not implement later-stage UI as disconnected mock functionality.
