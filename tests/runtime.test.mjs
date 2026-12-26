@@ -51,6 +51,11 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("clip-trim-handle"));
   assert.ok(app.includes("generate-auto-montage"));
   assert.ok(app.includes("place-active-asset"));
+  assert.ok(app.includes("generate-auto-color-effect"));
+  assert.ok(app.includes("AUTO COLOR RECIPE"));
+  assert.ok(core.includes("function generateAutoColorParameters"));
+  assert.ok(core.includes("case \"generate-auto-color-effect\""));
+  assert.ok(css.includes(".auto-effect-controls"));
   assert.ok(core.includes("case \"connect-graph-ports\""));
   assert.ok(core.includes("case \"reconnect-graph-connection\""));
   assert.ok(core.includes("case \"remove-graph-connection\""));
