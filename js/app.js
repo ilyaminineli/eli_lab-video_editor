@@ -362,7 +362,7 @@
         (track.kind === "video" ? '<small>LAYER ' + String(layerIndex).padStart(2, "0") + '</small>' : "") +
         '</span></div>' +
         '<div class="lane" data-track-id="' + esc(track.id) + '" style="min-width:' + width + 'px">' +
-        ticks + '<span class="timeline-playhead" style="left:' + (ticksToSeconds(playheadTicks) * 60) + 'px"></span>' +
+        ticks + '<span class="timeline-playhead" style="left:' + (ticksToSeconds(playheadTicks) * timelineZoom) + 'px"></span>' +
         clips + (track.clips.length ? "" : '<span class="lane-empty">DROP A SOURCE HERE OR USE THE MEDIA BIN</span>') +
         '</div></div>';
     }).join("");
@@ -636,7 +636,7 @@
     if (slider) slider.value = String(Math.min(playheadTicks, Number(slider.max)));
     if (playButton) playButton.textContent = isPlaying ? "PAUSE" : "PLAY";
     root.querySelectorAll(".timeline-playhead").forEach((marker) => {
-      marker.style.left = (ticksToSeconds(playheadTicks) * 60) + "px";
+      marker.style.left = (ticksToSeconds(playheadTicks) * timelineZoom) + "px";
     });
   }
 
