@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { ProjectStore, appendStartTicks, createClip } from "./core/commands.js";
 import { createId } from "./core/id.js";
 import { validateGraph } from "./core/graph.js";
@@ -406,7 +406,7 @@ function Prop({ label, value }: { label: string; value: string }) {
 function Track({ track, assets, activeClipId, playheadTicks, frameRate, onSelect, onDropItem }: { track: TimelineTrack; assets: Asset[]; activeClipId: string | null; playheadTicks: number; frameRate: { numerator: number; denominator: number }; onSelect: (clip: TimelineClip) => void; onDropItem: (kind: "asset" | "clip", id: string, trackId: string, startTicks: number) => void }) {
   const end = track.clips.reduce((value, clip) => Math.max(value, clip.startTicks + clip.durationTicks), secondsToTicks(15));
   const width = Math.max(900, ticksToSeconds(end) * 60 + 240);
-  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     const assetId = event.dataTransfer.getData("application/x-eli-asset");
     const clipId = event.dataTransfer.getData("application/x-eli-clip");
