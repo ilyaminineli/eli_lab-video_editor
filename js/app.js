@@ -50,6 +50,7 @@
   let graphSuppressedNodeId = null;
   let graphSuppressClickUntil = 0;
   let montageAssetIds = new Set();
+  let montageToolsOpen = false;
   let montageSettings = { style: "balanced", durationSeconds: 30, seed: 42, videoTrackIndex: 0, candidateCount: 1, createRealisation: true };
   let autoColorSettings = { style: "warm-memory", seed: 42 };
   let timelinePointer = null;
@@ -615,7 +616,7 @@
       heading("05", "TIMELINE",
         rate.numerator + "/" + rate.denominator + " FPS · " + project.settings.canvas.width + " × " + project.settings.canvas.height) +
       placeAsset + '<button class="add-video-layer" data-action="add-video-track">＋ VIDEO LAYER</button></div>' +
-      '<details class="timeline-auto-tools"><summary>AUTO MONTAGE · ' + esc(montageScope) + '</summary>' +
+      '<details class="timeline-auto-tools" ' + (montageToolsOpen ? "open" : "") + '><summary>AUTO MONTAGE · ' + esc(montageScope) + '</summary>' +
       '<div class="timeline-auto-controls">' +
       '<label><span>RHYTHM</span><select id="montage-style">' +
       '<option value="steady" ' + (montageSettings.style === "steady" ? "selected" : "") + '>STEADY</option>' +
@@ -654,6 +655,8 @@
       timelineScrollLeft = previousTimeline.scrollLeft;
       timelineScrollTop = previousTimeline.scrollTop;
     }
+    const previousMontageTools = previousTimeline && previousTimeline.querySelector(".timeline-auto-tools");
+    if (previousMontageTools) montageToolsOpen = previousMontageTools.open;
     root.querySelector(".shell")?.remove();
     const savedOptions = saved.map((item) => '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>').join("");
     const realisationOptions = project.realisations.map((item) =>
@@ -1723,6 +1726,7 @@
         if (addedTrack) timelinePlacementTrackId = addedTrack.id;
         compactPanel = "timeline";
         setMessage("VIDEO LAYER ADDED · NEW LAYER SELECTED FOR PLACEMENT");
+        render();
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "COULD NOT ADD VIDEO LAYER");
       }
