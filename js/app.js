@@ -1640,11 +1640,17 @@
     }
     else if (action === "zoom-in" || action === "zoom-out") {
       const timeline = root.querySelector(".timeline");
+      const oldZoom = timelineZoom;
       const scrollLeft = timeline ? timeline.scrollLeft : 0;
-      timelineZoom = Math.max(20, Math.min(160, timelineZoom + (action === "zoom-in" ? 10 : -10)));
+      const viewportWidth = timeline ? timeline.clientWidth : 0;
+      const nextZoom = Math.max(20, Math.min(160, timelineZoom + (action === "zoom-in" ? 10 : -10)));
+      const anchorSeconds = viewportWidth
+        ? (scrollLeft + viewportWidth * 0.5) / oldZoom
+        : ticksToSeconds(playheadTicks);
+      timelineZoom = nextZoom;
       render();
       const nextTimeline = root.querySelector(".timeline");
-      if (nextTimeline) nextTimeline.scrollLeft = scrollLeft;
+      if (nextTimeline) nextTimeline.scrollLeft = Math.max(0, anchorSeconds * nextZoom - nextTimeline.clientWidth * 0.5);
     }
     else if (action === "graph-zoom-in") zoomGraph(1.15);
     else if (action === "graph-zoom-out") zoomGraph(1 / 1.15);
