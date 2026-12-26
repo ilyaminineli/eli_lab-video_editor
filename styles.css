@@ -296,3 +296,35 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
   .compare-pane{min-height:170px}
   .compare-pane-label{font-size:7px}
 }
+
+
+/* ── M2.2 multilayer composition ───────────────────────────────────────── */
+.composition-canvas{
+  display:block;width:100%;height:100%;max-width:100%;max-height:100%;
+  object-fit:contain;background:#0b0d0d;
+}
+.timeline-titlebar{
+  position:sticky;top:0;z-index:4;display:flex;align-items:stretch;
+  min-height:43px;border-bottom:1px solid var(--line);background:#151917;
+}
+.timeline-titlebar>.heading{flex:1;min-width:0;border-bottom:0}
+.add-video-layer{
+  align-self:center;min-height:27px;margin:0 10px;padding:4px 9px;
+  border:1px solid #536a39;border-radius:2px;background:#1b2419;
+  color:var(--accent);font-size:8px;letter-spacing:.11em;white-space:nowrap;
+}
+.add-video-layer:hover{border-color:var(--accent);background:#242f1e}
+.track-name>span{display:flex;min-width:0;flex-direction:column;gap:3px}
+.track-name>span small{font-size:7px;letter-spacing:.12em;color:#82916f}
+.video-layer-row .track-name i{background:var(--accent)}
+.audio-track-row .track-name i{background:#9daec5}
+.timeline-transport [data-action="toggle-playback"]{
+  min-width:55px;border-color:#657d40;background:#202a1a;color:var(--accent);
+}
+.timeline-transport [data-action="toggle-playback"]:hover{
+  border-color:var(--accent);background:#29371f;
+}
+@media(max-width:620px){
+  .timeline-titlebar{min-height:42px}
+  .add-video-layer{margin-right:7px;padding:4px 7px;font-size:7px}
+}
