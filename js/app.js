@@ -268,30 +268,38 @@
     let ports = "";
     if (node.type === "source") {
       const asset = project.assets.find((item) => item.id === node.assetId);
+      const mediaType = node.mediaType === "audio" ? "audio" : "video";
       label = "SOURCE / " + String(nodeIndex).padStart(2, "0");
       title = asset ? asset.displayName : "Missing source";
-      detail = (node.mediaType || "video").toUpperCase() + " SOURCE";
-      ports = '<span class="graph-port graph-port-out" aria-label="' + esc((node.mediaType || "video").toUpperCase()) + ' output"></span>';
+      detail = mediaType.toUpperCase() + " SOURCE";
+      ports = '<button type="button" class="graph-port graph-port-out" data-node-id="' + esc(node.id) +
+        '" data-port-id="media" data-port-direction="output" aria-label="' + mediaType.toUpperCase() + ' output"></button>';
     } else if (node.type === "color-adjust") {
       const clip = allClips().find((item) => item.id === node.clipId);
       const asset = clip && project.assets.find((item) => item.id === clip.assetId);
       label = "PROCESS / COLOR";
       title = node.name || "COLOR ADJUST";
       detail = asset ? "CLIP · " + asset.displayName : "CLIP OWNER UNAVAILABLE";
-      ports = '<span class="graph-port graph-port-in" aria-label="Video input"></span><span class="graph-port graph-port-out" aria-label="Video output"></span>';
+      ports = '<button type="button" class="graph-port graph-port-in" data-node-id="' + esc(node.id) +
+        '" data-port-id="video" data-port-direction="input" aria-label="Video input"></button>' +
+        '<button type="button" class="graph-port graph-port-out" data-node-id="' + esc(node.id) +
+        '" data-port-id="video" data-port-direction="output" aria-label="Video output"></button>';
     } else {
       label = "OUTPUT / 01";
       title = "COMPOSITION OUTPUT";
       detail = "VIDEO + AUDIO";
-      ports = '<span class="graph-port graph-port-in graph-port-in-video" aria-label="Video input"></span>' +
-        '<span class="graph-port graph-port-in graph-port-in-audio" aria-label="Audio input"></span>';
+      ports = '<button type="button" class="graph-port graph-port-in graph-port-in-video" data-node-id="' + esc(node.id) +
+        '" data-port-id="video" data-port-direction="input" aria-label="Video input"></button>' +
+        '<button type="button" class="graph-port graph-port-in graph-port-in-audio" data-node-id="' + esc(node.id) +
+        '" data-port-id="audio" data-port-direction="input" aria-label="Audio input"></button>';
     }
-    return '<button type="button" class="graph-node graph-node-' + esc(node.type) + selected + '" data-action="select-graph-node" ' +
-      'data-graph-node="true" data-id="' + esc(node.id) + '" data-node-type="' + esc(node.type) + '" ' +
+    return '<div class="graph-node graph-node-' + esc(node.type) + selected + '" data-graph-node="true" ' +
+      'data-id="' + esc(node.id) + '" data-node-type="' + esc(node.type) + '" ' +
       'data-x="' + position.x + '" data-y="' + position.y + '" data-width="190" ' +
-      'style="left:' + position.x + 'px;top:' + position.y + 'px" title="' + esc(title) + '">' +
+      'style="left:' + position.x + 'px;top:' + position.y + 'px">' +
+      '<button type="button" class="graph-node-select" data-action="select-graph-node" data-id="' + esc(node.id) + '">' +
       '<span class="graph-node-label">' + esc(label) + '</span><strong>' + esc(title) + '</strong>' +
-      '<small class="graph-node-detail">' + esc(detail) + '</small>' + ports + '</button>';
+      '<small class="graph-node-detail">' + esc(detail) + '</small></button>' + ports + '</div>';
   }
 
   function graphPortY(node, direction, portId) {
@@ -320,11 +328,11 @@
       const y2 = toPosition.y + graphPortY(toNode, "to", edge.to.portId);
       const bend = Math.max(42, Math.abs(x2 - x1) * 0.42);
       const audio = edge.to.portId === "audio" ? " graph-wire-audio" : "";
-      return '<path class="graph-wire' + audio + '" data-from-node="' + esc(edge.from.nodeId) +
-        '" data-from-port="' + esc(edge.from.portId) + '" data-to-node="' + esc(edge.to.nodeId) +
-        '" data-to-port="' + esc(edge.to.portId) + '" d="M ' + x1 + ' ' + y1 + ' C ' +
-        (x1 + bend) + ' ' + y1 + ', ' + (x2 - bend) + ' ' + y2 + ', ' + x2 + ' ' + y2 + '">' +
-        '<title>' + esc(fromNode.type + " / " + edge.from.portId + " → " + toNode.type + " / " + edge.to.portId) + '</title></path>';
+      const selected = edge.id === activeGraphEdgeId ? " graph-wire-selected" : "";
+      const path = "M " + x1 + " " + y1 + " C " + (x1 + bend) + " " + y1 + ", " + (x2 - bend) + " " + y2 + ", " + x2 + " " + y2;
+      return '<path class="graph-wire' + audio + selected + '" d="' + path + '">' +
+        '<title>' + esc(fromNode.type + " / " + edge.from.portId + " → " + toNode.type + " / " + edge.to.portId) + '</title></path>' +
+        '<path class="graph-wire-hit" data-edge-id="' + esc(edge.id) + '" role="button" tabindex="0" aria-label="Select connection" d="' + path + '"></path>';
     }).join("");
     const cards = nodes.map((node, index) => renderGraphNode(node, index, nodes)).join("");
     const zoomPercent = Math.round(graphViewport.zoom * 100);
@@ -336,13 +344,13 @@
       '<output data-graph-zoom-label>' + zoomPercent + '%</output>' +
       '<button type="button" data-action="graph-zoom-in" aria-label="Zoom graph in">＋</button>' +
       '<button type="button" data-action="graph-fit">FIT</button></div></div>' +
-      '<div class="graph-viewport" tabindex="0" role="group" aria-label="Node graph. Drag nodes to reposition; drag the background to pan.">' +
+      '<div class="graph-viewport" tabindex="0" role="group" aria-label="Node graph. Drag an output port to an input port to connect; select a wire to inspect or remove it. Drag nodes to reposition; drag empty space to pan.">' +
       '<div class="graph-world" style="width:' + worldWidth + 'px;height:' + worldHeight + 'px;transform:translate(' +
       graphViewport.x + 'px,' + graphViewport.y + 'px) scale(' + graphViewport.zoom + ')">' +
       '<svg class="graph-wires" width="' + worldWidth + '" height="' + worldHeight + '" viewBox="0 0 ' +
-      worldWidth + ' ' + worldHeight + '" aria-hidden="true">' + wires + '</svg>' + cards +
+      worldWidth + ' ' + worldHeight + '" aria-label="Graph connections">' + wires + '</svg>' + cards +
       '</div></div></div>' +
-      '<div class="graph-foot">TYPED ROUTES · DRAG NODES TO ARRANGE · DRAG EMPTY SPACE TO PAN · ' +
+      '<div class="graph-foot">DRAG OUTPUT PORT → INPUT PORT TO CONNECT · SELECT WIRE TO RECONNECT / REMOVE · ' +
       view.validation.errors.length + ' VALIDATION ERRORS</div></section>';
   }
 
