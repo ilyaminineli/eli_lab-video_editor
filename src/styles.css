@@ -221,3 +221,20 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
 @media(prefers-reduced-motion:reduce){
   button,input,select{transition:none!important}
 }
+
+
+/* ── M1 interaction affordances ─────────────────────────────────────────── */
+.viewer-empty-wrap{display:flex;flex-direction:column;align-items:center;gap:5px}
+.demo-load{padding:7px 10px;border:1px solid transparent;background:transparent;color:#91a18e;font-size:8px;letter-spacing:.14em}
+.demo-load span{padding-left:5px;color:var(--accent)}
+.demo-load:hover{border-color:#3b4937;color:var(--accent);background:#111711}
+.asset-main[draggable="true"],.clip[draggable="true"]{cursor:grab}
+.asset-main[draggable="true"]:active,.clip[draggable="true"]:active{cursor:grabbing}
+.lane{position:relative}
+.lane:has(.clip):hover{background-color:#151c17}
+.timeline-playhead{position:absolute;z-index:2;top:0;bottom:0;width:1px;background:var(--accent);pointer-events:none;box-shadow:0 0 0 1px #d7f27b22}
+.timeline-playhead:before{content:"";position:absolute;top:0;left:-3px;width:7px;height:7px;background:var(--accent);clip-path:polygon(0 0,100% 0,50% 100%)}
+.clip{z-index:1;overflow:hidden;text-align:left}
+.clip b{display:block;overflow:hidden;text-overflow:ellipsis}
+.lane:has(.clip-active){background-color:#151b16}
+@media(max-width:620px){.viewer-empty-wrap{max-width:100%;padding:0 10px}.viewer-empty-action{padding:18px 14px}}
