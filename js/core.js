@@ -148,6 +148,7 @@
     const output = nodeById.get(graph.outputNodeId);
     if (!output || output.type !== "output") errors.push("Graph output node is missing or invalid.");
     const seenEdges = new Set();
+    const seenEdgeIds = new Set();
     const incomingCounts = new Map();
     const outgoingCounts = new Map();
     const sourceClipBranches = new Map();
@@ -156,6 +157,8 @@
       ? timeline.tracks.flatMap((track) => track.clips || [])
       : null;
     for (const edge of graph.connections) {
+      if (!edge.id || seenEdgeIds.has(edge.id)) errors.push("Duplicate or missing connection id: " + String(edge.id));
+      seenEdgeIds.add(edge.id);
       const source = nodeById.get(edge.from.nodeId);
       const target = nodeById.get(edge.to.nodeId);
       const edgeKey = edge.from.nodeId + ":" + edge.from.portId + "->" + edge.to.nodeId + ":" + edge.to.portId;
