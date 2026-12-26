@@ -569,7 +569,8 @@
         '<div class="track-name"><i class="' + track.kind + '"></i><span>' + esc(track.name) +
         (track.kind === "video" ? '<small>LAYER ' + String(layerIndex).padStart(2, "0") + '</small>' : "") +
         '</span></div>' +
-        '<div class="lane" data-track-id="' + esc(track.id) + '" data-track-kind="' + track.kind + '" style="min-width:' + width + 'px">' +
+        '<div class="lane" data-track-id="' + esc(track.id) + '" data-track-kind="' + track.kind +
+        '" style="min-width:' + width + 'px;background-size:' + tickStep + 'px 100%">' +
         ticks + '<span class="timeline-playhead" style="left:' + (ticksToSeconds(playheadTicks) * timelineZoom) + 'px"></span>' +
         clips + (track.clips.length ? "" : '<span class="lane-empty">PLACE A SOURCE HERE OR USE THE MEDIA PANEL</span>') +
         '</div></div>';
