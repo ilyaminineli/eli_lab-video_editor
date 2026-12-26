@@ -1044,12 +1044,18 @@
     try {
       if (kind === "clip") {
         const sourceTrack = project.composition.timeline.tracks.find((track) => track.clips.some((clip) => clip.id === id));
-        if (!sourceTrack || sourceTrack.id !== trackId) {
-          throw new Error("Cross-track moves are not available yet; move clips within their current track.");
-        }
-        store.dispatch({ type: "move-clip", clipId: id, startTicks });
+        const targetTrack = project.composition.timeline.tracks.find((track) => track.id === trackId);
+        if (!sourceTrack || !targetTrack) throw new Error("Source or target timeline track no longer exists.");
+        if (sourceTrack.kind !== targetTrack.kind) throw new Error("A clip cannot move between audio and video track types.");
+        store.dispatch({ type: "move-clip", clipId: id, trackId, startTicks });
+        activeGraphNodeId = null;
+        activeGraphEdgeId = null;
         activeClipId = id;
-        setMessage("CLIP MOVED · CHANGE RECORDED IN PROJECT HISTORY");
+        const clip = allClips().find((item) => item.id === id);
+        activeAssetId = clip ? clip.assetId : activeAssetId;
+        playheadTicks = startTicks;
+        compactPanel = "timeline";
+        setMessage("CLIP MOVED TO " + targetTrack.name.toUpperCase() + " · EDIT REMAINS NON-DESTRUCTIVE");
         render();
         return;
       }
@@ -1061,11 +1067,13 @@
       const duration = Math.max(asset.metadata.durationTicks || secondsToTicks(5), 1);
       const clip = createClip(asset.id, node.id, startTicks, duration);
       store.dispatch({ type: "add-clip", clip, trackId });
+      activeGraphNodeId = null;
+      activeGraphEdgeId = null;
       activeAssetId = asset.id;
       activeClipId = clip.id;
-      compactPanel = "inspector";
+      compactPanel = "timeline";
       playheadTicks = startTicks;
-      setMessage("SOURCE PLACED AT " + ticksToSeconds(startTicks).toFixed(2) + " S");
+      setMessage("SOURCE PLACED AT " + ticksToSeconds(startTicks).toFixed(2) + " S · ORIGINAL SOURCE RETAINED");
       render();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "TIMELINE DROP FAILED");
