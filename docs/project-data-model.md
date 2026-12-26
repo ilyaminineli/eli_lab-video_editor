@@ -1,6 +1,6 @@
 # Project Data Model
 
-Status: M0 conceptual contract. Concrete TypeScript interfaces and schema validation are implemented in M1.
+Status: implemented JavaScript contract, ProjectDocument schema version 2. This document records both the M2 realisation shape and the intended extension points.
 
 ## Design rules
 
@@ -26,8 +26,12 @@ Project
     timebase
     color: workingSpace, transferFunction (future-ready)
   assets[]
-  compositions[]
+  composition                 // active realisation's composition view
   realisations[]
+    id
+    name
+    composition               // independent graph + timeline snapshot
+    createdAt
   activeRealisationId
   provenance[]
   editorState
@@ -86,20 +90,18 @@ A clip stores source/graph reference, project start, source in/out, playback rat
 
 ### Realisation
 
-An independent interpretation of a composition.
+An independent interpretation of the shared source registry. In schema v2, each realisation owns a complete composition snapshot:
 
 - `id`
 - `name`
-- `compositionId`
-- `parentRealisationId` (optional)
-- `graphState` / graph revision
-- `timelineState` / timeline revision
-- `creativeMode`
-- `visualFamily`
-- `constraints`
+- `composition` — independently identified graph, output node, tracks and clips
 - `createdAt`
 
-A realisation is not merely a rendered video file. It is an editable state that can be compared, branched and revised.
+The project stores `activeRealisationId` and exposes its composition at `project.composition` for the active authoring view. The active composition is mirrored into the matching realisation record on every project command. Switching realisations swaps the active composition; it does not copy or mutate source assets.
+
+Creating a realisation deep-clones composition, graph-node, edge, track and clip IDs while retaining the project-level asset IDs referenced by source nodes and clips. This prevents branch edits from colliding while keeping the underlying source material shared.
+
+Future realisation metadata such as creative mode, visual family, constraints and parent-branch lineage can be added without changing the shared-source invariant.
 
 ### Provenance record
 
