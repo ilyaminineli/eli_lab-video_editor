@@ -21,6 +21,7 @@ export default function App() {
   const [saved, setSaved] = useState<{ id: string; name: string; updatedAt: string }[]>([]);
   const [message, setMessage] = useState("LOCAL SESSION · NOT SAVED");
   const [busy, setBusy] = useState(false);
+  const [mediaQuery, setMediaQuery] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
   const openRef = useRef<HTMLInputElement>(null);
   const relinkRef = useRef<HTMLInputElement>(null);
@@ -43,6 +44,7 @@ export default function App() {
   }, []);
 
   const activeAsset = project.assets.find((item) => item.id === activeAssetId) ?? null;
+  const filteredAssets = project.assets.filter((asset) => asset.displayName.toLowerCase().includes(mediaQuery.trim().toLowerCase()));
   const activeClip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((clip) => clip.id === activeClipId) ?? null;
   const totalClips = project.composition.timeline.tracks.reduce((count, track) => count + track.clips.length, 0);
   const evaluation = useMemo(() => evaluateCompositionAtTime(project, playheadTicks), [project, playheadTicks]);
@@ -214,11 +216,13 @@ export default function App() {
 
     <section className="workspace">
       <aside className="panel media">
-        <Heading index="01" title="MEDIA" info={project.assets.length + " ITEMS"} />
-        <button className="import" onClick={() => importRef.current?.click()} disabled={busy}>＋ IMPORT LOCAL MEDIA</button>
+        <Heading index="01" title="SOURCE BIN" info={project.assets.length + " ITEMS"} />
+        <button className="import" onClick={() => importRef.current?.click()} disabled={busy}><span>＋</span> IMPORT MEDIA <kbd>⌘ I</kbd></button>
+        <label className="media-search-wrap"><span>⌕</span><input className="media-search" value={mediaQuery} onChange={(event) => setMediaQuery(event.target.value)} placeholder="Find source…" aria-label="Filter media sources" /></label>
         <div className="asset-list">
-          {!project.assets.length && <div className="empty">No source material.<small>Import video, audio or still images from this device.</small></div>}
-          {project.assets.map((asset) => <article className={"asset " + (asset.id === activeAssetId ? "selected" : "")} key={asset.id}>
+          {!project.assets.length && <div className="empty">Your source bin is empty.<small>Bring in video, audio or still images to begin a composition.</small></div>}
+          {project.assets.length > 0 && filteredAssets.length === 0 && <div className="empty">No matching sources.<small>Try another filename.</small></div>}
+          {filteredAssets.map((asset) => <article className={"asset " + (asset.id === activeAssetId ? "selected" : "")} key={asset.id}>
             <button className="asset-main" onClick={() => { setActiveAssetId(asset.id); setActiveClipId(null); }}>
               <span className={"kind " + asset.kind}>{asset.kind === "video" ? "V" : asset.kind === "audio" ? "A" : "I"}</span>
               <span className="asset-label"><b title={asset.displayName}>{asset.displayName}</b><small>{asset.kind.toUpperCase()} · {bytes(asset.sourceReference.size)}</small></span>
@@ -236,16 +240,16 @@ export default function App() {
 
       <section className="center">
         <section className="panel viewer">
-          <Heading index="02" title="VIEWER" info={compositionClip ? "TIMELINE COMPOSITION" : totalClips ? "NO ACTIVE CLIP" : "SOURCE MONITOR"} />
+          <Heading index="02" title="PROGRAM VIEWER" info={compositionClip ? "TIMELINE COMPOSITION" : totalClips ? "NO ACTIVE CLIP" : "SOURCE MONITOR"} />
           <div className="stage">
             {previewAsset && files.current.has(previewAsset.id) ? <Preview key={previewAsset.id + (previewClip?.id ?? "source")} asset={previewAsset} runtime={files.current.get(previewAsset.id)!} currentTimeSeconds={previewSourceTime} onTimeUpdate={previewClip ? (seconds) => updatePlayheadFromSource(previewClip, seconds) : undefined} />
-              : <div className="placeholder"><span>＋</span><b>{previewAsset ? "SOURCE OFFLINE" : totalClips ? "NO ACTIVE CLIP" : "COMPOSITION EMPTY"}</b><small>{previewAsset ? "Relink this source to preview the composition." : totalClips ? "Move the playhead over a clip to preview it." : "Import local media, then place it on the timeline."}</small></div>}
+              : <ViewerEmpty title={previewAsset ? "SOURCE OFFLINE" : totalClips ? "NO ACTIVE CLIP" : "READY FOR MATERIAL"} detail={previewAsset ? "Relink this source to preview the composition." : totalClips ? "Move the playhead over a clip to preview it." : "Import a local file to begin building your composition."} canImport={!previewAsset && totalClips === 0} onImport={() => importRef.current?.click()} />}
           </div>
           <div className="viewer-meta"><span>{previewAsset?.displayName ?? "—"}</span><span>{previewAsset?.metadata.width ? previewAsset.metadata.width + " × " + previewAsset.metadata.height : previewAsset?.metadata.mimeType ?? "1920 × 1080"}</span><span>{compositionClip ? "COMPOSITION OUTPUT" : "SOURCE PREVIEW"}</span></div>
         </section>
 
         <section className="panel graph">
-          <Heading index="03" title="COMPOSITION GRAPH" info={validation.valid ? "GRAPH VALID" : "GRAPH ERROR"} />
+          <Heading index="03" title="NODE OVERVIEW" info={validation.valid ? "GRAPH VALID" : "GRAPH ERROR"} />
           <div className="graph-view">
             <div className="sources">
               {sources.length === 0 && <small className="muted">SOURCE NODES APPEAR AFTER IMPORT.</small>}
@@ -264,7 +268,7 @@ export default function App() {
       </section>
 
       <aside className="panel inspector">
-        <Heading index="04" title="INSPECTOR" info="CONTEXT" />
+        <Heading index="04" title="INSPECTOR" info={activeClip ? "CLIP" : activeAsset ? "SOURCE" : "—"} />
         {activeClip ? <div className="inspect">
           <small>TIMELINE CLIP / EDITABLE</small><h2>{project.assets.find((asset) => asset.id === activeClip.assetId)?.displayName ?? "Unknown source"}</h2>
           <Prop label="START" value={ticksToSeconds(activeClip.startTicks).toFixed(2) + " s"} />
@@ -306,6 +310,11 @@ export default function App() {
 
 function Heading({ index, title, info }: { index: string; title: string; info?: string }) {
   return <div className="heading"><div><span>{index}</span><b>{title}</b></div>{info && <small>{info}</small>}</div>;
+}
+function ViewerEmpty({ title, detail, canImport, onImport }: { title: string; detail: string; canImport: boolean; onImport: () => void }) {
+  return canImport
+    ? <button className="viewer-empty-action" onClick={onImport}><span className="viewer-empty-mark">＋</span><b>{title}</b><small>{detail}</small><em>SELECT LOCAL MEDIA</em></button>
+    : <div className="placeholder"><span>／</span><b>{title}</b><small>{detail}</small></div>;
 }
 function Preview({ asset, runtime, currentTimeSeconds, onTimeUpdate }: { asset: Asset; runtime: MediaFileRuntime; currentTimeSeconds: number; onTimeUpdate?: (seconds: number) => void }) {
   const mediaRef = useRef<HTMLMediaElement>(null);
