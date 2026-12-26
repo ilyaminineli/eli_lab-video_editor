@@ -44,6 +44,7 @@ export default function App() {
 
   const activeAsset = project.assets.find((item) => item.id === activeAssetId) ?? null;
   const activeClip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((clip) => clip.id === activeClipId) ?? null;
+  const totalClips = project.composition.timeline.tracks.reduce((count, track) => count + track.clips.length, 0);
   const evaluation = useMemo(() => evaluateCompositionAtTime(project, playheadTicks), [project, playheadTicks]);
   const timelineClipAtPlayhead = project.composition.timeline.tracks.flatMap((track) => track.clips).find((clip) => playheadTicks >= clip.startTicks && playheadTicks < clip.startTicks + clip.durationTicks) ?? null;
   const compositionClip = evaluation.video.at(-1) ?? evaluation.audio.at(-1) ?? null;
@@ -53,7 +54,6 @@ export default function App() {
   const timelineEndTicks = Math.max(secondsToTicks(15), ...project.composition.timeline.tracks.flatMap((track) => track.clips.map((clip) => clip.startTicks + clip.durationTicks)));
   const sources = project.composition.graph.nodes.filter((node): node is Extract<GraphNode, { type: "source" }> => node.type === "source");
   const validation = useMemo(() => validateGraph(project.composition.graph), [project.composition.graph]);
-  const totalClips = project.composition.timeline.tracks.reduce((count, track) => count + track.clips.length, 0);
 
   async function refreshSaved() {
     try { setSaved(await repository.list()); } catch { setSaved([]); }
@@ -314,8 +314,8 @@ function Preview({ asset, runtime, currentTimeSeconds, onTimeUpdate }: { asset: 
     if (!media || asset.kind === "image" || !Number.isFinite(currentTimeSeconds)) return;
     if (Math.abs(media.currentTime - currentTimeSeconds) > 0.3) media.currentTime = currentTimeSeconds;
   }, [asset.kind, runtime.objectUrl, currentTimeSeconds]);
-  if (asset.kind === "video") return <video ref={mediaRef as React.RefObject<HTMLVideoElement>} src={runtime.objectUrl} controls playsInline preload="metadata" onTimeUpdate={(event) => onTimeUpdate?.(event.currentTarget.currentTime)} />;
-  if (asset.kind === "audio") return <div className="audio-preview"><b>AUDIO<br />SOURCE</b><audio ref={mediaRef as React.RefObject<HTMLAudioElement>} src={runtime.objectUrl} controls preload="metadata" onTimeUpdate={(event) => onTimeUpdate?.(event.currentTarget.currentTime)} /></div>;
+  if (asset.kind === "video") return <video ref={(element) => { mediaRef.current = element; }} src={runtime.objectUrl} controls playsInline preload="metadata" onTimeUpdate={(event) => onTimeUpdate?.(event.currentTarget.currentTime)} />;
+  if (asset.kind === "audio") return <div className="audio-preview"><b>AUDIO<br />SOURCE</b><audio ref={(element) => { mediaRef.current = element; }} src={runtime.objectUrl} controls preload="metadata" onTimeUpdate={(event) => onTimeUpdate?.(event.currentTarget.currentTime)} /></div>;
   return <img src={runtime.objectUrl} alt={asset.displayName} />;
 }
 function Prop({ label, value }: { label: string; value: string }) {
