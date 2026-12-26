@@ -130,7 +130,9 @@
       compareRealisation, compareEvaluation,
       comparePreviewAsset: comparisonPreview ? comparisonPreview.asset : null,
       comparePreviewClip: comparisonPreview ? comparisonPreview.clip : null,
-      comparePreviewSourceTime: comparisonPreview ? comparisonPreview.sourceTime : 0
+      comparePreviewSourceTime: comparisonPreview ? comparisonPreview.sourceTime : 0,
+      hasVisualTimeline: project.composition.timeline.tracks.some((track) => track.kind === "video" && track.clips.length > 0),
+      compareHasVisualTimeline: Boolean(compareRealisation && compareRealisation.composition.timeline.tracks.some((track) => track.kind === "video" && track.clips.length > 0))
     };
   }
 
@@ -167,7 +169,7 @@
   }
 
   function renderPreviewContent(asset, clip, sourceTime, mediaId, controls, allowEmptyDemo, evaluation, canvasId) {
-    if (evaluation && evaluation.video && evaluation.video.length) {
+    if (evaluation && evaluation.video && (evaluation.video.length || (arguments.length > 8 && arguments[8]))) {
       return '<canvas id="' + canvasId + '" class="composition-canvas" width="' +
         project.settings.canvas.width + '" height="' + project.settings.canvas.height +
         '" aria-label="Composited visual output from ' + evaluation.video.length + ' active video layers"></canvas>';
@@ -206,9 +208,9 @@
         .map((item) => '<option value="' + esc(item.id) + '" ' + (item.id === view.compareRealisation.id ? "selected" : "") + '>' + esc(item.name) + '</option>').join("");
       stages = '<div class="realisation-compare">' +
         '<section class="compare-pane"><div class="compare-pane-label"><span>A / ACTIVE</span><b>' + esc(view.activeRealisation ? view.activeRealisation.name : "ACTIVE") + '</b></div>' +
-        '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, true, view.evaluation, "editor-compositor") + '</div></section>' +
+        '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, true, view.evaluation, "editor-compositor", view.hasVisualTimeline) + '</div></section>' +
         '<section class="compare-pane"><div class="compare-pane-label"><span>B / COMPARISON</span><select id="compare-realisation-select">' + compareOptions + '</select></div>' +
-        '<div class="stage">' + renderPreviewContent(view.comparePreviewAsset, view.comparePreviewClip, view.comparePreviewSourceTime, "editor-compare-video", false, false, view.compareEvaluation, "editor-compare-compositor") + '</div></section></div>';
+        '<div class="stage">' + renderPreviewContent(view.comparePreviewAsset, view.comparePreviewClip, view.comparePreviewSourceTime, "editor-compare-video", false, false, view.compareEvaluation, "editor-compare-compositor", view.compareHasVisualTimeline) + '</div></section></div>';
       metadata = '<span>' + esc(asset ? asset.displayName : "—") + '</span><span>A/B · SAME PROJECT TIME</span><span>' + esc(dimensions) + '</span>';
     } else {
       stages = '<div class="stage">' + renderPreviewContent(view.previewAsset, view.previewClip, view.previewSourceTime, "editor-preview-video", true, view.totalClips === 0, view.evaluation, "editor-compositor") + '</div>';
