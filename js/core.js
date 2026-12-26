@@ -502,9 +502,9 @@
             graph: {
               ...cloned.graph,
               nodes: sourceAndOutputNodes,
-              connections: cloned.graph.connections.filter((edge) =>
-                retainedNodeIds.has(edge.from.nodeId) && retainedNodeIds.has(edge.to.nodeId)
-              )
+              connections: sourceAndOutputNodes
+                .filter((node) => node.type === "source")
+                .map((node) => createSourceConnection(node, cloned.graph.outputNodeId))
             },
             timeline: {
               tracks: cloned.timeline.tracks.map((item) => ({ ...item, clips: [] }))
