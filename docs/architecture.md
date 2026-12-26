@@ -54,13 +54,31 @@ Video tracks are stored in bottom-to-top order in the composition timeline. The 
 
 The program viewer uses a Canvas2D compositor for timeline output. It draws image and video sources into the project canvas in evaluator order, fitting each source into the project frame. Source video elements remain browser-managed local object URLs and are cached per timeline clip and preview surface; they are not persisted as project data. The playhead clock drives video seeking and playback-rate mapping. In A/B mode, the active and comparison realisations are evaluated independently at the same project time and drawn to separate canvases.
 
-### M2.4 — Typed clip-local processing nodes
+### M2.4 — Typed spatial processing graph
 
-The first executable graph operation is color-adjust. Each node belongs to a timeline clip instance (not the shared asset), stores versioned parameters (brightness, contrast, saturation and hue), and is connected through typed image ports. The original direct source-to-output connection remains as the base route; the processing route is additive and clip-scoped. The evaluator resolves the node parameters for each active clip, and the Canvas2D backend applies them through its filter pipeline. Commands add, update and remove nodes, with validation, provenance and undo/redo. Realisation cloning remaps each operation's owning clip ID.
+The first executable graph operation is clip-local `color-adjust`. A node owns parameters (brightness, contrast, saturation and hue) on a timeline clip instance, never on the shared source asset. The Canvas2D preview applies the operation through browser CSS-filter semantics; this is a preview approximation, not color-managed grading.
 
-The GRAPH panel is a spatial view of the canonical composition graph. Source, color-adjust and output nodes are positioned from each node's saved `position` metadata, and connection paths are projected from the actual typed `connections` array rather than inferred from a visual layout. Dragging a node commits one `move-graph-node` command on pointer release; the command validates world coordinates, records provenance and participates in undo/redo. Node positions are part of each realisation's composition snapshot and are remapped/copied when a realisation is forked. Selection exposes context-specific properties in the existing Inspector. Canvas pan/zoom/fit are transient view state and do not alter project semantics. The current editor displays existing routes but does not yet create, reconnect or delete edges interactively. Multiple operation nodes can be stored per clip; their current evaluation order is the order in which they appear in the composition graph. This first pass uses browser CSS filter semantics and is a preview operation, not a color-managed grading pipeline.
+The GRAPH panel is a spatial view of the canonical graph. Node coordinates are saved composition layout metadata; viewport pan/zoom/fit and selection remain transient UI state. Typed SVG connection paths are derived from `graph.connections`. Source, Color and output nodes expose typed input/output ports. Pointer/touch gestures create routes, reconnect selected edges and remove selected edges through project commands. Core validation rejects missing nodes/ports, incompatible media types, duplicate edges, occupied Color inputs, cross-clip operation routes and cycles. Composition output remains multi-input for video layers and audio. Each edit records provenance and participates in undo/redo.
 
-Audio preview remains outside this compositor. This slice does not claim synchronized multi-track audio mixing; that remains M5.
+Evaluation walks the actual source → processing → output path for the active clip. It does not infer processing order from screen position or node-array order. Adding a Color node inserts it at the end of the currently evaluated clip-local path; removing a node bridges its immediate neighbors when valid. These commands preserve manually edited routes rather than silently rebuilding an assumed default chain. Node positions and graph connections belong to each realisation's composition snapshot.
+
+### Responsive timeline authoring
+
+The workspace panel strip exposes MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE. In compact layouts, TIMELINE expands as the primary work panel while keeping the same project and composition state. Desktop retains its persistent timeline. Timeline zoom is a view parameter shared by the ruler, lane grid, clip geometry, scrub/drop conversion and pointer gestures; it does not alter project time.
+
+Timeline commands support frame-snapped clip movement, compatible video-layer moves and end trimming with source-range validation. Lane clicks scrub project time and the selected source can be placed at the playhead. The responsive timeline provides explicit pointer/touch move and trim handles rather than relying on hover-only affordances. Audio/video track-kind changes are rejected.
+
+### Procedural generation contract
+
+Generators create editable plans and project entities, not flattened replacement media. A generation run records its selected sources, recipe/style, version, seed, constraints and output IDs in project data/provenance.
+
+Auto Montage uses a deterministic seeded planner to produce frame-aligned, source-linked timeline clips. Its default is a new realisation with cloned graph/track identities, a clean timeline and the same project-level source registry. Appending into the current realisation is an explicit choice. Each generated clip retains source in/out and per-run recipe metadata, so the result remains individually editable and reproducible.
+
+Auto Color currently emits an ordinary clip-local Color node with deterministic recipe parameters. The parameters remain editable in the existing Inspector. This is the first procedural effect path; it does not constitute a general auto-FX registry.
+
+This contract borrows from the deterministic generation → event/score → stems → routing/automation → project lineage pattern used in [Reawarp](https://github.com/ilyaminineli/eli_lab-reawarp), but does not import its Python/audio architecture. The video-editor equivalent is selected sources + constraints + recipe/seed → cut/node plan → clip/node instances → provenance. Optional local audio analysis may later expose beat/onset/phrase markers as inspectable timing metadata; it is not implemented yet and must never be required for manual editing or presented as inferred creative intent.
+
+Audio preview and synchronized multi-track mixing remain M5.
 
 ### M2.3 — Per-clip visual parameters
 
@@ -135,4 +153,4 @@ WebCodecs provides codec primitives, not a complete media-container demux/mux sy
 
 ### Responsive workstation behavior
 
-The application shell keeps one canonical project state while compact layouts switch the visible authoring panel. The panel switcher changes only presentation; media, viewer, graph, Inspector and timeline remain adapters over the same project. Timeline zoom is a view parameter shared by ruler spacing, clip geometry and pointer-to-time conversion, so responsive changes do not alter project timing. The compact layout keeps the timeline persistent and uses progressive disclosure for source bin, graph and Inspector access.
+The application shell keeps one canonical project state while compact layouts switch the visible authoring panel. The five-panel switcher changes only presentation; MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE remain adapters over the same project. On compact screens, the timeline has a focused panel state rather than being compressed into the viewer/graph area. On desktop it remains persistent below the primary workspace. Timeline and graph viewport navigation never alters project timing or graph semantics.
