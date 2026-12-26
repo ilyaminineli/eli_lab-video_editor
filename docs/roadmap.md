@@ -48,7 +48,6 @@
 - [x] Canvas2D compositor for simultaneous image/video layers in the program viewer.
 - [x] Playhead-aware layer seeking and a project-clock play/pause transport.
 - [x] A/B comparison evaluates and composites each realisation independently at the shared playhead.
-- [ ] Typed graph operations and an editable graph canvas.
 - [x] Per-layer position, scale, rotation, fit, crop, opacity and blend parameters.
 - [x] Inspector controls write visual changes through project commands with provenance and undo/redo.
 - [x] Canvas compositor applies per-layer transforms, crop, opacity and blend in track order.
@@ -59,7 +58,6 @@
 **M2.1 exit:** create a variation from shared sources, make a different timeline edit, switch between the two, and compare them without losing either state. Core model coverage is in place; direct-browser acceptance of the realisation workflow remains to be completed.
 
 **M2.2 exit:** add at least two video layers, place overlapping sources on separate tracks, and see them composited in track order in the program viewer. The canvas compositor and transport are implemented; direct-browser acceptance with actual local video and image files remains to be completed.
-
 
 **M2.3 exit:** edit visual properties on one layer and see those properties apply in the program compositor; compare independent treatments across realisations; save/reopen without losing visual parameters. Model and runtime wiring tests are in place; browser acceptance using overlapping local image/video sources remains pending.
 
