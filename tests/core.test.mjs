@@ -740,7 +740,8 @@ test("auto montage generation is deterministic, seeded and creates editable sour
   store.redo();
   assert.equal(store.project.composition.timeline.tracks.find((item) => item.id === track.id).clips.length, firstPlan.length);
   assert.throws(() => store.dispatch({
-    type: "generate-auto-montage", trackId: store.project.composition.timeline.tracks.find((item) => item.kind === "audio").id,
+    type: "generate-auto-montage", createRealisation: false,
+    trackId: store.project.composition.timeline.tracks.find((item) => item.kind === "audio").id,
     assetIds: [video.id], targetDurationTicks: options.targetDurationTicks, seed: options.seed, style: options.style
   }), /video track/);
 });
