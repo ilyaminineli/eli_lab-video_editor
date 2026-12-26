@@ -835,6 +835,10 @@ test("auto montage generation is deterministic, seeded and creates editable sour
     assetIds: [video.id], targetDurationTicks: options.targetDurationTicks, seed: options.seed, style: options.style
   }), /video track/);
   const unavailable = { ...video, availability: "missing" };
+  store.replace({
+    ...store.project,
+    assets: store.project.assets.map((asset) => asset.id === unavailable.id ? unavailable : asset)
+  });
   assert.throws(() => {
     store.dispatch({
       type: "generate-auto-montage", createRealisation: false, trackId: track.id,
