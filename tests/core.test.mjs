@@ -4,7 +4,7 @@ import "../js/core.js";
 const {
   createProject, createId, parseProjectDocument, normalizeProjectForReopen,
   ProjectStore, createClip, validateGraph, frameDurationTicks, generateMontagePlan,
-  secondsToTicks, ticksToSeconds, TICKS_PER_SECOND, evaluateCompositionAtTime
+  generateAutoColorParameters, secondsToTicks, ticksToSeconds, TICKS_PER_SECOND, evaluateCompositionAtTime
 } = globalThis.ELIEditorCore;
 
 function sampleAsset(id = "asset_test", kind = "video") {
@@ -638,6 +638,41 @@ test("graph validation detects cycles and occupied processing inputs", () => {
   assert.equal(result.valid, false);
   assert.match(result.errors.join(" "), /cycle/);
   assert.match(result.errors.join(" "), /input is already occupied/);
+});
+
+test("auto color recipes are deterministic and create editable clip-local processing nodes", () => {
+  const firstParameters = generateAutoColorParameters("warm-memory", 742);
+  const secondParameters = generateAutoColorParameters("warm-memory", 742);
+  assert.deepEqual(firstParameters, secondParameters);
+  assert.notDeepEqual(firstParameters, generateAutoColorParameters("cool-signal", 742));
+  assert.throws(() => generateAutoColorParameters("unknown", 742), /Unsupported auto color recipe/);
+  assert.throws(() => generateAutoColorParameters("warm-memory", -1), /unsigned 32-bit/);
+
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({
+    type: "generate-auto-color-effect", clipId: clip.id,
+    nodeId: "node_auto_color", style: "warm-memory", seed: 742
+  });
+  const node = store.project.composition.graph.nodes.find((item) => item.id === "node_auto_color");
+  assert.ok(node);
+  assert.equal(node.type, "color-adjust");
+  assert.equal(node.clipId, clip.id);
+  assert.deepEqual(node.parameters, firstParameters);
+  assert.deepEqual(node.generation, {
+    generatorId: "auto-color", generatorVersion: 1, seed: 742, style: "warm-memory"
+  });
+  assert.equal(store.project.provenance.at(-1).operationType, "generate-auto-color-effect");
+  const evaluation = evaluateCompositionAtTime(store.project, secondsToTicks(1));
+  assert.equal(evaluation.video[0].operations.length, 1);
+  assert.deepEqual(evaluation.video[0].operations[0].parameters, firstParameters);
+  store.undo();
+  assert.equal(store.project.composition.graph.nodes.some((item) => item.id === node.id), false);
+  store.redo();
+  assert.equal(store.project.composition.graph.nodes.some((item) => item.id === node.id), true);
 });
 
 test("clips can move between compatible video layers and undo the move", () => {
