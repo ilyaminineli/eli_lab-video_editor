@@ -53,18 +53,25 @@ M2.1 adds an active-realisation selector, a create-variation action and an A/B c
 
 M2.2 adds a **＋ VIDEO LAYER** timeline action and a play/pause transport. Video tracks are presented top-to-bottom while the project stores their compositing order bottom-to-top. The viewer composites active local image/video layers into a project-sized canvas; the same compositor is used independently for both sides of A/B comparison.
 
-M2.3 adds clip-local transform, crop, opacity, fit and blend controls in the Inspector. Those values belong to the clip instance rather than the shared asset, so one source can be treated differently in each realisation and each timeline placement. Direct manipulation handles remain a later step; the Inspector is the precise property editor for now. A freeform node canvas, animated visual parameters and synchronized multitrack audio remain separate milestones.
+M2.3 adds clip-local transform, crop, opacity, fit and blend controls in the Inspector. Those values belong to the clip instance rather than the shared asset, so one source can be treated differently in each realisation and each timeline placement. M2.4 adds the spatial graph canvas and typed connection gestures while retaining the Inspector as the precise property editor. M2.5 will add direct manipulation handles in the viewer; those handles must write through the same clip-visual command rather than own a separate transform state.
 
 Future visual changes should be reviewed against the actual project model and interaction flow. Prefer one clear hierarchy over accumulating panels and decorative controls.
 
 
-## M2.4 — Processing node controls
+## M2.4 — Spatial graph and procedural operations
 
-The clip inspector exposes a clip-local graph operation section. The first operation is Color, with brightness, contrast, saturation and hue parameters plus node removal. The node overview lists the processing operations and their owning source context. These controls mutate the canonical graph through project commands; they do not keep panel-local values.
+The GRAPH panel renders the actual typed composition graph. Nodes have saved positions, port handles and visible connection paths. Drag output → input to create a connection; select a wire to inspect/remove it; with a wire selected, use the port gesture to reconnect it. Invalid types, occupied processing inputs and cycles are rejected by the project core. Node moves and edge edits are provenance-tracked and undoable.
 
+Selecting a source, Color node or output opens contextual properties in the existing Inspector. Color nodes remain clip-local; their parameters affect only the timeline clip instance that owns the node. Graph pan/zoom/fit are transient view controls.
+
+The TIMELINE panel is now a focused compact workspace. On desktop, the timeline remains persistent. At compact widths, the fifth panel tab expands it without replacing the rest of the application. The timeline exposes explicit move and end-trim grips, frame snapping, lane scrubbing, playhead-aware source placement and compatible video-layer moves. The ruler, grid, clip placement and gestures share one zoom scale.
+
+Auto Montage creates ordinary source-linked clips from a deterministic seeded cut plan. By default, it creates a clean new realisation while retaining shared source assets; appending to the active realisation is explicit. Auto Color creates a real editable clip-local Color node from a deterministic style recipe and seed. Neither generator flattens its result or silently overwrites source media.
 
 ## Responsive workstation pass
 
-The workspace keeps its desktop three-pane arrangement while widths permit. At compact widths, a persistent four-way panel strip switches between MEDIA, VIEWER, GRAPH and INSPECTOR without removing project context. The timeline remains available beneath the active panel, with horizontal track navigation, larger touch targets and zoom controls. Timeline zoom is shared by ruler spacing, clip placement geometry and drag/drop time conversion. Selecting a clip or graph operation opens the Inspector; selecting a graph operation resolves its owning clip.
+The workspace retains its three-pane arrangement on desktop while widths permit. At compact widths, the five-way panel strip switches between MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE without discarding project context. TIMELINE is an expanded working mode rather than a compressed strip; horizontal track navigation remains available and the video/audio layer labels stay readable.
 
-Do not solve mobile by shrinking every desktop panel into one column. Preserve the program viewer as the default focus, reveal other work areas on demand, and keep the timeline visible. Top-bar actions remain horizontally scrollable instead of wrapping into an unstructured stack.
+Node and clip grips have explicit pointer/touch targets. Timeline zoom is shared by ruler spacing, lane-grid spacing, clip geometry, scrub/drop conversion and gesture mapping. Selection in the graph or timeline opens the existing Inspector, and all persistent edits still go through project commands.
+
+Do not solve mobile by shrinking every desktop panel into one column. Preserve the program viewer as the default focus, reveal other work areas on demand, and let TIMELINE occupy the compact workspace when editing placement. Top-bar actions remain horizontally scrollable instead of wrapping into an unstructured stack.
