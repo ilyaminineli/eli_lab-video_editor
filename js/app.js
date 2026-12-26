@@ -330,9 +330,13 @@
       const audio = edge.to.portId === "audio" ? " graph-wire-audio" : "";
       const selected = edge.id === activeGraphEdgeId ? " graph-wire-selected" : "";
       const path = "M " + x1 + " " + y1 + " C " + (x1 + bend) + " " + y1 + ", " + (x2 - bend) + " " + y2 + ", " + x2 + " " + y2;
-      return '<path class="graph-wire' + audio + selected + '" d="' + path + '">' +
+      return '<path class="graph-wire' + audio + selected + '" data-from-node="' + esc(edge.from.nodeId) +
+        '" data-from-port="' + esc(edge.from.portId) + '" data-to-node="' + esc(edge.to.nodeId) +
+        '" data-to-port="' + esc(edge.to.portId) + '" d="' + path + '">' +
         '<title>' + esc(fromNode.type + " / " + edge.from.portId + " → " + toNode.type + " / " + edge.to.portId) + '</title></path>' +
-        '<path class="graph-wire-hit" data-edge-id="' + esc(edge.id) + '" role="button" tabindex="0" aria-label="Select connection" d="' + path + '"></path>';
+        '<path class="graph-wire-hit" data-edge-id="' + esc(edge.id) + '" data-from-node="' + esc(edge.from.nodeId) +
+        '" data-from-port="' + esc(edge.from.portId) + '" data-to-node="' + esc(edge.to.nodeId) +
+        '" data-to-port="' + esc(edge.to.portId) + '" role="button" tabindex="0" aria-label="Select connection" d="' + path + '"></path>';
     }).join("");
     const cards = nodes.map((node, index) => renderGraphNode(node, index, nodes)).join("");
     const zoomPercent = Math.round(graphViewport.zoom * 100);
@@ -603,7 +607,7 @@
       '<button data-action="export">EXPORT JSON</button><button data-action="open-json">OPEN JSON</button></div>' +
       '<div class="local"><i></i> LOCAL ONLY</div></header>' +
       '<nav class="workspace-tabs" aria-label="Workspace panels">' +
-      [["media","MEDIA"],["viewer","VIEWER"],["graph","GRAPH"],["inspector","INSPECTOR"]].map(([panel,label]) =>
+      [["media","MEDIA"],["viewer","VIEWER"],["graph","GRAPH"],["inspector","INSPECTOR"],["timeline","TIMELINE"]].map(([panel,label]) =>
         '<button data-action="set-workspace-panel" data-panel="' + panel + '" aria-pressed="' + (compactPanel === panel) +
         '" class="' + (compactPanel === panel ? "active" : "") + '">' + label + '</button>'
       ).join("") + '</nav>' +
@@ -1298,6 +1302,7 @@
       event.preventDefault();
       return;
     }
+    if (event.target.closest(".graph-wire-hit")) return;
     const node = event.target.closest(".graph-node[data-graph-node]");
     if (node) {
       graphPointer = {
