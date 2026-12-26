@@ -416,21 +416,53 @@
         const source = project.composition.graph.nodes.find((node) => node.id === clip.sourceNodeId);
         if (!source || source.type !== "source") throw new Error("Clip source node is invalid.");
         const existing = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === clip.id);
+        const sourcePosition = source.position || { x: 40, y: 90 };
         const node = {
           id: createId("node"), type: "color-adjust", version: 1, clipId: clip.id,
           name: "COLOR / " + String(existing.length + 1).padStart(2, "0"),
           parameters: { brightness: 1, contrast: 1, saturation: 1, hue: 0 },
-          position: { x: 300 + existing.length * 220, y: 180 + existing.length * 80 }
+          position: {
+            x: Math.min(9800, Math.max(280, sourcePosition.x + 240) + existing.length * 220),
+            y: sourcePosition.y
+          }
         };
-        const previous = existing.at(-1);
-        const fromNodeId = previous ? previous.id : source.id;
         const graphNodes = [...project.composition.graph.nodes, node];
-        const graphWithNode = { ...project.composition.graph, nodes: graphNodes };
+        const outputNode = graphNodes.find((item) => item.id === project.composition.graph.outputNodeId);
+        const minimumOutputX = Math.min(10000, node.position.x + 240);
+        const positionedNodes = graphNodes.map((item) =>
+          item.id === outputNode.id && item.position.x < minimumOutputX
+            ? { ...item, position: { ...item.position, x: minimumOutputX } }
+            : item
+        );
+        const graphWithNode = { ...project.composition.graph, nodes: positionedNodes };
         const graph = rebuildClipOperationConnections(graphWithNode, clip,
           graphNodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id));
         const validation = validateGraph(graph);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
         const record = makeProvenanceRecord(project, "add-color-operation", [clip.id, source.id], [node.id], { clipId: clip.id, nodeType: node.type });
+        return touch(project, {
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record]
+        });
+      }
+      case "move-graph-node": {
+        const node = project.composition.graph.nodes.find((item) => item.id === command.nodeId);
+        if (!node || !["source", "color-adjust", "output"].includes(node.type)) {
+          throw new Error("Movable graph node does not exist.");
+        }
+        const next = command.position || {};
+        if (!Number.isFinite(next.x) || !Number.isFinite(next.y) ||
+            next.x < 0 || next.y < 0 || next.x > 10000 || next.y > 10000) {
+          throw new Error("Graph node position must use finite coordinates between 0 and 10000.");
+        }
+        const position = { x: Math.round(next.x), y: Math.round(next.y) };
+        const graph = {
+          ...project.composition.graph,
+          nodes: project.composition.graph.nodes.map((item) =>
+            item.id === node.id ? { ...item, position } : item
+          )
+        };
+        const record = makeProvenanceRecord(project, "move-graph-node", [node.id], [node.id], position);
         return touch(project, {
           composition: { ...project.composition, graph },
           provenance: [...project.provenance, record]
