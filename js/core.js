@@ -310,6 +310,26 @@
           editorState: { ...project.editorState, selectedAssetId: asset.id, selectedClipId: command.clip.id }
         });
       }
+      case "add-video-track": {
+        const videoTracks = project.composition.timeline.tracks.filter((track) => track.kind === "video");
+        const track = {
+          id: createId("track"),
+          name: "Video " + String(videoTracks.length + 1).padStart(2, "0"),
+          kind: "video",
+          clips: []
+        };
+        const tracks = [...project.composition.timeline.tracks];
+        const firstAudioIndex = tracks.findIndex((item) => item.kind === "audio");
+        if (firstAudioIndex < 0) tracks.push(track);
+        else tracks.splice(firstAudioIndex, 0, track);
+        const record = makeProvenanceRecord(project, "add-video-layer", [], [track.id], {
+          trackId: track.id, name: track.name, layerOrder: videoTracks.length
+        });
+        return touch(project, {
+          composition: { ...project.composition, timeline: { ...project.composition.timeline, tracks } },
+          provenance: [...project.provenance, record]
+        });
+      }
       case "move-clip": {
         if (!Number.isSafeInteger(command.startTicks) || command.startTicks < 0) throw new Error("Clip start must be a non-negative integer tick value.");
         return updateClip(project, command.clipId, (clip) => ({ ...clip, startTicks: command.startTicks }), "move-clip", { startTicks: command.startTicks });
@@ -446,7 +466,10 @@
         const elapsed = playheadTicks - active.startTicks;
         const rate = active.playbackRate;
         const sourceTimeTicks = active.sourceInTicks + Math.round(elapsed * rate.numerator / rate.denominator);
-        if (sourceTimeTicks < active.sourceOutTicks) evaluated.push({ clip: active, asset, sourceTimeTicks });
+        if (sourceTimeTicks < active.sourceOutTicks) evaluated.push({
+          clip: active, asset, sourceTimeTicks, trackId: track.id, trackName: track.name,
+          layerIndex: trackKind === "video" ? evaluated.length : undefined
+        });
       }
       return evaluated;
     };
