@@ -68,6 +68,12 @@ The TIMELINE panel is now a focused compact workspace. On desktop, the timeline 
 
 Auto Montage creates ordinary source-linked clips from a deterministic seeded cut plan. By default, it creates a clean new realisation while retaining shared source assets; appending to the active realisation is explicit. Auto Color creates a real editable clip-local Color node from a deterministic style recipe and seed. Neither generator flattens its result or silently overwrites source media.
 
+## Generative workflow
+
+Auto Montage and Auto Color follow the same interface rule: the user sees a recipe, source scope and seed before applying it. The result is a real set of timeline clips or graph nodes. The default montage branch preserves the active edit; append is a deliberate choice. Generated values remain inspectable and editable in the Inspector.
+
+See [generative workflows](generative-workflows.md) for the candidate, provenance and future audio-analysis contract.
+
 ## Responsive workstation pass
 
 The workspace retains its three-pane arrangement on desktop while widths permit. At compact widths, the five-way panel strip switches between MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE without discarding project context. TIMELINE is an expanded working mode rather than a compressed strip; horizontal track navigation remains available and the video/audio layer labels stay readable.
