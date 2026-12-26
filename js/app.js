@@ -27,6 +27,7 @@
   let busy = false;
   let mediaQuery = "";
   let relinkId = null;
+  let lastPreviewKey = "uninitialised";
 
   const importInput = document.createElement("input");
   importInput.type = "file";
@@ -242,8 +243,9 @@
       '<div class="tracks">' + tracks + '</div></section>';
   }
 
-  function render() {
+  function render(resumePlayback) {
     const view = derive();
+    lastPreviewKey = (view.previewAsset ? view.previewAsset.id : "none") + "|" + (view.previewClip ? view.previewClip.id : "source");
     root.querySelector(".shell")?.remove();
     const savedOptions = saved.map((item) => '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>').join("");
     const shell = document.createElement("main");
@@ -266,10 +268,10 @@
       '<footer class="status"><span id="status-message">' + esc(message) + '</span><span>' +
       project.assets.length + ' SOURCES · ' + view.totalClips + ' CLIPS</span><span>SCHEMA ' + project.schemaVersion + '.0</span></footer>';
     root.insertBefore(shell, importInput);
-    syncViewer(view);
+    syncViewer(view, Boolean(resumePlayback));
   }
 
-  function syncViewer(view) {
+  function syncViewer(view, resumePlayback) {
     const runtime = view.previewAsset ? files.get(view.previewAsset.id) : null;
     const media = root.querySelector("#editor-preview-video, #editor-preview-audio");
     if (!media || !runtime || !view.previewClip) return;
@@ -278,9 +280,13 @@
       if (Number.isFinite(target) && Math.abs(media.currentTime - target) > 0.15) {
         try { media.currentTime = target; } catch (_) {}
       }
+      if (resumePlayback && typeof media.play === "function") void media.play().catch(() => {});
     }, { once: true });
-    if (media.readyState >= 1 && Number.isFinite(target) && Math.abs(media.currentTime - target) > 0.3) {
-      try { media.currentTime = target; } catch (_) {}
+    if (media.readyState >= 1) {
+      if (Number.isFinite(target) && Math.abs(media.currentTime - target) > 0.3) {
+        try { media.currentTime = target; } catch (_) {}
+      }
+      if (resumePlayback && typeof media.play === "function") void media.play().catch(() => {});
     }
     media.addEventListener("timeupdate", () => {
       updatePlayheadFromSource(view.previewClip, media.currentTime);
@@ -309,7 +315,10 @@
     const elapsedProjectTicks = elapsedSourceTicks * clip.playbackRate.denominator / clip.playbackRate.numerator;
     playheadTicks = Math.max(clip.startTicks, Math.min(clip.startTicks + clip.durationTicks,
       Math.round(clip.startTicks + elapsedProjectTicks)));
-    refreshTransport();
+    const view = derive();
+    const previewKey = (view.previewAsset ? view.previewAsset.id : "none") + "|" + (view.previewClip ? view.previewClip.id : "source");
+    if (previewKey !== lastPreviewKey) render(true);
+    else refreshTransport();
   }
 
   async function refreshSaved() {
