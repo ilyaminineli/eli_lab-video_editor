@@ -42,6 +42,12 @@ Application Shell
                 IndexedDB / OPFS / Project Package
 ```
 
+## Runtime shell
+
+The current M1 application is delivered as local static files: `index.html`, `styles.css`, `js/core.js` and `js/app.js`. Browser runtime code uses classic script tags rather than module imports so the project can be opened directly from a local `file://` URL without a bundler or local server. Node.js is optional and used only by repository checks.
+
+The browser shell owns DOM presentation and event wiring. The JavaScript project core owns the canonical project schema, commands, provenance, undo/redo, graph validation/evaluation, timebase and browser-local persistence. Media bytes remain in browser object URLs; only project metadata and local-file references are persisted.
+
 ## Boundaries
 
 ### Project core
