@@ -156,6 +156,8 @@ export default function App() {
   function dropOnTimeline(kind: "asset" | "clip", id: string, trackId: string, startTicks: number) {
     try {
       if (kind === "clip") {
+        const sourceTrack = project.composition.timeline.tracks.find((track) => track.clips.some((clip) => clip.id === id));
+        if (!sourceTrack || sourceTrack.id !== trackId) throw new Error("Cross-track moves are not available yet; move clips within their current track.");
         store.current.dispatch({ type: "move-clip", clipId: id, startTicks });
         setActiveClipId(id);
         setMessage("CLIP MOVED · CHANGE RECORDED IN PROJECT HISTORY");
