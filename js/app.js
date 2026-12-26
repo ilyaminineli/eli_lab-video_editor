@@ -528,8 +528,8 @@
     const selectedMontageCount = visualSources.filter((asset) => montageAssetIds.has(asset.id)).length;
     const montageScope = selectedMontageCount ? selectedMontageCount + " SELECTED" : visualSources.length + " AVAILABLE";
     const videoTracks = storedTracks.filter((track) => track.kind === "video");
-    const montageTrackOptions = videoTracks.map((track) =>
-      '<option value="' + esc(track.id) + '">' + esc(track.name.toUpperCase()) + '</option>'
+    const montageTrackOptions = videoTracks.map((track, index) =>
+      '<option value="' + index + '">' + esc(track.name.toUpperCase()) + '</option>'
     ).join("");
     const placeAsset = view.activeAsset
       ? '<button class="place-active-source" data-action="place-active-asset">＋ PLACE ' +
@@ -581,8 +581,9 @@
       '<label><span>DURATION / S</span><input id="montage-duration" type="number" min="5" max="120" step="1" value="30"></label>' +
       '<label><span>SEED</span><input id="montage-seed" type="number" min="0" max="4294967295" step="1" value="42"></label>' +
       '<label><span>VIDEO LAYER</span><select id="montage-track">' + montageTrackOptions + '</select></label>' +
+      '<label class="montage-new-realisation"><input id="montage-new-realisation" type="checkbox" checked><span>CREATE A SEPARATE REALISATION</span></label>' +
       '<button data-action="generate-auto-montage" ' + (visualSources.length ? "" : "disabled") + '>GENERATE EDITABLE CUTS</button>' +
-      '<small>Selected sources are used when marked in MEDIA; otherwise all visual sources are included. Reuse the seed to reproduce a cut plan.</small>' +
+      '<small>Selected sources are used when marked in MEDIA; otherwise all visual sources are included. By default, the result is a clean new realisation sharing the original assets. Reuse the seed to reproduce a cut plan.</small>' +
       '</div></details></div>' +
       '<div class="timeline-transport"><button data-action="start">⟲ START</button>' +
       '<button data-action="toggle-playback" ' + (view.totalClips ? "" : "disabled") + '>' + (isPlaying ? "PAUSE" : "PLAY") + '</button>' +
@@ -1687,8 +1688,10 @@
         const style = root.querySelector("#montage-style")?.value || "balanced";
         const durationSeconds = Number(root.querySelector("#montage-duration")?.value || 30);
         const seed = Number(root.querySelector("#montage-seed")?.value || 42);
-        const trackId = root.querySelector("#montage-track")?.value ||
-          project.composition.timeline.tracks.find((item) => item.kind === "video")?.id;
+        const videoTrackIndex = Number(root.querySelector("#montage-track")?.value || 0);
+        const createRealisation = root.querySelector("#montage-new-realisation")?.checked !== false;
+        const selectedVideoTrack = project.composition.timeline.tracks.filter((item) => item.kind === "video")[videoTrackIndex];
+        const trackId = createRealisation ? undefined : selectedVideoTrack && selectedVideoTrack.id;
         const assetIds = montageAssetIds.size
           ? Array.from(montageAssetIds)
           : project.assets.filter((asset) => asset.kind === "video" || asset.kind === "image").map((asset) => asset.id);
@@ -1699,10 +1702,12 @@
           throw new Error("Montage seed must be an integer between 0 and 4294967295.");
         }
         const runId = createId("generation");
+        const previousRealisationId = project.activeRealisationId;
         store.dispatch({
-          type: "generate-auto-montage", runId, trackId, assetIds, style, seed,
-          targetDurationTicks: secondsToTicks(durationSeconds)
+          type: "generate-auto-montage", runId, trackId, videoTrackIndex, createRealisation,
+          assetIds, style, seed, targetDurationTicks: secondsToTicks(durationSeconds)
         });
+        if (createRealisation) compareRealisationId = previousRealisationId;
         const generated = allClips().filter((clip) => clip.generation && clip.generation.runId === runId);
         if (generated.length) {
           activeClipId = generated[0].id;
@@ -1713,7 +1718,8 @@
         }
         compactPanel = "timeline";
         render();
-        setMessage("AUTO MONTAGE GENERATED · " + generated.length + " EDITABLE CLIPS · SEED " + seed);
+        setMessage((createRealisation ? "NEW REALISATION CREATED · " : "AUTO MONTAGE APPENDED · ") +
+          generated.length + " EDITABLE CLIPS · SEED " + seed);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "AUTO MONTAGE FAILED");
       }
