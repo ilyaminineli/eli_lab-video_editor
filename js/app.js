@@ -38,6 +38,10 @@
   let compareRealisationId = null;
   let compactPanel = "viewer";
   let timelineZoom = 60;
+  let timelinePlacementTrackId = null;
+  let timelineScrollLeft = 0;
+  let timelineScrollTop = 0;
+  let nextTimelineScroll = null;
   let activeGraphNodeId = null;
   let activeGraphEdgeId = null;
   let graphViewport = { x: 14, y: 12, zoom: 0.82 };
@@ -46,7 +50,7 @@
   let graphSuppressedNodeId = null;
   let graphSuppressClickUntil = 0;
   let montageAssetIds = new Set();
-  let montageSettings = { style: "balanced", durationSeconds: 30, seed: 42, videoTrackIndex: 0, createRealisation: true };
+  let montageSettings = { style: "balanced", durationSeconds: 30, seed: 42, videoTrackIndex: 0, candidateCount: 1, createRealisation: true };
   let autoColorSettings = { style: "warm-memory", seed: 42 };
   let timelinePointer = null;
   let timelineSuppressClickUntil = 0;
@@ -97,6 +101,18 @@
 
   function allClips() {
     return project.composition.timeline.tracks.flatMap((track) => track.clips);
+  }
+
+  function placementTracksFor(asset) {
+    if (!asset) return [];
+    const kind = asset.kind === "audio" ? "audio" : "video";
+    return project.composition.timeline.tracks.filter((track) => track.kind === kind);
+  }
+
+  function preferredPlacementTrack(asset) {
+    const tracks = placementTracksFor(asset);
+    return tracks.find((track) => track.id === timelinePlacementTrackId) ||
+      (asset && asset.kind === "audio" ? tracks[0] : tracks.at(-1)) || null;
   }
 
   function previewForEvaluation(evaluation, fallbackAsset) {
@@ -537,14 +553,24 @@
       '<option value="' + index + '" ' + (index === montageTrackIndex ? "selected" : "") + '>' +
       esc(track.name.toUpperCase()) + '</option>'
     ).join("");
+    const placeTracks = placementTracksFor(view.activeAsset);
+    const placementTrack = preferredPlacementTrack(view.activeAsset);
+    if (placementTrack) timelinePlacementTrackId = placementTrack.id;
+    const placementOptions = placeTracks.map((track) =>
+      '<option value="' + esc(track.id) + '" ' + (placementTrack && track.id === placementTrack.id ? "selected" : "") + '>' +
+      esc(track.name.toUpperCase()) + '</option>'
+    ).join("");
     const placeAsset = view.activeAsset
-      ? '<button class="place-active-source" data-action="place-active-asset">＋ PLACE ' +
-        (view.activeAsset.kind === "audio" ? "AUDIO" : "VIDEO") + ' AT PLAYHEAD</button>'
+      ? '<div class="timeline-place-controls">' +
+        (placeTracks.length > 1
+          ? '<label class="timeline-place-track"><span>PLACE ON</span><select id="timeline-place-track">' + placementOptions + '</select></label>'
+          : "") +
+        '<button class="place-active-source" data-action="place-active-asset">＋ PLACE AT PLAYHEAD</button></div>'
       : "";
     // Video tracks are stored bottom-to-top for compositing; show the top layer first.
     const displayTracks = videoTracks.slice().reverse()
       .concat(storedTracks.filter((track) => track.kind === "audio"));
-    const sharedLaneWidth = Math.max(900, ticksToSeconds(view.timelineEndTicks) * timelineZoom + 240);
+    const sharedLaneWidth = Math.max(300, ticksToSeconds(view.timelineEndTicks) * timelineZoom + 160);
     const tickStep = timelineZoom * 5;
     const tracks = displayTracks.map((track) => {
       const width = sharedLaneWidth;
@@ -554,17 +580,20 @@
       const clips = track.clips.map((clip) => {
         const asset = project.assets.find((item) => item.id === clip.assetId);
         const generated = clip.generation && clip.generation.generatorId === "auto-montage";
+        const candidate = generated && Number.isInteger(clip.generation.candidateIndex)
+          ? ' · CANDIDATE ' + String(clip.generation.candidateIndex + 1).padStart(2, "0")
+          : "";
         return '<button draggable="true" data-drag-clip="' + esc(clip.id) + '" data-action="select-clip" data-id="' + esc(clip.id) +
           '" data-clip-start="' + clip.startTicks + '" class="clip ' + (activeClipId === clip.id ? "clip-active " : "") +
           (generated ? "clip-generated" : "") + '" title="' + esc((asset ? asset.displayName : "Missing source") +
-          (generated ? " · AUTO MONTAGE · SEED " + clip.generation.seed : "")) + '" style="left:' +
+          (generated ? " · AUTO MONTAGE · SEED " + clip.generation.seed + candidate : "")) + '" style="left:' +
           (ticksToSeconds(clip.startTicks) * timelineZoom) + 'px;width:' + Math.max(70, ticksToSeconds(clip.durationTicks) * timelineZoom) + 'px">' +
           '<span class="clip-move-handle" data-clip-handle="move" aria-label="Move clip"></span>' +
           '<span class="clip-content"><b>' + esc(asset ? asset.displayName : "Missing source") + '</b><small>' +
           ticksToSeconds(clip.durationTicks).toFixed(1) + 's' + (generated ? ' · AUTO' : '') + '</small></span>' +
           '<span class="clip-trim-handle" data-clip-handle="trim-end" aria-label="Trim clip end"></span></button>';
       }).join("");
-      const layerIndex = track.kind === "video" ? storedTracks.filter((item) => item.kind === "video").findIndex((item) => item.id === track.id) + 1 : 0;
+      const layerIndex = track.kind === "video" ? videoTracks.findIndex((item) => item.id === track.id) + 1 : 0;
       return '<div class="track-row ' + (track.kind === "video" ? "video-layer-row" : "audio-track-row") + '" data-track-kind="' + track.kind + '">' +
         '<div class="track-name"><i class="' + track.kind + '"></i><span>' + esc(track.name) +
         (track.kind === "video" ? '<small>LAYER ' + String(layerIndex).padStart(2, "0") + '</small>' : "") +
@@ -575,6 +604,12 @@
         clips + (track.clips.length ? "" : '<span class="lane-empty">PLACE A SOURCE HERE OR USE THE MEDIA PANEL</span>') +
         '</div></div>';
     }).join("");
+    const candidateCount = Math.max(1, Math.min(4, montageSettings.candidateCount || 1));
+    const candidateOptions = [1, 2, 3, 4].map((count) =>
+      '<option value="' + count + '" ' + (candidateCount === count ? "selected" : "") + '>' +
+      count + (count === 1 ? " CANDIDATE" : " CANDIDATES") + '</option>'
+    ).join("");
+    const candidateBranching = candidateCount > 1;
     return '<section class="panel timeline" data-focused="' + (compactPanel === "timeline") + '">' +
       '<div class="timeline-titlebar"><div class="timeline-heading-group">' +
       heading("05", "TIMELINE",
@@ -588,12 +623,15 @@
       '<option value="rapid" ' + (montageSettings.style === "rapid" ? "selected" : "") + '>RAPID</option>' +
       '<option value="long" ' + (montageSettings.style === "long" ? "selected" : "") + '>LONG</option></select></label>' +
       '<label><span>DURATION / S</span><input id="montage-duration" type="number" min="5" max="120" step="1" value="' + montageSettings.durationSeconds + '"></label>' +
-      '<label><span>SEED</span><input id="montage-seed" type="number" min="0" max="4294967295" step="1" value="' + montageSettings.seed + '"></label>' +
+      '<label><span>BATCH SEED</span><input id="montage-seed" type="number" min="0" max="4294967295" step="1" value="' + montageSettings.seed + '"></label>' +
       '<label><span>VIDEO LAYER</span><select id="montage-track">' + montageTrackOptions + '</select></label>' +
+      '<label><span>CANDIDATES</span><select id="montage-candidates">' + candidateOptions + '</select></label>' +
       '<label class="montage-new-realisation"><input id="montage-new-realisation" type="checkbox" ' +
-      (montageSettings.createRealisation ? "checked" : "") + '><span>CREATE A SEPARATE REALISATION</span></label>' +
-      '<button data-action="generate-auto-montage" ' + (visualSources.length ? "" : "disabled") + '>GENERATE EDITABLE CUTS</button>' +
-      '<small>Selected sources are used when marked in MEDIA; otherwise all visual sources are included. By default, the result is a clean new realisation sharing the original assets. Reuse the seed to reproduce a cut plan.</small>' +
+      (candidateBranching ? "checked disabled" : (montageSettings.createRealisation ? "checked" : "")) +
+      '><span>' + (candidateBranching ? "EACH CANDIDATE BECOMES A SEPARATE REALISATION" : "CREATE A SEPARATE REALISATION") + '</span></label>' +
+      '<button data-action="generate-auto-montage" ' + (visualSources.length ? "" : "disabled") + '>GENERATE ' +
+      (candidateCount > 1 ? candidateCount + " EDITABLE CANDIDATES" : "EDITABLE CUTS") + '</button>' +
+      '<small>Marked MEDIA sources are used; otherwise all visual sources are included. Every candidate uses a reproducible derived seed and remains an independent, editable realisation. Source assets are shared, not duplicated or flattened.</small>' +
       '</div></details></div>' +
       '<div class="timeline-transport"><button data-action="start">⟲ START</button>' +
       '<button data-action="toggle-playback" ' + (view.totalClips ? "" : "disabled") + '>' + (isPlaying ? "PAUSE" : "PLAY") + '</button>' +
@@ -601,7 +639,9 @@
       '<input id="playhead" aria-label="Timeline playhead" type="range" min="0" max="' + view.timelineEndTicks +
       '" step="' + frameDurationTicks(rate) + '" value="' + Math.min(playheadTicks, view.timelineEndTicks) + '">' +
       '<span id="timeline-duration">' + ticksToSeconds(view.timelineEndTicks).toFixed(2) + ' s</span>' +
-      '<div class="timeline-zoom"><button data-action="zoom-out" aria-label="Zoom timeline out">−</button><output>' + timelineZoom + ' px/s</output>' +
+      '<div class="timeline-zoom"><button data-action="timeline-fit" aria-label="Fit all timeline content">FIT</button>' +
+      '<button data-action="timeline-center" aria-label="Center timeline on playhead">CENTER</button>' +
+      '<button data-action="zoom-out" aria-label="Zoom timeline out">−</button><output>' + timelineZoom + ' px/s</output>' +
       '<button data-action="zoom-in" aria-label="Zoom timeline in">＋</button></div></div>' +
       '<div class="tracks">' + tracks + '</div></section>';
   }
@@ -609,6 +649,11 @@
   function render(resumePlayback) {
     const view = derive();
     lastPreviewKey = (view.previewAsset ? view.previewAsset.id : "none") + "|" + (view.previewClip ? view.previewClip.id : "source");
+    const previousTimeline = root.querySelector(".timeline");
+    if (previousTimeline && !nextTimelineScroll) {
+      timelineScrollLeft = previousTimeline.scrollLeft;
+      timelineScrollTop = previousTimeline.scrollTop;
+    }
     root.querySelector(".shell")?.remove();
     const savedOptions = saved.map((item) => '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>').join("");
     const realisationOptions = project.realisations.map((item) =>
@@ -643,10 +688,22 @@
       project.assets.length + ' SOURCES · ' + view.totalClips + ' CLIPS</span><span>SCHEMA ' + project.schemaVersion + '.0</span></footer>';
     root.insertBefore(shell, importInput);
     syncViewer(view, Boolean(resumePlayback));
-    if (graphFitPending) {
-      graphFitPending = false;
-      requestAnimationFrame(() => fitGraphViewport());
-    }
+    requestAnimationFrame(() => {
+      const timeline = root.querySelector(".timeline");
+      if (timeline) {
+        if (nextTimelineScroll) {
+          timelineScrollLeft = nextTimelineScroll.left;
+          timelineScrollTop = nextTimelineScroll.top;
+          nextTimelineScroll = null;
+        }
+        timeline.scrollLeft = timelineScrollLeft;
+        timeline.scrollTop = timelineScrollTop;
+      }
+      if (graphFitPending) {
+        graphFitPending = false;
+        fitGraphViewport();
+      }
+    });
   }
 
   function seekMedia(media, target, resumePlayback) {
@@ -995,7 +1052,7 @@
   }
 
   function addToTimeline(asset) {
-    const track = project.composition.timeline.tracks.find((item) => item.kind === (asset.kind === "audio" ? "audio" : "video"));
+    const track = preferredPlacementTrack(asset);
     const node = project.composition.graph.nodes.find((item) => item.type === "source" && item.assetId === asset.id);
     if (!track || !node) { setMessage("NO COMPATIBLE TRACK OR SOURCE NODE"); return; }
     const duration = Math.max(asset.metadata.durationTicks || secondsToTicks(5), 1);
@@ -1003,7 +1060,8 @@
     store.dispatch({ type: "add-clip", clip, trackId: track.id });
     activeAssetId = asset.id;
     activeClipId = clip.id;
-    compactPanel = "inspector";
+    timelinePlacementTrackId = track.id;
+    compactPanel = "timeline";
     setMessage("SOURCE PLACED ON " + track.name.toUpperCase());
     render();
   }
@@ -1093,6 +1151,7 @@
       activeGraphEdgeId = null;
       activeAssetId = asset.id;
       activeClipId = clip.id;
+      timelinePlacementTrackId = track.id;
       compactPanel = "timeline";
       playheadTicks = startTicks;
       setMessage("SOURCE PLACED AT " + ticksToSeconds(startTicks).toFixed(2) + " S · ORIGINAL SOURCE RETAINED");
@@ -1368,6 +1427,18 @@
     if (Math.abs(dx) > 3) interaction.moved = true;
     if (!interaction.moved) return;
     if (event.cancelable) event.preventDefault();
+    const timelineViewport = root.querySelector(".timeline");
+    if (timelineViewport && interaction.kind === "move") {
+      const viewportRect = timelineViewport.getBoundingClientRect();
+      const edgeSize = 38;
+      if (event.clientX < viewportRect.left + edgeSize) {
+        timelineViewport.scrollLeft = Math.max(0, timelineViewport.scrollLeft - Math.ceil((edgeSize - (event.clientX - viewportRect.left)) * 0.28));
+      } else if (event.clientX > viewportRect.right - edgeSize) {
+        timelineViewport.scrollLeft += Math.ceil((edgeSize - (viewportRect.right - event.clientX)) * 0.28);
+      }
+      if (event.clientY < viewportRect.top + edgeSize) timelineViewport.scrollTop = Math.max(0, timelineViewport.scrollTop - 6);
+      else if (event.clientY > viewportRect.bottom - edgeSize) timelineViewport.scrollTop += 6;
+    }
     if (interaction.kind === "trim-end") {
       const deltaTicks = secondsToTicks(dx / timelineZoom);
       let duration = Math.max(frameDurationTicks(project.settings.frameRate),
@@ -1646,8 +1717,12 @@
     else if (action === "demo") void loadDemoSession();
     else if (action === "add-video-track") {
       try {
+        const existingIds = new Set(project.composition.timeline.tracks.map((track) => track.id));
         store.dispatch({ type: "add-video-track" });
-        setMessage("VIDEO LAYER ADDED · HIGHER LAYERS COMPOSITE OVER LOWER LAYERS");
+        const addedTrack = project.composition.timeline.tracks.find((track) => track.kind === "video" && !existingIds.has(track.id));
+        if (addedTrack) timelinePlacementTrackId = addedTrack.id;
+        compactPanel = "timeline";
+        setMessage("VIDEO LAYER ADDED · NEW LAYER SELECTED FOR PLACEMENT");
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "COULD NOT ADD VIDEO LAYER");
       }
@@ -1663,16 +1738,36 @@
     else if (action === "zoom-in" || action === "zoom-out") {
       const timeline = root.querySelector(".timeline");
       const oldZoom = timelineZoom;
-      const scrollLeft = timeline ? timeline.scrollLeft : 0;
+      const scrollLeft = timeline ? timeline.scrollLeft : timelineScrollLeft;
       const viewportWidth = timeline ? timeline.clientWidth : 0;
-      const nextZoom = Math.max(20, Math.min(160, timelineZoom + (action === "zoom-in" ? 10 : -10)));
+      const nextZoom = Math.max(10, Math.min(160, timelineZoom + (action === "zoom-in" ? 10 : -10)));
       const anchorSeconds = viewportWidth
         ? (scrollLeft + viewportWidth * 0.5) / oldZoom
         : ticksToSeconds(playheadTicks);
       timelineZoom = nextZoom;
+      nextTimelineScroll = {
+        left: Math.max(0, anchorSeconds * nextZoom - viewportWidth * 0.5),
+        top: timeline ? timeline.scrollTop : timelineScrollTop
+      };
       render();
-      const nextTimeline = root.querySelector(".timeline");
-      if (nextTimeline) nextTimeline.scrollLeft = Math.max(0, anchorSeconds * nextZoom - nextTimeline.clientWidth * 0.5);
+    }
+    else if (action === "timeline-fit") {
+      const timeline = root.querySelector(".timeline");
+      const view = derive();
+      const width = timeline ? timeline.clientWidth : 420;
+      const trackLabelWidth = timeline?.querySelector(".track-name")?.getBoundingClientRect().width || 112;
+      const duration = Math.max(1, ticksToSeconds(view.timelineEndTicks));
+      timelineZoom = Math.round(Math.max(10, Math.min(160, (width - trackLabelWidth - 16) / duration)));
+      nextTimelineScroll = { left: 0, top: timeline ? timeline.scrollTop : timelineScrollTop };
+      render();
+    }
+    else if (action === "timeline-center") {
+      const timeline = root.querySelector(".timeline");
+      if (timeline) {
+        const labelWidth = timeline.querySelector(".track-name")?.getBoundingClientRect().width || 112;
+        timelineScrollLeft = Math.max(0, ticksToSeconds(playheadTicks) * timelineZoom - (timeline.clientWidth - labelWidth) / 2);
+        timeline.scrollLeft = timelineScrollLeft;
+      }
     }
     else if (action === "graph-zoom-in") zoomGraph(1.15);
     else if (action === "graph-zoom-out") zoomGraph(1 / 1.15);
@@ -1684,11 +1779,12 @@
     }
     else if (action === "place-active-asset") {
       const asset = project.assets.find((item) => item.id === activeAssetId);
-      const track = asset && project.composition.timeline.tracks.find((item) => item.kind === (asset.kind === "audio" ? "audio" : "video"));
+      const track = preferredPlacementTrack(asset);
       if (asset && track) {
         const frameTicks = frameDurationTicks(project.settings.frameRate);
         const startTicks = Math.max(0, Math.round(playheadTicks / frameTicks) * frameTicks);
         dropOnTimeline("asset", asset.id, track.id, startTicks);
+        timelinePlacementTrackId = track.id;
         compactPanel = "timeline";
         render();
       } else setMessage("SELECT A SOURCE FROM THE MEDIA PANEL FIRST");
@@ -1699,8 +1795,9 @@
         const durationSeconds = Number(root.querySelector("#montage-duration")?.value || montageSettings.durationSeconds);
         const seed = Number(root.querySelector("#montage-seed")?.value ?? montageSettings.seed);
         const videoTrackIndex = Number(root.querySelector("#montage-track")?.value ?? montageSettings.videoTrackIndex);
-        const createRealisation = root.querySelector("#montage-new-realisation")?.checked !== false;
-        montageSettings = { style, durationSeconds, seed, videoTrackIndex, createRealisation };
+        const candidateCount = Number(root.querySelector("#montage-candidates")?.value ?? montageSettings.candidateCount);
+        const createRealisation = candidateCount > 1 || root.querySelector("#montage-new-realisation")?.checked !== false;
+        montageSettings = { style, durationSeconds, seed, videoTrackIndex, candidateCount, createRealisation };
         const selectedVideoTrack = project.composition.timeline.tracks.filter((item) => item.kind === "video")[videoTrackIndex];
         const trackId = createRealisation ? undefined : selectedVideoTrack && selectedVideoTrack.id;
         const assetIds = montageAssetIds.size
@@ -1712,11 +1809,14 @@
         if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
           throw new Error("Montage seed must be an integer between 0 and 4294967295.");
         }
+        if (!Number.isInteger(candidateCount) || candidateCount < 1 || candidateCount > 4) {
+          throw new Error("Choose between 1 and 4 montage candidates.");
+        }
         const runId = createId("generation");
         const previousRealisationId = project.activeRealisationId;
         store.dispatch({
           type: "generate-auto-montage", runId, trackId, videoTrackIndex, createRealisation,
-          assetIds, style, seed, targetDurationTicks: secondsToTicks(durationSeconds)
+          candidateCount, assetIds, style, seed, targetDurationTicks: secondsToTicks(durationSeconds)
         });
         if (createRealisation) compareRealisationId = previousRealisationId;
         const generated = allClips().filter((clip) => clip.generation && clip.generation.runId === runId);
@@ -1729,8 +1829,10 @@
         }
         compactPanel = "timeline";
         render();
-        setMessage((createRealisation ? "NEW REALISATION CREATED · " : "AUTO MONTAGE APPENDED · ") +
-          generated.length + " EDITABLE CLIPS · SEED " + seed);
+        setMessage((candidateCount > 1
+          ? candidateCount + " EDITABLE CANDIDATE REALISATIONS CREATED · "
+          : createRealisation ? "NEW REALISATION CREATED · " : "AUTO MONTAGE APPENDED · ") +
+          generated.length + " EDITABLE CLIPS IN ACTIVE CANDIDATE · BATCH SEED " + seed);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "AUTO MONTAGE FAILED");
       }
@@ -1882,6 +1984,13 @@
       montageSettings.videoTrackIndex = Number(target.value);
     } else if (target.id === "montage-new-realisation") {
       montageSettings.createRealisation = target.checked;
+    } else if (target.id === "montage-candidates") {
+      montageSettings.candidateCount = Number(target.value);
+      if (montageSettings.candidateCount > 1) montageSettings.createRealisation = true;
+      render();
+    } else if (target.id === "timeline-place-track") {
+      const asset = project.assets.find((item) => item.id === activeAssetId);
+      if (placementTracksFor(asset).some((track) => track.id === target.value)) timelinePlacementTrackId = target.value;
     } else if (target.id === "auto-color-style") {
       autoColorSettings.style = target.value;
     } else if (target.id === "auto-color-seed") {
