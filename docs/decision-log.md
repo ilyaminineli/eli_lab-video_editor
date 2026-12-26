@@ -108,3 +108,8 @@ Decisions are recorded with status and rationale. Reversing a confirmed decision
 **Rationale:** The same source can appear in multiple places and realisations with different visual interpretations. Changing one use of a source must not alter its other uses.
 
 **Consequences:** The evaluator carries clip visual state into the compositor. A/B comparison evaluates each realisation's clip parameters independently. Neutral defaults preserve compatibility with older schema-v2 projects. Keyframing these parameters is M3; direct viewer manipulation is M2.5.
+
+
+## D-014 — Clip-local graph operations
+
+The first executable processing node is attached to a clip instance rather than a shared source asset. This preserves the ability to use the same source differently in one realisation and keeps each variation independent. The initial node type is color-adjust; its typed image route and parameters are evaluated by the existing compositor. The graph overview is an inspection surface only until spatial editing and connection manipulation are implemented.
