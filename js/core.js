@@ -516,6 +516,7 @@
             sequence += 1;
             name = "AUTO MONTAGE " + String(sequence).padStart(2, "0");
           }
+          composition = { ...composition, name };
           activeRealisationId = createId("realisation");
           realisations = [...realisations, {
             id: activeRealisationId,
