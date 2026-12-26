@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
 
-  const PROJECT_SCHEMA_VERSION = 1;
+  const PROJECT_SCHEMA_VERSION = 2;
   const TICKS_PER_SECOND = 141120000;
 
   function createId(prefix) {
@@ -45,6 +45,22 @@
   function createProject(name) {
     const now = new Date().toISOString();
     const outputNodeId = createId("node");
+    const composition = {
+      id: createId("composition"),
+      name: "Composition 01",
+      graph: {
+        nodes: [{ id: outputNodeId, type: "output", version: 1, position: { x: 590, y: 180 } }],
+        connections: [],
+        outputNodeId
+      },
+      timeline: {
+        tracks: [
+          { id: createId("track"), name: "Video 01", kind: "video", clips: [] },
+          { id: createId("track"), name: "Audio 01", kind: "audio", clips: [] }
+        ]
+      }
+    };
+    const realisationId = createId("realisation");
     return {
       id: createId("project"),
       schemaVersion: PROJECT_SCHEMA_VERSION,
@@ -57,27 +73,43 @@
         timebase: TICKS_PER_SECOND
       },
       assets: [],
-      composition: {
-        id: createId("composition"),
-        name: "Composition 01",
-        graph: {
-          nodes: [{ id: outputNodeId, type: "output", version: 1, position: { x: 590, y: 180 } }],
-          connections: [],
-          outputNodeId
-        },
-        timeline: {
-          tracks: [
-            { id: createId("track"), name: "Video 01", kind: "video", clips: [] },
-            { id: createId("track"), name: "Audio 01", kind: "audio", clips: [] }
-          ]
-        }
-      },
+      composition,
+      realisations: [{ id: realisationId, name: "REALISATION 01", composition, createdAt: now }],
+      activeRealisationId: realisationId,
       provenance: [],
       editorState: { playheadTicks: 0 }
     };
   }
 
-  function normalizeProjectForReopen(project) {
+  function migrateProjectDocument(project) {
+    if (!project || typeof project !== "object") throw new Error("Project file is not a JSON object.");
+    if (project.schemaVersion === 1) {
+      const realisationId = createId("realisation");
+      const migrated = {
+        ...project,
+        schemaVersion: PROJECT_SCHEMA_VERSION,
+        realisations: [{
+          id: realisationId,
+          name: "REALISATION 01",
+          composition: project.composition,
+          createdAt: project.createdAt || new Date().toISOString()
+        }],
+        activeRealisationId: realisationId
+      };
+      return migrated;
+    }
+    if (project.schemaVersion !== PROJECT_SCHEMA_VERSION) {
+      throw new Error("Unsupported project schema version: " + String(project.schemaVersion) + ".");
+    }
+    if (!Array.isArray(project.realisations) || !project.activeRealisationId ||
+        !project.realisations.some((item) => item.id === project.activeRealisationId)) {
+      throw new Error("Project file has an invalid realisation registry.");
+    }
+    return project;
+  }
+
+  function normalizeProjectForReopen(input) {
+    const project = migrateProjectDocument(input);
     return {
       ...project,
       assets: project.assets.map((asset) => ({ ...asset, availability: "missing" })),
@@ -87,12 +119,11 @@
 
   function parseProjectDocument(raw) {
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") throw new Error("Project file is not a JSON object.");
-    if (parsed.schemaVersion !== PROJECT_SCHEMA_VERSION) throw new Error("Unsupported project schema version: " + String(parsed.schemaVersion) + ".");
-    if (!parsed.id || !parsed.name || !parsed.composition || !Array.isArray(parsed.assets) || !Array.isArray(parsed.provenance)) {
+    const project = migrateProjectDocument(parsed);
+    if (!project.id || !project.name || !project.composition || !Array.isArray(project.assets) || !Array.isArray(project.provenance)) {
       throw new Error("Project file is missing required project data.");
     }
-    return normalizeProjectForReopen(parsed);
+    return normalizeProjectForReopen(project);
   }
 
   function validateGraph(graph) {
@@ -166,7 +197,47 @@
   }
 
   function touch(project, patch) {
-    return { ...project, ...patch, updatedAt: new Date().toISOString() };
+    const next = { ...project, ...patch, updatedAt: new Date().toISOString() };
+    if (Array.isArray(next.realisations) && next.activeRealisationId && next.composition) {
+      next.realisations = next.realisations.map((item) =>
+        item.id === next.activeRealisationId ? { ...item, composition: next.composition } : item
+      );
+    }
+    return next;
+  }
+
+  function cloneCompositionForRealisation(composition) {
+    const nodeIds = new Map(composition.graph.nodes.map((node) => [node.id, createId("node")]));
+    const trackIds = new Map(composition.timeline.tracks.map((track) => [track.id, createId("track")]));
+    const clipIds = new Map(composition.timeline.tracks.flatMap((track) => track.clips.map((clip) => [clip.id, createId("clip")])));
+    return {
+      ...composition,
+      id: createId("composition"),
+      name: composition.name + " / variation",
+      graph: {
+        ...composition.graph,
+        outputNodeId: nodeIds.get(composition.graph.outputNodeId),
+        nodes: composition.graph.nodes.map((node) => ({ ...node, id: nodeIds.get(node.id), position: { ...node.position } })),
+        connections: composition.graph.connections.map((edge) => ({
+          ...edge,
+          id: createId("edge"),
+          from: { ...edge.from, nodeId: nodeIds.get(edge.from.nodeId) },
+          to: { ...edge.to, nodeId: nodeIds.get(edge.to.nodeId) }
+        }))
+      },
+      timeline: {
+        tracks: composition.timeline.tracks.map((track) => ({
+          ...track,
+          id: trackIds.get(track.id),
+          clips: track.clips.map((clip) => ({
+            ...clip,
+            id: clipIds.get(clip.id),
+            sourceNodeId: nodeIds.get(clip.sourceNodeId),
+            playbackRate: { ...clip.playbackRate }
+          }))
+        }))
+      }
+    };
   }
 
   function updateClip(project, clipId, update, operationType, parametersSnapshot) {
@@ -249,6 +320,52 @@
           ...clip, durationTicks: command.durationTicks, sourceOutTicks: clip.sourceInTicks + command.durationTicks
         }), "trim-clip", { durationTicks: command.durationTicks });
       }
+      case "create-realisation": {
+        const id = createId("realisation");
+        const number = project.realisations.length + 1;
+        const name = command.name && command.name.trim() ? command.name.trim() : "REALISATION " + String(number).padStart(2, "0");
+        if (project.realisations.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+          throw new Error("A realisation with that name already exists.");
+        }
+        const composition = cloneCompositionForRealisation(project.composition);
+        const record = makeProvenanceRecord(project, "create-realisation", [project.composition.id], [id], {
+          sourceRealisationId: project.activeRealisationId,
+          name
+        });
+        return touch(project, {
+          composition,
+          realisations: [...project.realisations, { id, name, composition, createdAt: new Date().toISOString() }],
+          activeRealisationId: id,
+          provenance: [...project.provenance, record],
+          editorState: { ...project.editorState, selectedClipId: undefined }
+        });
+      }
+      case "switch-realisation": {
+        const target = project.realisations.find((item) => item.id === command.realisationId);
+        if (!target) throw new Error("Realisation does not exist.");
+        if (target.id === project.activeRealisationId) return project;
+        const record = makeProvenanceRecord(project, "switch-realisation", [project.activeRealisationId], [target.id], {
+          fromRealisationId: project.activeRealisationId,
+          toRealisationId: target.id
+        });
+        return touch(project, {
+          composition: target.composition,
+          activeRealisationId: target.id,
+          provenance: [...project.provenance, record],
+          editorState: { ...project.editorState, selectedClipId: undefined }
+        });
+      }
+      case "rename-realisation": {
+        const name = command.name.trim();
+        if (!name) throw new Error("Realisation name cannot be empty.");
+        if (project.realisations.some((item) => item.id !== command.realisationId && item.name.toLowerCase() === name.toLowerCase())) {
+          throw new Error("A realisation with that name already exists.");
+        }
+        if (!project.realisations.some((item) => item.id === command.realisationId)) throw new Error("Realisation does not exist.");
+        const realisations = project.realisations.map((item) => item.id === command.realisationId ? { ...item, name } : item);
+        const record = makeProvenanceRecord(project, "rename-realisation", [command.realisationId], [command.realisationId], { name });
+        return touch(project, { realisations, provenance: [...project.provenance, record] });
+      }
       case "rename-project": {
         const name = command.name.trim();
         if (!name) throw new Error("Project name cannot be empty.");
@@ -303,16 +420,17 @@
     return track.clips.reduce((end, clip) => Math.max(end, clip.startTicks + clip.durationTicks), 0);
   }
 
-  function evaluateCompositionAtTime(project, playheadTicks) {
+  function evaluateCompositionAtTime(project, playheadTicks, compositionOverride) {
     if (!Number.isSafeInteger(playheadTicks) || playheadTicks < 0) throw new RangeError("Playhead must be a non-negative safe integer tick value.");
+    const composition = compositionOverride || project.composition;
     const assets = new Map(project.assets.map((asset) => [asset.id, asset]));
-    const sourceNodes = new Map(project.composition.graph.nodes.filter((node) => node.type === "source").map((node) => [node.id, node]));
+    const sourceNodes = new Map(composition.graph.nodes.filter((node) => node.type === "source").map((node) => [node.id, node]));
     const resolveTrack = (trackKind) => {
       const evaluated = [];
-      const connectedSourceIds = new Set(project.composition.graph.connections
-        .filter((connection) => connection.to.nodeId === project.composition.graph.outputNodeId && connection.to.portId === trackKind)
+      const connectedSourceIds = new Set(composition.graph.connections
+        .filter((connection) => connection.to.nodeId === composition.graph.outputNodeId && connection.to.portId === trackKind)
         .map((connection) => connection.from.nodeId));
-      for (const track of project.composition.timeline.tracks) {
+      for (const track of composition.timeline.tracks) {
         if (track.kind !== trackKind) continue;
         const active = track.clips
           .filter((clip) => playheadTicks >= clip.startTicks && playheadTicks < clip.startTicks + clip.durationTicks)
