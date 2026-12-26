@@ -97,3 +97,14 @@ Decisions are recorded with status and rationale. Reversing a confirmed decision
 **Rationale:** The product combines the editing depth of an NLE, graph-based visual composition, declarative scene/object motion and browser-local processing, but its defining behavior is UNFIXED: preserve sources and make interpretations branchable, inspectable and reversible.
 
 **Consequences:** Maintain the static HTML/CSS/JavaScript entry point and one canonical project model. Use capability-detected browser APIs with a Canvas2D baseline. Any future code or dependency reuse requires an explicit license, provenance, size and compatibility review. See `docs/reference-projects.md`.
+
+
+## D-013 — Visual treatment belongs to the clip instance
+
+**Status:** Confirmed in M2.3
+
+**Decision:** Position, scale, rotation, crop, opacity, fit and blend are stored on each clip instance, not on the shared source asset. Visual properties are project commands with validation and provenance.
+
+**Rationale:** The same source can appear in multiple places and realisations with different visual interpretations. Changing one use of a source must not alter its other uses.
+
+**Consequences:** The evaluator carries clip visual state into the compositor. A/B comparison evaluates each realisation's clip parameters independently. Neutral defaults preserve compatibility with older schema-v2 projects. Keyframing these parameters is M3; direct viewer manipulation is M2.5.
