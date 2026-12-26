@@ -47,6 +47,6 @@ Do not transplant pricing cards, testimonial layouts, marketing hero sections or
 
 ## Current implementation notes
 
-The first visual pass adds a source-bin search, clearer import action, more explicit viewer/graph/inspector labels, an actionable empty viewer state, and a refined three-pane workstation layout. It does not add new rendering or editing capabilities.
+The first visual pass adds a source-bin search, clearer import action, more explicit viewer/graph/inspector labels, an actionable empty viewer state, and a refined three-pane workstation layout. The current interaction pass adds a generated local sample session, drag-to-place from the source bin, same-track clip repositioning and a timeline playhead marker. These controls operate on the shared project model; cross-track moves and multi-layer compositing remain out of scope.
 
 Future visual changes should be reviewed against the actual project model and interaction flow. Prefer one clear hierarchy over accumulating panels and decorative controls.
