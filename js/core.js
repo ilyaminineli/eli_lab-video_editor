@@ -1,0 +1,397 @@
+(function (root) {
+  "use strict";
+
+  const PROJECT_SCHEMA_VERSION = 1;
+  const TICKS_PER_SECOND = 141120000;
+
+  function createId(prefix) {
+    const uuid = root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : null;
+    return uuid ? prefix + "_" + uuid : prefix + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+  }
+
+  function secondsToTicks(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError("Time must be a finite, non-negative number of seconds.");
+    return Math.round(seconds * TICKS_PER_SECOND);
+  }
+
+  function ticksToSeconds(ticks) {
+    if (!Number.isSafeInteger(ticks) || ticks < 0) throw new RangeError("Ticks must be a non-negative safe integer.");
+    return ticks / TICKS_PER_SECOND;
+  }
+
+  function frameDurationTicks(frameRate) {
+    const numerator = frameRate.numerator;
+    const denominator = frameRate.denominator;
+    if (!Number.isInteger(numerator) || numerator <= 0 || !Number.isInteger(denominator) || denominator <= 0) {
+      throw new RangeError("Frame rate must be a positive rational number.");
+    }
+    const duration = (TICKS_PER_SECOND * denominator) / numerator;
+    if (!Number.isSafeInteger(duration)) throw new RangeError("The selected frame rate cannot be represented exactly in the project timebase.");
+    return duration;
+  }
+
+  function formatTimecode(ticks, frameRate) {
+    const frameTicks = frameDurationTicks(frameRate);
+    const totalFrames = Math.floor(ticks / frameTicks);
+    const fps = Math.round(frameRate.numerator / frameRate.denominator);
+    const frames = totalFrames % fps;
+    const totalSeconds = Math.floor(totalFrames / fps);
+    const seconds = totalSeconds % 60;
+    const minutes = Math.floor(totalSeconds / 60) % 60;
+    const hours = Math.floor(totalSeconds / 3600);
+    return [hours, minutes, seconds, frames].map((part) => String(part).padStart(2, "0")).join(":");
+  }
+
+  function createProject(name) {
+    const now = new Date().toISOString();
+    const outputNodeId = createId("node");
+    return {
+      id: createId("project"),
+      schemaVersion: PROJECT_SCHEMA_VERSION,
+      name: name || "Untitled composition",
+      createdAt: now,
+      updatedAt: now,
+      settings: {
+        canvas: { width: 1920, height: 1080 },
+        frameRate: { numerator: 30, denominator: 1 },
+        timebase: TICKS_PER_SECOND
+      },
+      assets: [],
+      composition: {
+        id: createId("composition"),
+        name: "Composition 01",
+        graph: {
+          nodes: [{ id: outputNodeId, type: "output", version: 1, position: { x: 590, y: 180 } }],
+          connections: [],
+          outputNodeId
+        },
+        timeline: {
+          tracks: [
+            { id: createId("track"), name: "Video 01", kind: "video", clips: [] },
+            { id: createId("track"), name: "Audio 01", kind: "audio", clips: [] }
+          ]
+        }
+      },
+      provenance: [],
+      editorState: { playheadTicks: 0 }
+    };
+  }
+
+  function normalizeProjectForReopen(project) {
+    return {
+      ...project,
+      assets: project.assets.map((asset) => ({ ...asset, availability: "missing" })),
+      editorState: { ...project.editorState, selectedAssetId: undefined }
+    };
+  }
+
+  function parseProjectDocument(raw) {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") throw new Error("Project file is not a JSON object.");
+    if (parsed.schemaVersion !== PROJECT_SCHEMA_VERSION) throw new Error("Unsupported project schema version: " + String(parsed.schemaVersion) + ".");
+    if (!parsed.id || !parsed.name || !parsed.composition || !Array.isArray(parsed.assets) || !Array.isArray(parsed.provenance)) {
+      throw new Error("Project file is missing required project data.");
+    }
+    return normalizeProjectForReopen(parsed);
+  }
+
+  function validateGraph(graph) {
+    const errors = [];
+    const nodeById = new Map();
+    for (const node of graph.nodes) {
+      if (nodeById.has(node.id)) errors.push("Duplicate node id: " + node.id);
+      nodeById.set(node.id, node);
+    }
+    const output = nodeById.get(graph.outputNodeId);
+    if (!output || output.type !== "output") errors.push("Graph output node is missing or invalid.");
+    const seenEdges = new Set();
+    const adjacency = new Map();
+    for (const edge of graph.connections) {
+      const source = nodeById.get(edge.from.nodeId);
+      const target = nodeById.get(edge.to.nodeId);
+      const edgeKey = edge.from.nodeId + ":" + edge.from.portId + "->" + edge.to.nodeId + ":" + edge.to.portId;
+      if (seenEdges.has(edgeKey)) errors.push("Duplicate connection: " + edgeKey);
+      seenEdges.add(edgeKey);
+      if (!source || !target) {
+        errors.push("Connection references a missing node: " + edge.id);
+        continue;
+      }
+      if (source.type !== "source" || target.type !== "output") {
+        errors.push("Unsupported connection endpoints: " + edge.id);
+        continue;
+      }
+      const expectedPort = source.mediaType === "audio" ? "audio" : "video";
+      if (edge.from.portId !== "media" || edge.to.portId !== expectedPort) errors.push("Connection port type mismatch: " + edge.id);
+      const outgoing = adjacency.get(source.id) || [];
+      outgoing.push(target.id);
+      adjacency.set(source.id, outgoing);
+    }
+    const visiting = new Set();
+    const visited = new Set();
+    function walk(nodeId) {
+      if (visiting.has(nodeId)) { errors.push("Graph contains a cycle at node: " + nodeId); return; }
+      if (visited.has(nodeId)) return;
+      visiting.add(nodeId);
+      for (const next of adjacency.get(nodeId) || []) walk(next);
+      visiting.delete(nodeId);
+      visited.add(nodeId);
+    }
+    for (const node of graph.nodes) walk(node.id);
+    return { valid: errors.length === 0, errors };
+  }
+
+  function createSourceConnection(source, outputNodeId) {
+    return {
+      id: "edge_" + source.id,
+      from: { nodeId: source.id, portId: "media" },
+      to: { nodeId: outputNodeId, portId: source.mediaType === "audio" ? "audio" : "video" }
+    };
+  }
+
+  function makeProvenanceRecord(project, operationType, inputEntityIds, outputEntityIds, parametersSnapshot) {
+    const parentRecordIds = project.provenance
+      .filter((record) => record.outputEntityIds.some((id) => inputEntityIds.includes(id)))
+      .map((record) => record.id);
+    return {
+      id: createId("provenance"),
+      operationId: createId("operation"),
+      inputEntityIds,
+      outputEntityIds,
+      operationType,
+      parametersSnapshot,
+      author: "user",
+      timestamp: new Date().toISOString(),
+      parentRecordIds
+    };
+  }
+
+  function touch(project, patch) {
+    return { ...project, ...patch, updatedAt: new Date().toISOString() };
+  }
+
+  function updateClip(project, clipId, update, operationType, parametersSnapshot) {
+    let found = false;
+    const tracks = project.composition.timeline.tracks.map((track) => ({
+      ...track,
+      clips: track.clips.map((clip) => {
+        if (clip.id !== clipId) return clip;
+        found = true;
+        return update(clip);
+      }).sort((a, b) => a.startTicks - b.startTicks)
+    }));
+    if (!found) throw new Error("Timeline clip does not exist.");
+    const record = makeProvenanceRecord(project, operationType, [clipId], [clipId], parametersSnapshot);
+    return touch(project, {
+      composition: { ...project.composition, timeline: { tracks } },
+      provenance: [...project.provenance, record]
+    });
+  }
+
+  function reduceProject(project, command) {
+    switch (command.type) {
+      case "add-asset": {
+        if (project.assets.some((asset) => asset.id === command.asset.id)) throw new Error("Asset already exists.");
+        if (command.sourceNode.assetId !== command.asset.id) throw new Error("Source node does not reference the imported asset.");
+        const graph = {
+          ...project.composition.graph,
+          nodes: [...project.composition.graph.nodes, command.sourceNode],
+          connections: [...project.composition.graph.connections, createSourceConnection(command.sourceNode, project.composition.graph.outputNodeId)]
+        };
+        const validation = validateGraph(graph);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        const record = makeProvenanceRecord(project, "import-source", [], [command.asset.id], { kind: command.asset.kind, fileName: command.asset.displayName });
+        return touch(project, {
+          assets: [...project.assets, command.asset],
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record],
+          editorState: { ...project.editorState, selectedAssetId: command.asset.id, selectedClipId: undefined }
+        });
+      }
+      case "relink-asset": {
+        let found = false;
+        const assets = project.assets.map((asset) => {
+          if (asset.id !== command.assetId) return asset;
+          found = true;
+          return { ...asset, sourceReference: command.sourceReference, metadata: command.metadata, availability: "available" };
+        });
+        if (!found) throw new Error("Asset to relink does not exist.");
+        const record = makeProvenanceRecord(project, "relink-source", [command.assetId], [command.assetId], { fileName: command.sourceReference.fileName });
+        return touch(project, { assets, provenance: [...project.provenance, record] });
+      }
+      case "add-clip": {
+        const track = project.composition.timeline.tracks.find((item) => item.id === command.trackId);
+        if (!track) throw new Error("Timeline track does not exist.");
+        const asset = project.assets.find((item) => item.id === command.clip.assetId);
+        if (!asset) throw new Error("Clip asset does not exist.");
+        const node = project.composition.graph.nodes.find((item) => item.id === command.clip.sourceNodeId);
+        if (!node || node.type !== "source" || node.assetId !== asset.id) throw new Error("Clip source node is invalid.");
+        if ((asset.kind === "audio") !== (track.kind === "audio")) throw new Error("Asset kind does not match the selected track.");
+        if (command.clip.durationTicks <= 0 || command.clip.startTicks < 0) throw new Error("Clip timing must be positive.");
+        const tracks = project.composition.timeline.tracks.map((item) => item.id === track.id
+          ? { ...item, clips: [...item.clips, command.clip].sort((a, b) => a.startTicks - b.startTicks) }
+          : item);
+        const record = makeProvenanceRecord(project, "place-clip", [asset.id, node.id], [command.clip.id], {
+          trackId: track.id, startTicks: command.clip.startTicks, durationTicks: command.clip.durationTicks
+        });
+        return touch(project, {
+          composition: { ...project.composition, timeline: { tracks } },
+          provenance: [...project.provenance, record],
+          editorState: { ...project.editorState, selectedAssetId: asset.id, selectedClipId: command.clip.id }
+        });
+      }
+      case "move-clip": {
+        if (!Number.isSafeInteger(command.startTicks) || command.startTicks < 0) throw new Error("Clip start must be a non-negative integer tick value.");
+        return updateClip(project, command.clipId, (clip) => ({ ...clip, startTicks: command.startTicks }), "move-clip", { startTicks: command.startTicks });
+      }
+      case "trim-clip": {
+        if (!Number.isSafeInteger(command.durationTicks) || command.durationTicks <= 0) throw new Error("Clip duration must be a positive integer tick value.");
+        return updateClip(project, command.clipId, (clip) => ({
+          ...clip, durationTicks: command.durationTicks, sourceOutTicks: clip.sourceInTicks + command.durationTicks
+        }), "trim-clip", { durationTicks: command.durationTicks });
+      }
+      case "rename-project": {
+        const name = command.name.trim();
+        if (!name) throw new Error("Project name cannot be empty.");
+        return touch(project, { name });
+      }
+      default: throw new Error("Unsupported project command: " + command.type);
+    }
+  }
+
+  class ProjectStore {
+    constructor(project) { this.current = project; this.past = []; this.future = []; this.listeners = new Set(); }
+    get project() { return this.current; }
+    get canUndo() { return this.past.length > 0; }
+    get canRedo() { return this.future.length > 0; }
+    subscribe(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+    dispatch(command) {
+      const next = reduceProject(this.current, command);
+      this.past.push(this.current);
+      this.future = [];
+      this.current = next;
+      this.emit();
+      return next;
+    }
+    undo() {
+      const previous = this.past.pop();
+      if (!previous) return this.current;
+      this.future.push(this.current);
+      this.current = previous;
+      this.emit();
+      return this.current;
+    }
+    redo() {
+      const next = this.future.pop();
+      if (!next) return this.current;
+      this.past.push(this.current);
+      this.current = next;
+      this.emit();
+      return this.current;
+    }
+    replace(project) { this.current = project; this.past = []; this.future = []; this.emit(); }
+    emit() { for (const listener of this.listeners) listener(this.current); }
+  }
+
+  function createClip(assetId, sourceNodeId, startTicks, durationTicks) {
+    return {
+      id: createId("clip"), assetId, sourceNodeId, startTicks, durationTicks,
+      sourceInTicks: 0, sourceOutTicks: durationTicks, playbackRate: { numerator: 1, denominator: 1 }
+    };
+  }
+
+  function appendStartTicks(track) {
+    return track.clips.reduce((end, clip) => Math.max(end, clip.startTicks + clip.durationTicks), 0);
+  }
+
+  function evaluateCompositionAtTime(project, playheadTicks) {
+    if (!Number.isSafeInteger(playheadTicks) || playheadTicks < 0) throw new RangeError("Playhead must be a non-negative safe integer tick value.");
+    const assets = new Map(project.assets.map((asset) => [asset.id, asset]));
+    const sourceNodes = new Map(project.composition.graph.nodes.filter((node) => node.type === "source").map((node) => [node.id, node]));
+    const resolveTrack = (trackKind) => {
+      const evaluated = [];
+      const connectedSourceIds = new Set(project.composition.graph.connections
+        .filter((connection) => connection.to.nodeId === project.composition.graph.outputNodeId && connection.to.portId === trackKind)
+        .map((connection) => connection.from.nodeId));
+      for (const track of project.composition.timeline.tracks) {
+        if (track.kind !== trackKind) continue;
+        const active = track.clips
+          .filter((clip) => playheadTicks >= clip.startTicks && playheadTicks < clip.startTicks + clip.durationTicks)
+          .sort((left, right) => right.startTicks - left.startTicks)[0];
+        if (!active) continue;
+        const asset = assets.get(active.assetId);
+        const sourceNode = sourceNodes.get(active.sourceNodeId);
+        if (!asset || !sourceNode || sourceNode.assetId !== asset.id) continue;
+        if (!connectedSourceIds.has(sourceNode.id) || sourceNode.mediaType !== trackKind) continue;
+        if (asset.availability !== "available") continue;
+        if (trackKind === "audio" && asset.kind !== "audio") continue;
+        if (trackKind === "video" && asset.kind === "audio") continue;
+        const elapsed = playheadTicks - active.startTicks;
+        const rate = active.playbackRate;
+        const sourceTimeTicks = active.sourceInTicks + Math.round(elapsed * rate.numerator / rate.denominator);
+        if (sourceTimeTicks < active.sourceOutTicks) evaluated.push({ clip: active, asset, sourceTimeTicks });
+      }
+      return evaluated;
+    };
+    return { playheadTicks, video: resolveTrack("video"), audio: resolveTrack("audio") };
+  }
+
+  function requestResult(request) {
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("IndexedDB request failed."));
+    });
+  }
+
+  class ProjectRepository {
+    constructor() { this.databasePromise = null; }
+    openDatabase() {
+      if (!("indexedDB" in root)) return Promise.reject(new Error("This browser does not provide IndexedDB project storage."));
+      if (!this.databasePromise) {
+        this.databasePromise = new Promise((resolve, reject) => {
+          const request = root.indexedDB.open("eli-lab-video-editor", 1);
+          request.onupgradeneeded = () => {
+            const database = request.result;
+            if (!database.objectStoreNames.contains("projects")) database.createObjectStore("projects", { keyPath: "id" });
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error("Could not open local project storage."));
+          request.onblocked = () => reject(new Error("Project storage is blocked by another open editor tab."));
+        }).catch((error) => {
+          this.databasePromise = null;
+          throw error;
+        });
+      }
+      return this.databasePromise;
+    }
+    async save(project) {
+      const database = await this.openDatabase();
+      const transaction = database.transaction("projects", "readwrite");
+      transaction.objectStore("projects").put(project);
+      await new Promise((resolve, reject) => {
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error("Could not save the project."));
+        transaction.onabort = () => reject(transaction.error || new Error("Project save was cancelled."));
+      });
+    }
+    async get(id) {
+      const database = await this.openDatabase();
+      const transaction = database.transaction("projects", "readonly");
+      return requestResult(transaction.objectStore("projects").get(id));
+    }
+    async list() {
+      const database = await this.openDatabase();
+      const transaction = database.transaction("projects", "readonly");
+      const projects = await requestResult(transaction.objectStore("projects").getAll());
+      return projects.map(({ id, name, updatedAt }) => ({ id, name, updatedAt })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    }
+  }
+
+  const api = {
+    PROJECT_SCHEMA_VERSION, TICKS_PER_SECOND, createId, secondsToTicks, ticksToSeconds,
+    frameDurationTicks, formatTimecode, createProject, normalizeProjectForReopen,
+    parseProjectDocument, validateGraph, createSourceConnection, reduceProject,
+    ProjectStore, createClip, appendStartTicks, evaluateCompositionAtTime, ProjectRepository
+  };
+  root.ELIEditorCore = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : window);
