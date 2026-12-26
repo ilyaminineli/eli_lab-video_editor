@@ -386,9 +386,9 @@ export default function App() {
 function Heading({ index, title, info }: { index: string; title: string; info?: string }) {
   return <div className="heading"><div><span>{index}</span><b>{title}</b></div>{info && <small>{info}</small>}</div>;
 }
-function ViewerEmpty({ title, detail, canImport, onImport }: { title: string; detail: string; canImport: boolean; onImport: () => void }) {
+function ViewerEmpty({ title, detail, canImport, onImport, onDemo }: { title: string; detail: string; canImport: boolean; onImport: () => void; onDemo: () => void }) {
   return canImport
-    ? <button className="viewer-empty-action" onClick={onImport}><span className="viewer-empty-mark">＋</span><b>{title}</b><small>{detail}</small><em>SELECT LOCAL MEDIA</em></button>
+    ? <div className="viewer-empty-wrap"><button className="viewer-empty-action" onClick={onImport}><span className="viewer-empty-mark">＋</span><b>{title}</b><small>{detail}</small><em>SELECT LOCAL MEDIA</em></button><button className="demo-load" onClick={onDemo}>LOAD SAMPLE SESSION <span>↗</span></button></div>
     : <div className="placeholder"><span>／</span><b>{title}</b><small>{detail}</small></div>;
 }
 function Preview({ asset, runtime, currentTimeSeconds, onTimeUpdate }: { asset: Asset; runtime: MediaFileRuntime; currentTimeSeconds: number; onTimeUpdate?: (seconds: number) => void }) {
