@@ -423,6 +423,7 @@
     activeAssetId = asset.id;
     activeClipId = clip.id;
     setMessage("SOURCE PLACED ON " + track.name.toUpperCase());
+    render();
   }
 
   async function loadDemoSession() {
@@ -488,6 +489,7 @@
         store.dispatch({ type: "move-clip", clipId: id, startTicks });
         activeClipId = id;
         setMessage("CLIP MOVED · CHANGE RECORDED IN PROJECT HISTORY");
+        render();
         return;
       }
       const asset = project.assets.find((item) => item.id === id);
@@ -502,6 +504,7 @@
       activeClipId = clip.id;
       playheadTicks = startTicks;
       setMessage("SOURCE PLACED AT " + ticksToSeconds(startTicks).toFixed(2) + " S");
+      render();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "TIMELINE DROP FAILED");
     }
