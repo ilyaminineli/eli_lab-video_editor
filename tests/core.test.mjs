@@ -463,6 +463,37 @@ test("graph operation parameters are validated, undoable and removable without d
   assert.equal(validateGraph(store.project.composition.graph).valid, true);
 });
 
+test("graph node positions are validated, undoable, and independent across realisations", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  const node = store.project.composition.graph.nodes.find((item) => item.type === "color-adjust");
+  const originalPosition = { ...node.position };
+
+  store.dispatch({ type: "move-graph-node", nodeId: node.id, position: { x: 412.4, y: 258.8 } });
+  assert.deepEqual(store.project.composition.graph.nodes.find((item) => item.id === node.id).position, { x: 412, y: 259 });
+  assert.equal(store.project.provenance.at(-1).operationType, "move-graph-node");
+  store.undo();
+  assert.deepEqual(store.project.composition.graph.nodes.find((item) => item.id === node.id).position, originalPosition);
+  store.redo();
+  assert.deepEqual(store.project.composition.graph.nodes.find((item) => item.id === node.id).position, { x: 412, y: 259 });
+
+  assert.throws(() => store.dispatch({ type: "move-graph-node", nodeId: node.id, position: { x: -1, y: 0 } }), /between 0 and 10000/);
+  assert.throws(() => store.dispatch({ type: "move-graph-node", nodeId: "missing", position: { x: 0, y: 0 } }), /does not exist/);
+
+  const originalRealisationId = store.project.activeRealisationId;
+  store.dispatch({ type: "create-realisation", name: "NODE LAYOUT VARIATION" });
+  const branchNode = store.project.composition.graph.nodes.find((item) => item.type === "color-adjust");
+  assert.notEqual(branchNode.id, node.id);
+  store.dispatch({ type: "move-graph-node", nodeId: branchNode.id, position: { x: 700, y: 340 } });
+  store.dispatch({ type: "switch-realisation", realisationId: originalRealisationId });
+  const originalNode = store.project.composition.graph.nodes.find((item) => item.type === "color-adjust");
+  assert.deepEqual(originalNode.position, { x: 412, y: 259 });
+});
+
 test("realisation cloning remaps clip-local graph operation ownership", () => {
   const store = new ProjectStore(createProject());
   const source = addSampleAsset(store);
