@@ -43,7 +43,7 @@ Always inspect the latest `main` state before editing. This guide records curren
 - **Auto Color** uses a deterministic style recipe and seed to create a real clip-local `color-adjust` graph node. Its output parameters remain manually editable. Recipe/version/seed are recorded in node metadata and provenance.
 - This is an intentionally small first generator surface, not a claim that automatic video editing or audio analysis is complete.
 
-Read `docs/M2.4-implementation-notes.md`, `docs/generative-workflows.md`, `docs/architecture.md`, `docs/roadmap.md` and `docs/unfixed-product-principles.md`.
+Read `docs/M2.4-implementation-notes.md`, `docs/generative-workflows.md`, `docs/automation-model.md`, `docs/architecture.md`, `docs/roadmap.md` and `docs/unfixed-product-principles.md`.
 
 ## Next incomplete work
 
