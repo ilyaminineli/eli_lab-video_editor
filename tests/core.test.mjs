@@ -333,3 +333,82 @@ test("video evaluator preserves a track's layer index when lower layers are inac
   assert.equal(result.video[0].trackId, topTrack.id);
   assert.equal(result.video[0].layerIndex, 1);
 });
+
+
+test("visual clips start with non-destructive transform and compositing defaults", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  const active = evaluateCompositionAtTime(store.project, secondsToTicks(1)).video[0];
+  assert.deepEqual(active.visual, {
+    x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, opacity: 1,
+    cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0,
+    fitMode: "contain", blendMode: "source-over"
+  });
+});
+
+test("per-clip visual commands update evaluator parameters and create provenance", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({
+    type: "set-clip-visual",
+    clipId: clip.id,
+    patch: {
+      x: 120, y: -40, scaleX: 1.25, scaleY: 0.8, rotation: 12,
+      opacity: 0.65, cropLeft: 0.1, cropBottom: 0.08,
+      fitMode: "cover", blendMode: "multiply"
+    }
+  });
+  const evaluated = evaluateCompositionAtTime(store.project, secondsToTicks(1)).video[0];
+  assert.equal(evaluated.visual.x, 120);
+  assert.equal(evaluated.visual.y, -40);
+  assert.equal(evaluated.visual.scaleX, 1.25);
+  assert.equal(evaluated.visual.scaleY, 0.8);
+  assert.equal(evaluated.visual.rotation, 12);
+  assert.equal(evaluated.visual.opacity, 0.65);
+  assert.equal(evaluated.visual.cropLeft, 0.1);
+  assert.equal(evaluated.visual.cropBottom, 0.08);
+  assert.equal(evaluated.visual.fitMode, "cover");
+  assert.equal(evaluated.visual.blendMode, "multiply");
+  assert.equal(store.project.provenance.at(-1).operationType, "set-clip-visual");
+});
+
+test("visual commands reject invalid modes, opacity and crop combinations", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  const before = store.project;
+  assert.throws(() => store.dispatch({ type: "set-clip-visual", clipId: clip.id, patch: { opacity: 1.5 } }), /Opacity/);
+  assert.throws(() => store.dispatch({ type: "set-clip-visual", clipId: clip.id, patch: { blendMode: "invented-mode" } }), /Unsupported blend mode/);
+  assert.throws(() => store.dispatch({ type: "set-clip-visual", clipId: clip.id, patch: { cropLeft: 0.7, cropRight: 0.3 } }), /leave at least 1%/);
+  assert.equal(store.project, before);
+});
+
+test("realisation visual parameters remain independent while source assets stay shared", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  const originalId = store.project.activeRealisationId;
+  store.dispatch({ type: "create-realisation", name: "VISUAL ALT" });
+  const branchId = store.project.activeRealisationId;
+  const branchClip = store.project.composition.timeline.tracks.find((item) => item.kind === "video").clips[0];
+  store.dispatch({ type: "set-clip-visual", clipId: branchClip.id, patch: { opacity: 0.35, rotation: 45 } });
+  store.dispatch({ type: "switch-realisation", realisationId: originalId });
+  const original = evaluateCompositionAtTime(store.project, secondsToTicks(1)).video[0];
+  assert.equal(original.visual.opacity, 1);
+  assert.equal(original.visual.rotation, 0);
+  assert.equal(store.project.assets[0].id, "asset_test");
+  store.dispatch({ type: "switch-realisation", realisationId: branchId });
+  const branch = evaluateCompositionAtTime(store.project, secondsToTicks(1)).video[0];
+  assert.equal(branch.visual.opacity, 0.35);
+  assert.equal(branch.visual.rotation, 45);
+});
