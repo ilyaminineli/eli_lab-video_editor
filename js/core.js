@@ -126,7 +126,7 @@
     return normalizeProjectForReopen(project);
   }
 
-  function validateGraph(graph) {
+  function validateGraph(graph, timeline) {
     const errors = [];
     const nodeById = new Map();
     const portTypes = (node, direction) => {
@@ -148,7 +148,11 @@
     const output = nodeById.get(graph.outputNodeId);
     if (!output || output.type !== "output") errors.push("Graph output node is missing or invalid.");
     const seenEdges = new Set();
+    const incomingCounts = new Map();
     const adjacency = new Map();
+    const clips = timeline && Array.isArray(timeline.tracks)
+      ? timeline.tracks.flatMap((track) => track.clips || [])
+      : null;
     for (const edge of graph.connections) {
       const source = nodeById.get(edge.from.nodeId);
       const target = nodeById.get(edge.to.nodeId);
@@ -176,6 +180,19 @@
       if (source.type === "source" && target.type !== "color-adjust" && target.type !== "output") {
         errors.push("Unsupported source connection: " + edge.id);
         continue;
+      }
+      if (source.type === "color-adjust" && target.type === "color-adjust" && source.clipId !== target.clipId) {
+        errors.push("Clip-local processing nodes cannot connect across clips: " + edge.id);
+      }
+      if (clips && target.type === "color-adjust" && !clips.some((clip) =>
+        clip.id === target.clipId && clip.sourceNodeId === source.id
+      ) && source.type === "source") {
+        errors.push("Source connection does not belong to the processing node's clip: " + edge.id);
+      }
+      const inputKey = target.id + ":" + edge.to.portId;
+      incomingCounts.set(inputKey, (incomingCounts.get(inputKey) || 0) + 1);
+      if (target.type === "color-adjust" && incomingCounts.get(inputKey) > 1) {
+        errors.push("Processing node input is already occupied: " + inputKey);
       }
       const outgoing = adjacency.get(source.id) || [];
       outgoing.push(target.id);
@@ -306,6 +323,85 @@
     return { ...graph, connections };
   }
 
+  const MONTAGE_STYLES = Object.freeze({
+    steady: Object.freeze({ minSeconds: 3, maxSeconds: 6, label: "STEADY" }),
+    balanced: Object.freeze({ minSeconds: 1.5, maxSeconds: 4, label: "BALANCED" }),
+    rapid: Object.freeze({ minSeconds: 0.75, maxSeconds: 2, label: "RAPID" }),
+    long: Object.freeze({ minSeconds: 6, maxSeconds: 10, label: "LONG" })
+  });
+
+  function seededRandom(seed) {
+    let state = seed >>> 0;
+    return function nextRandom() {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let value = state;
+      value = Math.imul(value ^ (value >>> 15), value | 1);
+      value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function generateMontagePlan(assets, options) {
+    const settings = options || {};
+    const style = settings.style || "balanced";
+    const range = MONTAGE_STYLES[style];
+    if (!range) throw new Error("Unsupported montage style: " + style);
+    const frameTicks = settings.frameTicks;
+    const targetDurationTicks = settings.targetDurationTicks;
+    const seed = settings.seed;
+    if (!Number.isSafeInteger(frameTicks) || frameTicks <= 0) throw new RangeError("Montage frame duration must be a positive integer.");
+    if (!Number.isSafeInteger(targetDurationTicks) || targetDurationTicks < frameTicks || targetDurationTicks > secondsToTicks(600)) {
+      throw new RangeError("Montage target duration must be between one frame and 600 seconds.");
+    }
+    if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) throw new RangeError("Montage seed must be an unsigned 32-bit integer.");
+    const eligible = (assets || []).filter((asset) =>
+      asset && (asset.kind === "video" || asset.kind === "image")
+    );
+    if (!eligible.length) throw new Error("Auto montage requires at least one video or still-image source.");
+    const random = seededRandom(seed);
+    const targetFrames = Math.floor(targetDurationTicks / frameTicks);
+    const minFrames = Math.max(1, Math.ceil(secondsToTicks(range.minSeconds) / frameTicks));
+    const maxFrames = Math.max(minFrames, Math.floor(secondsToTicks(range.maxSeconds) / frameTicks));
+    const placements = [];
+    let cursorFrames = 0;
+    let previousAssetId = null;
+    while (cursorFrames < targetFrames && placements.length < 256) {
+      const candidates = eligible.length > 1
+        ? eligible.filter((asset) => asset.id !== previousAssetId)
+        : eligible;
+      const asset = candidates[Math.floor(random() * candidates.length)];
+      const remainingFrames = targetFrames - cursorFrames;
+      const desiredFrames = minFrames + Math.floor(random() * (maxFrames - minFrames + 1));
+      let availableFrames = Infinity;
+      if (asset.kind === "video") {
+        const sourceDuration = Number.isSafeInteger(asset.metadata && asset.metadata.durationTicks) && asset.metadata.durationTicks > 0
+          ? asset.metadata.durationTicks
+          : secondsToTicks(5);
+        availableFrames = Math.floor(sourceDuration / frameTicks);
+      }
+      const clipFrames = Math.min(remainingFrames, desiredFrames, availableFrames);
+      if (!Number.isFinite(clipFrames) || clipFrames < 1) {
+        throw new Error("A selected video source is shorter than one project frame.");
+      }
+      const durationTicks = clipFrames * frameTicks;
+      const sourceInFrames = asset.kind === "video" && availableFrames > clipFrames
+        ? Math.floor(random() * (availableFrames - clipFrames + 1))
+        : 0;
+      const sourceInTicks = sourceInFrames * frameTicks;
+      placements.push({
+        assetId: asset.id,
+        startTicks: cursorFrames * frameTicks,
+        durationTicks,
+        sourceInTicks,
+        sourceOutTicks: sourceInTicks + durationTicks
+      });
+      cursorFrames += clipFrames;
+      previousAssetId = asset.id;
+    }
+    if (cursorFrames < targetFrames) throw new Error("Auto montage exceeded the safe 256-clip generation limit.");
+    return placements;
+  }
+
   function reduceProject(project, command) {
     switch (command.type) {
       case "add-asset": {
@@ -316,7 +412,7 @@
           nodes: [...project.composition.graph.nodes, command.sourceNode],
           connections: [...project.composition.graph.connections, createSourceConnection(command.sourceNode, project.composition.graph.outputNodeId)]
         };
-        const validation = validateGraph(graph);
+        const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
         const record = makeProvenanceRecord(project, "import-source", [], [command.asset.id], { kind: command.asset.kind, fileName: command.asset.displayName });
         return touch(project, {
@@ -356,6 +452,63 @@
           composition: { ...project.composition, timeline: { tracks } },
           provenance: [...project.provenance, record],
           editorState: { ...project.editorState, selectedAssetId: asset.id, selectedClipId: command.clip.id }
+        });
+      }
+      case "generate-auto-montage": {
+        const track = project.composition.timeline.tracks.find((item) => item.id === command.trackId);
+        if (!track || track.kind !== "video") throw new Error("Auto montage requires a video track.");
+        const ids = Array.isArray(command.assetIds) ? [...new Set(command.assetIds)] : [];
+        if (!ids.length || ids.length > 128) throw new Error("Choose between 1 and 128 visual source assets for auto montage.");
+        const selectedAssets = ids.map((id) => project.assets.find((asset) => asset.id === id));
+        if (selectedAssets.some((asset) => !asset)) throw new Error("An auto montage source asset no longer exists.");
+        if (selectedAssets.some((asset) => asset.kind !== "video" && asset.kind !== "image")) {
+          throw new Error("Auto montage currently accepts video and still-image sources only.");
+        }
+        const frameTicks = frameDurationTicks(project.settings.frameRate);
+        const plan = generateMontagePlan(selectedAssets, {
+          frameTicks,
+          targetDurationTicks: command.targetDurationTicks,
+          seed: command.seed,
+          style: command.style
+        });
+        const runId = command.runId || createId("generation");
+        const baseStartTicks = appendStartTicks(track);
+        const sourceNodes = new Map(project.composition.graph.nodes
+          .filter((node) => node.type === "source")
+          .map((node) => [node.assetId, node]));
+        const clips = plan.map((placement, index) => {
+          const asset = selectedAssets.find((item) => item.id === placement.assetId);
+          const source = sourceNodes.get(asset.id);
+          if (!source) throw new Error("Auto montage source node is missing for " + asset.displayName + ".");
+          return {
+            ...createClip(asset.id, source.id, baseStartTicks + placement.startTicks, placement.durationTicks),
+            sourceInTicks: placement.sourceInTicks,
+            sourceOutTicks: placement.sourceOutTicks,
+            generation: {
+              generatorId: "auto-montage",
+              generatorVersion: 1,
+              runId,
+              seed: command.seed,
+              style: command.style || "balanced",
+              sequenceIndex: index,
+              targetDurationTicks: command.targetDurationTicks
+            }
+          };
+        });
+        const tracks = project.composition.timeline.tracks.map((item) => item.id === track.id
+          ? { ...item, clips: [...item.clips, ...clips].sort((left, right) => left.startTicks - right.startTicks) }
+          : item);
+        const record = makeProvenanceRecord(project, "generate-auto-montage",
+          selectedAssets.map((asset) => asset.id), clips.map((clip) => clip.id), {
+            runId, seed: command.seed, style: command.style || "balanced",
+            targetDurationTicks: command.targetDurationTicks, frameTicks,
+            generatedClipCount: clips.length, trackId: track.id
+          });
+        return touch(project, {
+          composition: { ...project.composition, timeline: { tracks } },
+          provenance: [...project.provenance, record],
+          editorState: { ...project.editorState, selectedAssetId: clips[0] ? clips[0].assetId : undefined,
+            selectedClipId: clips[0] ? clips[0].id : undefined }
         });
       }
       case "add-video-track": {
@@ -440,9 +593,69 @@
         const graphWithNode = { ...project.composition.graph, nodes: positionedNodes };
         const graph = rebuildClipOperationConnections(graphWithNode, clip,
           graphNodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id));
-        const validation = validateGraph(graph);
+        const validation = validateGraph(graph, project.composition.timeline);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
         const record = makeProvenanceRecord(project, "add-color-operation", [clip.id, source.id], [node.id], { clipId: clip.id, nodeType: node.type });
+        return touch(project, {
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record]
+        });
+      }
+      case "connect-graph-ports": {
+        const from = command.from || {};
+        const to = command.to || {};
+        const edge = {
+          id: command.edgeId || createId("edge"),
+          from: { nodeId: from.nodeId, portId: from.portId },
+          to: { nodeId: to.nodeId, portId: to.portId }
+        };
+        const graph = {
+          ...project.composition.graph,
+          connections: [...project.composition.graph.connections, edge]
+        };
+        const validation = validateGraph(graph, project.composition.timeline);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        const record = makeProvenanceRecord(project, "connect-graph-ports",
+          [edge.from.nodeId, edge.to.nodeId], [edge.id], edge);
+        return touch(project, {
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record]
+        });
+      }
+      case "reconnect-graph-connection": {
+        const existing = project.composition.graph.connections.find((edge) => edge.id === command.edgeId);
+        if (!existing) throw new Error("Graph connection does not exist.");
+        const from = command.from || existing.from;
+        const to = command.to || existing.to;
+        const replacement = {
+          ...existing,
+          from: { nodeId: from.nodeId, portId: from.portId },
+          to: { nodeId: to.nodeId, portId: to.portId }
+        };
+        const graph = {
+          ...project.composition.graph,
+          connections: project.composition.graph.connections.map((edge) =>
+            edge.id === existing.id ? replacement : edge
+          )
+        };
+        const validation = validateGraph(graph, project.composition.timeline);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        const record = makeProvenanceRecord(project, "reconnect-graph-connection",
+          [existing.id, replacement.from.nodeId, replacement.to.nodeId], [existing.id], replacement);
+        return touch(project, {
+          composition: { ...project.composition, graph },
+          provenance: [...project.provenance, record]
+        });
+      }
+      case "remove-graph-connection": {
+        const existing = project.composition.graph.connections.find((edge) => edge.id === command.edgeId);
+        if (!existing) throw new Error("Graph connection does not exist.");
+        const graph = {
+          ...project.composition.graph,
+          connections: project.composition.graph.connections.filter((edge) => edge.id !== existing.id)
+        };
+        const record = makeProvenanceRecord(project, "remove-graph-connection",
+          [existing.id, existing.from.nodeId, existing.to.nodeId], [existing.id], existing);
         return touch(project, {
           composition: { ...project.composition, graph },
           provenance: [...project.provenance, record]
@@ -796,6 +1009,7 @@
     frameDurationTicks, formatTimecode, createProject, normalizeProjectForReopen,
     parseProjectDocument, validateGraph, createSourceConnection, reduceProject,
     ProjectStore, createClip, appendStartTicks, evaluateCompositionAtTime, ProjectRepository,
+    generateMontagePlan, MONTAGE_STYLES,
     DEFAULT_CLIP_VISUAL, CLIP_BLEND_MODES, CLIP_FIT_MODES, normalizeClipVisual
   };
   root.ELIEditorCore = api;
