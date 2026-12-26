@@ -86,7 +86,7 @@ Node definitions are registered by a versioned node type registry. Unknown node 
 - `markers[]`
 - `playhead` (editor state, not necessarily semantic project data)
 
-A clip stores source/graph reference, project start, source in/out, playback rate, enabled state, compositing/audio properties and optional automation. Track ordering and clip overlap are explicit.
+A clip stores source/graph reference, project start, source in/out, playback rate, enabled state, compositing/audio properties and optional automation. Track ordering and clip overlap are explicit. For visual composition, video tracks are stored bottom-to-top: later video tracks composite over earlier ones. The timeline UI displays that order top-to-bottom, so the highest visual layer appears at the top of the track list. The evaluator returns each track's active clip with a stable layer index.
 
 ### Realisation
 
