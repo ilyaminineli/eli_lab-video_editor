@@ -834,6 +834,14 @@ test("auto montage generation is deterministic, seeded and creates editable sour
     trackId: store.project.composition.timeline.tracks.find((item) => item.kind === "audio").id,
     assetIds: [video.id], targetDurationTicks: options.targetDurationTicks, seed: options.seed, style: options.style
   }), /video track/);
+  const unavailable = { ...video, availability: "missing" };
+  assert.throws(() => {
+    store.dispatch({
+      type: "generate-auto-montage", createRealisation: false, trackId: track.id,
+      assetIds: [unavailable.id], targetDurationTicks: options.targetDurationTicks,
+      seed: options.seed, style: options.style
+    });
+  }, /missing or offline/);
 });
 
 test("auto montage defaults to a clean new realization while sharing original source assets", () => {
