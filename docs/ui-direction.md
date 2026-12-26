@@ -29,9 +29,9 @@ Do not transplant pricing cards, testimonial layouts, marketing hero sections or
 
 ## Workspace hierarchy
 
-1. **Top bar:** project name, undo/redo, open/save and project interchange; local-only state visible.
+1. **Top bar:** project name, active-realisation selector, variation creation, undo/redo, open/save and project interchange; local-only state visible.
 2. **Source bin:** import action, source filter, asset list, availability and timeline placement.
-3. **Program viewer:** composition preview is visually dominant; empty state explains the next useful action.
+3. **Program viewer:** composition preview is visually dominant; A/B mode compares the active realisation with a selected inactive realisation at the same project time.
 4. **Node overview:** communicate source-to-output relationships without implying an interactive node canvas before it exists.
 5. **Inspector:** show context-sensitive source or clip properties and only expose implemented actions.
 6. **Timeline:** persistent time ruler/playhead, track identity and selectable clips.
@@ -47,6 +47,8 @@ Do not transplant pricing cards, testimonial layouts, marketing hero sections or
 
 ## Current implementation notes
 
-The first visual pass adds a source-bin search, clearer import action, more explicit viewer/graph/inspector labels, an actionable empty viewer state, and a refined three-pane workstation layout. The current interaction pass adds a generated local sample session, drag-to-place from the source bin, same-track clip repositioning and a timeline playhead marker. These controls operate on the shared project model; cross-track moves and multi-layer compositing remain out of scope.
+The M1 visual pass adds a source-bin search, clearer import action, more explicit viewer/graph/inspector labels, an actionable empty viewer state, and a refined three-pane workstation layout. The M1 interaction pass adds a generated local sample session, drag-to-place from the source bin, same-track clip repositioning and a timeline playhead marker.
+
+M2.1 adds an active-realisation selector, a create-variation action and an A/B comparison mode. Creating a variation clones composition/graph/timeline identities while sharing source assets. Comparison is side-by-side and follows the shared project playhead. These controls operate on the canonical project model; cross-track moves, multi-layer compositing, a freeform node canvas and synchronized audio comparison remain out of scope.
 
 Future visual changes should be reviewed against the actual project model and interaction flow. Prefer one clear hierarchy over accumulating panels and decorative controls.
