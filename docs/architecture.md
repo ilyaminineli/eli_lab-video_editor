@@ -1,0 +1,101 @@
+# Architecture
+
+## Governing rule
+
+**One project model, multiple authoring views, multiple render backends.**
+
+The timeline, node graph, viewer and variation laboratory are not separate products. They operate on the same versioned project document and composition graph.
+
+## System map
+
+```text
+Application Shell
+  ├── Workspace / Panels / Commands
+  ├── Timeline View ─────────────┐
+  ├── Node Graph View ──────────┤
+  ├── Viewer / Inspector ───────┤
+  └── Variation Laboratory ────┤
+                                ▼
+                         Project Core
+                   Commands / Transactions
+                     Undo / Redo / History
+                                │
+                                ▼
+                         Project Document
+                                │
+                       Composition Graph
+             ┌──────────────────┼──────────────────┐
+             ▼                  ▼                  ▼
+        Media Sources      Timeline Tracks     Graph Operations
+             └──────────────────┼──────────────────┘
+                                ▼
+                         Graph Evaluator
+                                │
+                  Render Backend Abstraction
+                  ├── Preview (Canvas/WebGL)
+                  ├── Optional WebGPU
+                  ├── Audio (Web Audio)
+                  └── Export (WebCodecs + muxer)
+                                │
+                                ▼
+                       Local Persistence
+                IndexedDB / OPFS / Project Package
+```
+
+## Boundaries
+
+### Project core
+
+Owns the canonical project state, IDs, commands, transactions, undo/redo, schema versions and migrations. It must not depend on React or DOM APIs.
+
+### Composition graph
+
+A directed graph of typed operations. Nodes declare input/output types, parameters, temporal behavior and evaluation requirements. Graph validation rejects missing inputs, invalid types and cycles except where an explicitly designed feedback/delay node defines safe temporal feedback.
+
+### Timeline adapter
+
+Tracks and clips are authoring structures that resolve to graph sources and operations. Timeline operations are translated into project commands. Timeline UI does not own a parallel copy of edit state.
+
+### Node editor adapter
+
+Provides a spatial view of graph nodes and connections. Node positions, zoom and selection are editor-layout metadata, not render semantics.
+
+### Evaluation engine
+
+Evaluates the graph at a project time and preview quality. It must support caching, invalidation, cancellation and bounded resource use.
+
+### Render backends
+
+A backend advertises capabilities and accepts a normalized render request. The application chooses a backend based on actual capability checks, not browser brand assumptions.
+
+## Local-first guarantees
+
+- No cloud processing dependency.
+- No upload of user media.
+- Offline core after application assets are available.
+- Local project metadata and user-controlled asset references.
+- Export runs on-device.
+- Optional update checks, if ever introduced, must not include project/media contents and must be disableable.
+
+## Reliability contracts
+
+- Every persistent entity has a stable ID.
+- Mutations occur through commands/transactions.
+- A failed transaction leaves the project unchanged.
+- A graph evaluation failure is isolated and reported at the affected node/output.
+- Missing media does not delete dependent edits.
+- A render job captures an immutable project snapshot/revision.
+- Cache eviction never removes original sources.
+- All decoded frame/audio resources have explicit lifecycle management.
+
+## Browser capability strategy
+
+WebCodecs, WebGPU, OPFS and File System Access are capability-enhancing APIs, not assumptions. Detect availability and specific codec support at runtime. Maintain a tested baseline path for preview and project editing when advanced APIs are unavailable.
+
+## Reference documentation
+
+- [MDN — WebCodecs API](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API)
+- [MDN — Using WebCodecs](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API/Using_the_WebCodecs_API)
+- [MDN — VideoEncoder compatibility](https://developer.mozilla.org/en-US/docs/Web/API/VideoEncoder)
+
+WebCodecs provides codec primitives, not a complete media-container demux/mux system. That boundary must remain explicit.
