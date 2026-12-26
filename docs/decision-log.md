@@ -53,3 +53,14 @@ Decisions are recorded with status and rationale. Reversing a confirmed decision
 - Minimum supported browser/version matrix.
 - First supported import/export codec and container combinations.
 - Whether proxies are generated automatically or only on request.
+
+
+## D-009 — Standalone local browser runtime
+
+**Decision:** Deliver the editor as plain HTML, CSS and JavaScript opened locally from `index.html`. Do not require GitHub Pages, a hosted runtime, Node.js, npm dependency installation, React, TypeScript, Vite or a local development server to use the editor.
+
+**Rationale:** The editor is a local authoring instrument and will later be integrated into the HENKEI local workspace. A standalone browser runtime keeps media handling and project data on the user's device, reduces setup friction and avoids binding the editor to a hosted deployment model.
+
+**Implementation:** `index.html` loads `styles.css`, `js/core.js` and `js/app.js` as local static files. Classic scripts are used so the application does not depend on ES module loading from `file://`. Node remains optional for tests and syntax checks only.
+
+**Trade-off:** Browser persistence behavior on local-file origins varies. The application attempts IndexedDB and falls back to localStorage; JSON export remains the portable project backup. Browser-based acceptance is required for each target browser.
