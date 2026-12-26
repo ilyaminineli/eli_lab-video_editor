@@ -234,11 +234,18 @@
           esc(asset ? asset.displayName : "Missing source") + '</b><em>' + node.mediaType.toUpperCase() + ' · CONNECTED</em></button>';
       }).join("")
       : '<small class="muted">SOURCE NODES APPEAR AFTER IMPORT.</small>';
+    const operations = project.composition.graph.nodes.filter((node) => node.type === "color-adjust");
+    const operationCards = operations.length ? operations.map((node, index) => {
+      const clip = allClips().find((item) => item.id === node.clipId);
+      const asset = clip && project.assets.find((item) => item.id === clip.assetId);
+      return '<div class="node operation-node"><small>COLOR / ' + String(index + 1).padStart(2, "0") + '</small><b>' +
+        esc(asset ? asset.displayName : "Detached clip") + '</b><em>BRIGHTNESS · CONTRAST · SATURATION · HUE</em></div>';
+    }).join("") : '<small class="muted">ADD A PROCESSING NODE FROM A VISUAL CLIP INSPECTOR.</small>';
     return '<section class="panel graph">' + heading("03", "NODE OVERVIEW", view.validation.valid ? "GRAPH VALID" : "GRAPH ERROR") +
       '<div class="graph-view"><div class="sources">' + nodes + '</div><div class="edge"><span>' +
-      project.composition.graph.connections.length + ' CONNECTIONS</span><i></i></div>' +
+      project.composition.graph.connections.length + ' CONNECTIONS</span><i></i></div><div class="operations">' + operationCards + '</div>' +
       '<div class="node output"><small>OUT / 01</small><b>COMPOSITION OUTPUT</b><em>VIDEO + AUDIO</em></div></div>' +
-      '<div class="graph-foot">SHARED PROJECT MODEL · ' + view.validation.errors.length + ' VALIDATION ERRORS</div></section>';
+      '<div class="graph-foot">TYPED PROCESSING PATH · ' + view.validation.errors.length + ' VALIDATION ERRORS</div></section>';
   }
 
   function visualNumber(label, field, value, step, min, max, displayMultiplier) {
@@ -278,11 +285,31 @@
       '<button class="reset-visual" data-action="reset-visual">RESET VISUAL PARAMETERS</button></details>';
   }
 
+  function renderColorOperations(clip) {
+    const nodes = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === clip.id);
+    const fields = [
+      ["BRIGHTNESS", "brightness", 0, 4, 0.01],
+      ["CONTRAST", "contrast", 0, 4, 0.01],
+      ["SATURATION", "saturation", 0, 4, 0.01],
+      ["HUE / °", "hue", -360, 360, 1]
+    ];
+    const cards = nodes.map((node, index) => '<div class="color-node-control"><div class="color-node-head"><b>' +
+      esc(node.name || ("COLOR / " + (index + 1))) + '</b><button data-action="remove-graph-node" data-id="' + esc(node.id) + '">REMOVE</button></div>' +
+      '<div class="visual-grid">' + fields.map(([label, key, min, max, step]) =>
+        '<label class="visual-control"><span>' + label + '</span><input type="number" data-node-param="' + key +
+        '" data-node-id="' + esc(node.id) + '" min="' + min + '" max="' + max + '" step="' + step +
+        '" value="' + Number(node.parameters[key] ?? (key === "hue" ? 0 : 1)) + '"></label>'
+      ).join("") + '</div></div>').join("");
+    return '<details class="visual-editor color-operations" open><summary>GRAPH OPERATIONS · ' + nodes.length + '</summary>' +
+      (cards || '<small class="visual-hint">No processing nodes on this clip yet. Add one to create an editable source → operation → output path.</small>') +
+      '<button class="reset-visual" data-action="add-color-operation" data-id="' + esc(clip.id) + '">＋ ADD COLOR NODE</button></details>';
+  }
+
   function renderInspector(view) {
     if (view.activeClip) {
       const clip = view.activeClip;
       const asset = project.assets.find((item) => item.id === clip.assetId);
-      const visualEditor = asset && asset.kind !== "audio" ? renderVisualInspector(clip) : "";
+      const visualEditor = asset && asset.kind !== "audio" ? renderVisualInspector(clip) + renderColorOperations(clip) : "";
       return '<div class="inspect"><small>TIMELINE CLIP / EDITABLE</small><h2>' + esc(asset ? asset.displayName : "Unknown source") + '</h2>' +
         prop("START", ticksToSeconds(clip.startTicks).toFixed(2) + " s") +
         prop("DURATION", ticksToSeconds(clip.durationTicks).toFixed(2) + " s") +
@@ -496,6 +523,12 @@
 
       context.save();
       context.globalAlpha = visual.opacity;
+      const filters = (layer.operations || []).map((operation) => {
+        const p = operation.parameters || {};
+        return "brightness(" + (p.brightness ?? 1) + ") contrast(" + (p.contrast ?? 1) +
+          ") saturate(" + (p.saturation ?? 1) + ") hue-rotate(" + (p.hue ?? 0) + "deg)";
+      });
+      if ("filter" in context) context.filter = filters.length ? filters.join(" ") : "none";
       try { context.globalCompositeOperation = visual.blendMode; } catch (_) {
         context.globalCompositeOperation = "source-over";
       }
@@ -963,6 +996,22 @@
       }
     }
     else if (action === "toggle-playback") togglePlayback();
+    else if (action === "add-color-operation") {
+      try {
+        store.dispatch({ type: "add-color-operation", clipId: id });
+        setMessage("COLOR NODE ADDED · PROCESSING PATH UPDATED");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "COULD NOT ADD COLOR NODE");
+      }
+    }
+    else if (action === "remove-graph-node") {
+      try {
+        store.dispatch({ type: "remove-graph-node", nodeId: id });
+        setMessage("PROCESSING NODE REMOVED · SOURCE PATH PRESERVED");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "COULD NOT REMOVE NODE");
+      }
+    }
     else if (action === "reset-visual") {
       if (activeClipId) {
         try {
@@ -1018,6 +1067,16 @@
     } else if (target.id === "compare-realisation-select") {
       compareRealisationId = target.value;
       render();
+    } else if (target.dataset.nodeParam && target.dataset.nodeId) {
+      const key = target.dataset.nodeParam;
+      const value = Number(target.value);
+      try {
+        store.dispatch({ type: "set-node-parameters", nodeId: target.dataset.nodeId, patch: { [key]: value } });
+        setMessage("GRAPH PARAMETER UPDATED · " + key.toUpperCase());
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "GRAPH PARAMETER UPDATE FAILED");
+        render();
+      }
     } else if (target.dataset.visualField && activeClipId) {
       const field = target.dataset.visualField;
       const multiplier = Number(target.dataset.displayMultiplier || 1);
