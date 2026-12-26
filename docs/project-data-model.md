@@ -75,7 +75,11 @@ A named composition with canvas/time settings and a graph output.
 - `outputs`
 - `temporalPolicy`
 - `provenance`
-- Clip-local processing nodes may carry `clipId` ownership; the initial color-adjust node uses typed image input/output ports and versioned brightness, contrast, saturation and hue parameters.
+- Clip-local processing nodes carry `clipId` ownership; the current `color-adjust` node uses typed video input/output ports and versioned brightness, contrast, saturation and hue parameters.
+- `position: {x, y}` is persistent composition-layout metadata. It does not affect evaluation order or render semantics.
+- Optional `generation` metadata identifies generated nodes with a generator ID/version, recipe/style and deterministic seed. The generated node remains an ordinary editable node with normal parameters.
+
+The current typed graph commands create, reconnect, remove and move nodes/edges through validated project mutations. A target input may have only one incoming connection for the current Color node; composition output is intentionally multi-input. Duplicate edges, incompatible ports, cross-clip processing routes and cycles are rejected. Evaluation follows edges, not visual positions.
 
 Node definitions are registered by a versioned node type registry. Unknown node types must be preserved as opaque data where possible and reported, not silently discarded.
 
@@ -87,7 +91,9 @@ Node definitions are registered by a versioned node type registry. Unknown node 
 - `markers[]`
 - `playhead` (editor state, not necessarily semantic project data)
 
-A clip stores source/graph reference, project start, source in/out, playback rate, enabled state, a visual parameter object (position, scale, rotation, crop, opacity, fit mode and blend mode), audio properties and optional automation. Visual parameters are clip-local, serializable and therefore independent per realisation. Track ordering and clip overlap are explicit. For visual composition, video tracks are stored bottom-to-top: later video tracks composite over earlier ones. The timeline UI displays that order top-to-bottom, so the highest visual layer appears at the top of the track list. The evaluator returns each track's active clip with a stable layer index.
+A clip stores source/graph reference, project start, source in/out, playback rate, enabled state, a visual parameter object (position, scale, rotation, crop, opacity, fit mode and blend mode), audio properties and optional automation. Optional `generation` metadata records generator ID/version, run ID, recipe/style, seed, sequence index and constraints such as requested target duration. It describes how the clip was proposed; it does not replace the clip's normal editable timing/source fields.
+
+Visual parameters and generated clip instances are clip-local, serializable and therefore independent per realisation. Track ordering and clip overlap are explicit. For visual composition, video tracks are stored bottom-to-top: later video tracks composite over earlier ones. The timeline UI displays that order top-to-bottom, so the highest visual layer appears at the top of the track list. The evaluator returns each track's active clip with a stable layer index.
 
 ### Realisation
 
@@ -103,6 +109,12 @@ The project stores `activeRealisationId` and exposes its composition at `project
 Creating a realisation deep-clones composition, graph-node, edge, track and clip IDs while retaining the project-level asset IDs referenced by source nodes and clips. This prevents branch edits from colliding while keeping the underlying source material shared.
 
 Future realisation metadata such as creative mode, visual family, constraints and parent-branch lineage can be added without changing the shared-source invariant.
+
+### Procedural generation run
+
+A generator run is represented by ordinary project entities and provenance rather than a flattened media replacement. The provenance record stores the selected source IDs, operation type, recipe/version, seed, constraints and generated output IDs. Generated timeline clips or graph nodes carry compact per-entity metadata that points back to the run.
+
+The current Auto Montage command generates frame-aligned timeline clip instances from a local source pool. Its default behavior creates a new realisation with a clean timeline and cloned source/output graph structure while retaining the same project asset registry. The current Auto Color command generates an ordinary clip-local Color node with seeded parameters. A future audio-analysis adapter may add beat/onset/phrase markers as inspectable metadata, but analysis is optional and is not part of the current generator contract.
 
 ### Provenance record
 
