@@ -509,8 +509,19 @@
   function renderTimeline(view) {
     const rate = project.settings.frameRate;
     const storedTracks = project.composition.timeline.tracks;
+    const visualSources = project.assets.filter((asset) => asset.kind === "video" || asset.kind === "image");
+    const selectedMontageCount = visualSources.filter((asset) => montageAssetIds.has(asset.id)).length;
+    const montageScope = selectedMontageCount ? selectedMontageCount + " SELECTED" : visualSources.length + " AVAILABLE";
+    const videoTracks = storedTracks.filter((track) => track.kind === "video");
+    const montageTrackOptions = videoTracks.map((track) =>
+      '<option value="' + esc(track.id) + '">' + esc(track.name.toUpperCase()) + '</option>'
+    ).join("");
+    const placeAsset = view.activeAsset
+      ? '<button class="place-active-source" data-action="place-active-asset">＋ PLACE ' +
+        (view.activeAsset.kind === "audio" ? "AUDIO" : "VIDEO") + ' AT PLAYHEAD</button>'
+      : "";
     // Video tracks are stored bottom-to-top for compositing; show the top layer first.
-    const displayTracks = storedTracks.filter((track) => track.kind === "video").reverse()
+    const displayTracks = videoTracks.slice().reverse()
       .concat(storedTracks.filter((track) => track.kind === "audio"));
     const sharedLaneWidth = Math.max(900, ticksToSeconds(view.timelineEndTicks) * timelineZoom + 240);
     const tickStep = timelineZoom * 5;
@@ -521,26 +532,43 @@
       ).join("");
       const clips = track.clips.map((clip) => {
         const asset = project.assets.find((item) => item.id === clip.assetId);
+        const generated = clip.generation && clip.generation.generatorId === "auto-montage";
         return '<button draggable="true" data-drag-clip="' + esc(clip.id) + '" data-action="select-clip" data-id="' + esc(clip.id) +
-          '" class="clip ' + (activeClipId === clip.id ? "clip-active" : "") + '" style="left:' +
+          '" data-clip-start="' + clip.startTicks + '" class="clip ' + (activeClipId === clip.id ? "clip-active " : "") +
+          (generated ? "clip-generated" : "") + '" title="' + esc((asset ? asset.displayName : "Missing source") +
+          (generated ? " · AUTO MONTAGE · SEED " + clip.generation.seed : "")) + '" style="left:' +
           (ticksToSeconds(clip.startTicks) * timelineZoom) + 'px;width:' + Math.max(70, ticksToSeconds(clip.durationTicks) * timelineZoom) + 'px">' +
-          '<b>' + esc(asset ? asset.displayName : "Missing source") + '</b><small>' +
-          ticksToSeconds(clip.durationTicks).toFixed(1) + 's</small></button>';
+          '<span class="clip-move-handle" data-clip-handle="move" aria-label="Move clip"></span>' +
+          '<span class="clip-content"><b>' + esc(asset ? asset.displayName : "Missing source") + '</b><small>' +
+          ticksToSeconds(clip.durationTicks).toFixed(1) + 's' + (generated ? ' · AUTO' : '') + '</small></span>' +
+          '<span class="clip-trim-handle" data-clip-handle="trim-end" aria-label="Trim clip end"></span></button>';
       }).join("");
       const layerIndex = track.kind === "video" ? storedTracks.filter((item) => item.kind === "video").findIndex((item) => item.id === track.id) + 1 : 0;
-      return '<div class="track-row ' + (track.kind === "video" ? "video-layer-row" : "audio-track-row") + '">' +
+      return '<div class="track-row ' + (track.kind === "video" ? "video-layer-row" : "audio-track-row") + '" data-track-kind="' + track.kind + '">' +
         '<div class="track-name"><i class="' + track.kind + '"></i><span>' + esc(track.name) +
         (track.kind === "video" ? '<small>LAYER ' + String(layerIndex).padStart(2, "0") + '</small>' : "") +
         '</span></div>' +
-        '<div class="lane" data-track-id="' + esc(track.id) + '" style="min-width:' + width + 'px">' +
+        '<div class="lane" data-track-id="' + esc(track.id) + '" data-track-kind="' + track.kind + '" style="min-width:' + width + 'px">' +
         ticks + '<span class="timeline-playhead" style="left:' + (ticksToSeconds(playheadTicks) * timelineZoom) + 'px"></span>' +
-        clips + (track.clips.length ? "" : '<span class="lane-empty">DROP A SOURCE HERE OR USE THE MEDIA BIN</span>') +
+        clips + (track.clips.length ? "" : '<span class="lane-empty">PLACE A SOURCE HERE OR USE THE MEDIA PANEL</span>') +
         '</div></div>';
     }).join("");
-    return '<section class="panel timeline">' +
-      '<div class="timeline-titlebar">' + heading("05", "TIMELINE",
+    return '<section class="panel timeline" data-focused="' + (compactPanel === "timeline") + '">' +
+      '<div class="timeline-titlebar"><div class="timeline-heading-group">' +
+      heading("05", "TIMELINE",
         rate.numerator + "/" + rate.denominator + " FPS · " + project.settings.canvas.width + " × " + project.settings.canvas.height) +
-        '<button class="add-video-layer" data-action="add-video-track">＋ VIDEO LAYER</button></div>' +
+      placeAsset + '<button class="add-video-layer" data-action="add-video-track">＋ VIDEO LAYER</button></div>' +
+      '<details class="timeline-auto-tools"><summary>AUTO MONTAGE · ' + esc(montageScope) + '</summary>' +
+      '<div class="timeline-auto-controls">' +
+      '<label><span>RHYTHM</span><select id="montage-style">' +
+      '<option value="steady">STEADY</option><option value="balanced" selected>BALANCED</option>' +
+      '<option value="rapid">RAPID</option><option value="long">LONG</option></select></label>' +
+      '<label><span>DURATION / S</span><input id="montage-duration" type="number" min="5" max="120" step="1" value="30"></label>' +
+      '<label><span>SEED</span><input id="montage-seed" type="number" min="0" max="4294967295" step="1" value="42"></label>' +
+      '<label><span>VIDEO LAYER</span><select id="montage-track">' + montageTrackOptions + '</select></label>' +
+      '<button data-action="generate-auto-montage" ' + (visualSources.length ? "" : "disabled") + '>GENERATE EDITABLE CUTS</button>' +
+      '<small>Selected sources are used when marked in MEDIA; otherwise all visual sources are included. Reuse the seed to reproduce a cut plan.</small>' +
+      '</div></details></div>' +
       '<div class="timeline-transport"><button data-action="start">⟲ START</button>' +
       '<button data-action="toggle-playback" ' + (view.totalClips ? "" : "disabled") + '>' + (isPlaying ? "PAUSE" : "PLAY") + '</button>' +
       '<output id="timecode">' + formatTimecode(playheadTicks, rate) + '</output>' +
