@@ -16,12 +16,16 @@ For the most reliable local storage behavior, use a current Chromium-based brows
 - Standalone `index.html`, `styles.css` and plain JavaScript runtime under `js/`.
 - Local import and metadata probing for video, audio and still images.
 - Shared project model with stable IDs, immutable commands, provenance, undo/redo and rational frame-rate time.
-- Source nodes connected to a composition output, with graph validation and composition-time evaluation.
+- Spatial typed node graph with movable source/processing/output nodes, visible connections, port-based create/reconnect/remove, cycle/type/occupancy validation, contextual Inspector and undoable graph commands.
+- Graph evaluation follows actual typed routes; node positions are layout metadata and never determine processing order.
 - Multiple video tracks with explicit bottom-to-top visual stacking order; the timeline shows the top layer first.
 - Canvas2D program compositor for overlapping local images and videos, with play/pause and playhead-aware source seeking.
 - Per-clip X/Y position, X/Y scale, rotation, crop, opacity, fit mode and blend mode, stored as editable project parameters and independently branchable across realisations.
 - A/B comparison composites each realisation independently at the same project time.
-- Video/audio timeline tracks with append placement, drag-to-place, same-track drag-to-move and inspector trimming/move controls.
+- Responsive five-panel workspace: MEDIA, VIEWER, GRAPH, INSPECTOR and focused TIMELINE on compact screens.
+- Video/audio timeline tracks with source placement at the playhead, lane scrubbing, frame-snapped pointer/touch move and trim grips, and compatible cross-video-layer moves.
+- Deterministic Auto Montage creates editable source-linked clips, with a clean new realisation as the default and explicit append mode.
+- Deterministic Auto Color recipes create real editable clip-local Color graph nodes; seeds and recipe metadata are retained.
 - Program viewer with source preview and multi-layer timeline composition.
 - Editable realisations: create a variation, independently edit its timeline/graph state, and switch between interpretations.
 - Side-by-side A/B preview comparison, using the same project playhead and shared source assets.
@@ -32,9 +36,9 @@ For the most reliable local storage behavior, use a current Chromium-based brows
 
 ## Current milestone and limits
 
-M1's standalone local runtime is accepted. M2.1 adds realisation branching and A/B comparison. M2.2 adds multiple visual layers and a Canvas2D compositor.
+M1's standalone local runtime is accepted. M2.1–M2.4 implementation now includes realisation branching/A-B comparison, multilayer Canvas2D composition, clip-local visual properties, a spatial typed node editor, responsive timeline authoring, deterministic Auto Montage and seeded Auto Color recipes.
 
-The editor is still an early experimental tool, not a finished NLE. Each realisation owns an independent composition timeline and source graph but references the project's shared source assets. Video tracks composite bottom-to-top; each track currently resolves one active clip at a time. The graph panel remains a source-to-output overview rather than a freeform node editor. Direct viewer manipulation, animated visual parameters, masks, ripple editing, waveform display, synchronized multitrack mixing and local video export remain future work. Audio is not yet mixed into the canvas compositor.
+The editor is still an early experimental tool, not a finished NLE. Each realisation owns an independent composition graph and timeline but references the project's shared source assets. Video tracks composite bottom-to-top; each track currently resolves one active clip at a time. Generated montage clips and effects remain editable project entities, not baked results. Viewer transform handles, keyframes, masks, ripple/roll/slip editing, beat/phrase-aware analysis, waveforms, synchronized multitrack mixing and local video export remain future work. Audio is not yet mixed into the Canvas2D compositor.
 
 ## Optional development checks
 
