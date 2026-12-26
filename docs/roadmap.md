@@ -76,7 +76,7 @@
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
-M2 feature direction is informed by [FilmCraft](https://github.com/storytold/filmcraft), [Olive](https://github.com/olive-editor/olive), [FFCreator](https://github.com/tnfe/FFCreator) and [FreeCut](https://github.com/walterlow/freecut), interpreted through the UNFIXED principle that sources remain shared and preserved while realisations hold independent, editable interpretations. See [reference-project analysis](reference-projects.md).
+M2 feature direction is informed by [FilmCraft](https://github.com/storytold/filmcraft), [Olive](https://github.com/olive-editor/olive), [FFCreator](https://github.com/tnfe/FFCreator) and [FreeCut](https://github.com/walterlow/freecut), interpreted through the UNFIXED principle that sources remain shared and preserved while realisations hold independent, editable interpretations. See [reference-project analysis](reference-projects.md). For deterministic, source-preserving procedural editing, see [generative workflows](generative-workflows.md) and the [Reawarp reference workflow](https://github.com/ilyaminineli/eli_lab-reawarp).
 
 ## M3 — Temporal and visual instruments
 
