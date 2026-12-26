@@ -39,11 +39,15 @@
   let compactPanel = "viewer";
   let timelineZoom = 60;
   let activeGraphNodeId = null;
+  let activeGraphEdgeId = null;
   let graphViewport = { x: 14, y: 12, zoom: 0.82 };
   let graphPointer = null;
   let graphFitPending = true;
   let graphSuppressedNodeId = null;
   let graphSuppressClickUntil = 0;
+  let montageAssetIds = new Set();
+  let timelinePointer = null;
+  let timelineSuppressClickUntil = 0;
 
   const importInput = document.createElement("input");
   importInput.type = "file";
@@ -132,6 +136,7 @@
     return {
       activeAsset, activeClip, totalClips, evaluation, timelineClipAtPlayhead,
       activeGraphNode: project.composition.graph.nodes.find((node) => node.id === activeGraphNodeId) || null,
+      activeGraphEdge: project.composition.graph.connections.find((edge) => edge.id === activeGraphEdgeId) || null,
       compositionClip: activePreview.clip,
       previewAsset: activePreview.asset,
       previewClip: activePreview.clip,
@@ -158,6 +163,8 @@
     } else {
       body = filteredAssets.map((asset) => {
         const kind = asset.kind === "video" ? "V" : asset.kind === "audio" ? "A" : "I";
+        const canMontage = asset.kind === "video" || asset.kind === "image";
+        const montageSelected = montageAssetIds.has(asset.id);
         return '<article class="asset ' + (asset.id === activeAssetId ? "selected" : "") + '">' +
           '<button class="asset-main" draggable="true" data-drag-asset="' + esc(asset.id) + '" data-action="select-asset" data-id="' + esc(asset.id) + '">' +
           '<span class="kind ' + esc(asset.kind) + '">' + kind + '</span>' +
@@ -165,6 +172,9 @@
           '<small>' + asset.kind.toUpperCase() + ' · ' + bytes(asset.sourceReference.size) + '</small></span>' +
           '<i class="' + (asset.availability === "available" ? "online" : "offline") + '"></i></button>' +
           '<div class="asset-links">' +
+          (canMontage ? '<button class="montage-pick ' + (montageSelected ? "picked" : "") +
+            '" data-action="toggle-montage-asset" data-id="' + esc(asset.id) + '" aria-pressed="' + montageSelected +
+            '">' + (montageSelected ? "MONTAGE ✓" : "MONTAGE +") + '</button>' : "") +
           (asset.availability === "missing"
             ? '<button data-action="relink" data-id="' + esc(asset.id) + '">RELINK SOURCE</button>'
             : '<button data-action="add-asset" data-id="' + esc(asset.id) + '">＋ TIMELINE</button>') +
@@ -175,7 +185,9 @@
       '<button class="import" data-action="import"><span>＋</span> IMPORT MEDIA <kbd>⌘ I</kbd></button>' +
       '<label class="media-search-wrap"><span>⌕</span><input class="media-search" id="media-search" value="' + esc(mediaQuery) +
       '" placeholder="Find source…" aria-label="Filter media sources"></label>' +
-      '<div class="asset-list">' + body + '</div><div class="foot">SOURCE FILES ARE NEVER UPLOADED.</div></aside>';
+      '<div class="asset-list">' + body + '</div><div class="foot">' +
+      (montageAssetIds.size ? "MONTAGE SET · " + montageAssetIds.size + " SOURCES" : "MONTAGE DEFAULT · ALL VISUAL SOURCES") +
+      '<br>SOURCE FILES ARE NEVER UPLOADED.</div></aside>';
   }
 
   function renderPreviewContent(asset, clip, sourceTime, mediaId, controls, allowEmptyDemo, evaluation, canvasId, hasVisualTimeline) {
