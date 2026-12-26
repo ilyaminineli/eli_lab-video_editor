@@ -271,9 +271,9 @@
     // Video tracks are stored bottom-to-top for compositing; show the top layer first.
     const displayTracks = storedTracks.filter((track) => track.kind === "video").reverse()
       .concat(storedTracks.filter((track) => track.kind === "audio"));
+    const sharedLaneWidth = Math.max(900, ticksToSeconds(view.timelineEndTicks) * 60 + 240);
     const tracks = displayTracks.map((track) => {
-      const end = track.clips.reduce((value, clip) => Math.max(value, clip.startTicks + clip.durationTicks), secondsToTicks(15));
-      const width = Math.max(900, ticksToSeconds(end) * 60 + 240);
+      const width = sharedLaneWidth;
       const ticks = Array.from({ length: Math.ceil(width / 300) }, (_, index) =>
         '<span class="tick" style="left:' + (index * 300) + 'px">' + String(index * 5).padStart(2, "0") + 's</span>'
       ).join("");
