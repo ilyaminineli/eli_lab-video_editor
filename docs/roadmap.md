@@ -36,7 +36,7 @@
 **Exit:** user opens `index.html` directly and confirms the local editor works. Source media stays local; the project can be edited, saved/reopened and exported as JSON. The viewer resolves one active clip per track and is not a multi-layer compositor.
 
 ## M2 — Experimental composition
-**Status: in progress · M2.1 realisation branching implemented**
+**Status: in progress · M2.1 and M2.2 implemented; browser acceptance pending**
 
 - [x] Multiple editable realisations in one project, sharing the same source asset registry.
 - [x] Independent cloned composition, graph, track and clip identities per realisation.
@@ -44,13 +44,18 @@
 - [x] Side-by-side A/B preview comparison at the same project playhead.
 - [x] Provenance records for creating, switching and renaming realisations.
 - [x] Project schema v1 → v2 migration for existing M1 projects.
+- [x] Additional video-layer tracks with explicit bottom-to-top compositing order.
+- [x] Canvas2D compositor for simultaneous image/video layers in the program viewer.
+- [x] Playhead-aware layer seeking and a project-clock play/pause transport.
+- [x] A/B comparison evaluates and composites each realisation independently at the shared playhead.
 - [ ] Typed graph operations and an editable graph canvas.
-- [ ] Multiple visual layers and actual compositing in the viewer.
 - [ ] Transform, crop, opacity and blend operations.
 - [ ] Direct manipulation in the viewer.
 - [ ] Selective adoption of edits or nodes between realisations.
 
 **M2.1 exit:** create a variation from shared sources, make a different timeline edit, switch between the two, and compare them without losing either state. Core model coverage is in place; direct-browser acceptance of the realisation workflow remains to be completed.
+
+**M2.2 exit:** add at least two video layers, place overlapping sources on separate tracks, and see them composited in track order in the program viewer. The canvas compositor and transport are implemented; direct-browser acceptance with actual local video and image files remains to be completed.
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
