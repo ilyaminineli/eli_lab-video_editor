@@ -493,6 +493,51 @@ test("composition evaluation exposes clip-local graph operations to the composit
   assert.equal(evaluation.video[0].operations[0].parameters.hue, 45);
 });
 
+test("adding and removing color nodes preserves manually edited processing routes", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  let nodes = store.project.composition.graph.nodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id);
+  const [first, second] = nodes;
+  assert.equal(second.position.x, first.position.x + 240);
+
+  const firstInput = store.project.composition.graph.connections.find((edge) =>
+    edge.from.nodeId === source.id && edge.to.nodeId === first.id
+  );
+  const firstOutput = store.project.composition.graph.connections.find((edge) =>
+    edge.from.nodeId === first.id && edge.to.nodeId === second.id
+  );
+  store.dispatch({ type: "remove-graph-connection", edgeId: firstInput.id });
+  store.dispatch({ type: "remove-graph-connection", edgeId: firstOutput.id });
+  store.dispatch({
+    type: "connect-graph-ports",
+    from: { nodeId: source.id, portId: "media" },
+    to: { nodeId: second.id, portId: "video" }
+  });
+
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  nodes = store.project.composition.graph.nodes.filter((item) => item.type === "color-adjust" && item.clipId === clip.id);
+  const third = nodes.find((item) => item.id !== first.id && item.id !== second.id);
+  assert.equal(third.position.x, second.position.x + 240);
+  assert.ok(store.project.composition.graph.connections.some((edge) =>
+    edge.from.nodeId === second.id && edge.to.nodeId === third.id
+  ));
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(1)).video[0].operations.length, 2);
+
+  store.dispatch({ type: "remove-graph-node", nodeId: second.id });
+  assert.ok(store.project.composition.graph.connections.some((edge) =>
+    edge.from.nodeId === source.id && edge.to.nodeId === third.id
+  ));
+  const evaluated = evaluateCompositionAtTime(store.project, secondsToTicks(1));
+  assert.equal(evaluated.video[0].operations.length, 1);
+  assert.equal(evaluated.video[0].operations[0].id, third.id);
+  assert.equal(validateGraph(store.project.composition.graph, store.project.composition.timeline).valid, true);
+});
+
 test("graph operation parameters are validated, undoable and removable without disconnecting the source", () => {
   const store = new ProjectStore(createProject());
   const source = addSampleAsset(store);
