@@ -9,13 +9,13 @@ The M1 application shell and first project-core slice are under active developme
 - TypeScript, Vite and React workspace.
 - Local import and metadata probing for video, audio and still images.
 - Source nodes connected to one composition output.
-- Video/audio timeline tracks with append placement and clip-end trimming.
-- Source preview using the browser's local media element.
+- Video/audio timeline tracks with append placement, clip movement and clip-end trimming.
+- Project-time composition preview resolved through typed graph connections, with a timeline playhead scrubber and native media playback sync.
 - Project commands with undo/redo, rational frame-rate time and graph validation.
 - Provenance records for import, relinking and timeline changes.
 - IndexedDB project metadata storage, JSON project interchange and missing-source relinking.
 
-This is not yet a finished editor. The viewer currently previews the selected source, not a fully evaluated timeline composition. Local export, real-time compositing, multi-realisation comparison and advanced temporal tools are later milestones.
+This is not yet a finished editor. The first evaluator resolves active clips from the existing tracks and their source-to-output graph connections; it is not yet a multi-layer compositor or interactive node canvas. Drag-based placement, ripple edits, a synchronized multitrack mixer, local export, multi-realisation comparison and advanced temporal tools remain future work.
 
 ## Run locally
 
