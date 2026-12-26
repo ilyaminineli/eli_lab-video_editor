@@ -38,6 +38,12 @@
   let compareRealisationId = null;
   let compactPanel = "viewer";
   let timelineZoom = 60;
+  let activeGraphNodeId = null;
+  let graphViewport = { x: 14, y: 12, zoom: 0.82 };
+  let graphPointer = null;
+  let graphFitPending = true;
+  let graphSuppressedNodeId = null;
+  let graphSuppressClickUntil = 0;
 
   const importInput = document.createElement("input");
   importInput.type = "file";
@@ -125,6 +131,7 @@
     const comparisonPreview = compareEvaluation ? previewForEvaluation(compareEvaluation, null) : null;
     return {
       activeAsset, activeClip, totalClips, evaluation, timelineClipAtPlayhead,
+      activeGraphNode: project.composition.graph.nodes.find((node) => node.id === activeGraphNodeId) || null,
       compositionClip: activePreview.clip,
       previewAsset: activePreview.asset,
       previewClip: activePreview.clip,
@@ -226,29 +233,105 @@
       '<div class="viewer-tools">' + compareButton + '</div>' + stages + '<div class="viewer-meta">' + metadata + '</div></section>';
   }
 
-  function renderGraph(view) {
-    const nodes = view.sources.length
-      ? view.sources.map((node, index) => {
-        const asset = project.assets.find((item) => item.id === node.assetId);
-        return '<button class="node source-node ' + (asset && asset.id === activeAssetId ? "node-active" : "") +
-          '" data-action="select-asset" data-id="' + esc(asset ? asset.id : "") + '">' +
-          '<small>SRC / ' + String(index + 1).padStart(2, "0") + '</small><b>' +
-          esc(asset ? asset.displayName : "Missing source") + '</b><em>' + node.mediaType.toUpperCase() + ' · CONNECTED</em></button>';
-      }).join("")
-      : '<small class="muted">SOURCE NODES APPEAR AFTER IMPORT.</small>';
-    const operations = project.composition.graph.nodes.filter((node) => node.type === "color-adjust");
-    const operationCards = operations.length ? operations.map((node, index) => {
+  function graphNodePosition(node, index) {
+    const fallback = node.type === "output"
+      ? { x: 590, y: 180 }
+      : node.type === "source"
+        ? { x: 40, y: 90 + index * 116 }
+        : { x: 300, y: 180 + index * 80 };
+    const position = node.position || fallback;
+    return {
+      x: Number.isFinite(position.x) ? position.x : fallback.x,
+      y: Number.isFinite(position.y) ? position.y : fallback.y
+    };
+  }
+
+  function renderGraphNode(node, index, nodes) {
+    const position = graphNodePosition(node, index);
+    const selected = node.id === activeGraphNodeId ? " is-selected" : "";
+    const nodeIndex = nodes.filter((item) => item.type === node.type).indexOf(node) + 1;
+    let label = "";
+    let title = "";
+    let detail = "";
+    let ports = "";
+    if (node.type === "source") {
+      const asset = project.assets.find((item) => item.id === node.assetId);
+      label = "SOURCE / " + String(nodeIndex).padStart(2, "0");
+      title = asset ? asset.displayName : "Missing source";
+      detail = (node.mediaType || "video").toUpperCase() + " SOURCE";
+      ports = '<span class="graph-port graph-port-out" aria-label="' + esc((node.mediaType || "video").toUpperCase()) + ' output"></span>';
+    } else if (node.type === "color-adjust") {
       const clip = allClips().find((item) => item.id === node.clipId);
       const asset = clip && project.assets.find((item) => item.id === clip.assetId);
-      return '<button class="node operation-node" data-action="select-graph-node" data-id="' + esc(node.id) + '" title="Inspect processing on ' +
-        esc(asset ? asset.displayName : "Detached clip") + '"><small>COLOR / ' + String(index + 1).padStart(2, "0") + '</small><b>' +
-        esc(asset ? asset.displayName : "Detached clip") + '</b><em>BRIGHTNESS · CONTRAST · SATURATION · HUE</em></button>';
-    }).join("") : '<small class="muted">ADD A PROCESSING NODE FROM A VISUAL CLIP INSPECTOR.</small>';
-    return '<section class="panel graph">' + heading("03", "NODE OVERVIEW", view.validation.valid ? "GRAPH VALID" : "GRAPH ERROR") +
-      '<div class="graph-view"><div class="sources">' + nodes + '</div><div class="edge"><span>' +
-      project.composition.graph.connections.length + ' CONNECTIONS</span><i></i></div><div class="operations">' + operationCards + '</div>' +
-      '<div class="node output"><small>OUT / 01</small><b>COMPOSITION OUTPUT</b><em>VIDEO + AUDIO</em></div></div>' +
-      '<div class="graph-foot">TYPED PROCESSING PATH · ' + view.validation.errors.length + ' VALIDATION ERRORS</div></section>';
+      label = "PROCESS / COLOR";
+      title = node.name || "COLOR ADJUST";
+      detail = asset ? "CLIP · " + asset.displayName : "CLIP OWNER UNAVAILABLE";
+      ports = '<span class="graph-port graph-port-in" aria-label="Video input"></span><span class="graph-port graph-port-out" aria-label="Video output"></span>';
+    } else {
+      label = "OUTPUT / 01";
+      title = "COMPOSITION OUTPUT";
+      detail = "VIDEO + AUDIO";
+      ports = '<span class="graph-port graph-port-in graph-port-in-video" aria-label="Video input"></span>' +
+        '<span class="graph-port graph-port-in graph-port-in-audio" aria-label="Audio input"></span>';
+    }
+    return '<button type="button" class="graph-node graph-node-' + esc(node.type) + selected + '" data-action="select-graph-node" ' +
+      'data-graph-node="true" data-id="' + esc(node.id) + '" data-node-type="' + esc(node.type) + '" ' +
+      'data-x="' + position.x + '" data-y="' + position.y + '" data-width="190" ' +
+      'style="left:' + position.x + 'px;top:' + position.y + 'px" title="' + esc(title) + '">' +
+      '<span class="graph-node-label">' + esc(label) + '</span><strong>' + esc(title) + '</strong>' +
+      '<small class="graph-node-detail">' + esc(detail) + '</small>' + ports + '</button>';
+  }
+
+  function graphPortY(node, direction, portId) {
+    if (direction === "from") return 48;
+    if (node.type === "output") return portId === "audio" ? 68 : 36;
+    return 48;
+  }
+
+  function renderGraph(view) {
+    const graph = project.composition.graph;
+    const nodes = graph.nodes;
+    const nodeIndex = new Map(nodes.map((node, index) => [node.id, index]));
+    const positions = nodes.map((node, index) => graphNodePosition(node, index));
+    const worldWidth = Math.max(900, ...positions.map((position) => position.x + 250));
+    const worldHeight = Math.max(440, ...positions.map((position) => position.y + 145));
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const wires = graph.connections.map((edge) => {
+      const fromNode = byId.get(edge.from.nodeId);
+      const toNode = byId.get(edge.to.nodeId);
+      if (!fromNode || !toNode) return "";
+      const fromPosition = graphNodePosition(fromNode, nodeIndex.get(fromNode.id));
+      const toPosition = graphNodePosition(toNode, nodeIndex.get(toNode.id));
+      const x1 = fromPosition.x + 190;
+      const y1 = fromPosition.y + graphPortY(fromNode, "from", edge.from.portId);
+      const x2 = toPosition.x;
+      const y2 = toPosition.y + graphPortY(toNode, "to", edge.to.portId);
+      const bend = Math.max(42, Math.abs(x2 - x1) * 0.42);
+      const audio = edge.to.portId === "audio" ? " graph-wire-audio" : "";
+      return '<path class="graph-wire' + audio + '" data-from-node="' + esc(edge.from.nodeId) +
+        '" data-from-port="' + esc(edge.from.portId) + '" data-to-node="' + esc(edge.to.nodeId) +
+        '" data-to-port="' + esc(edge.to.portId) + '" d="M ' + x1 + ' ' + y1 + ' C ' +
+        (x1 + bend) + ' ' + y1 + ', ' + (x2 - bend) + ' ' + y2 + ', ' + x2 + ' ' + y2 + '">' +
+        '<title>' + esc(fromNode.type + " / " + edge.from.portId + " → " + toNode.type + " / " + edge.to.portId) + '</title></path>';
+    }).join("");
+    const cards = nodes.map((node, index) => renderGraphNode(node, index, nodes)).join("");
+    const zoomPercent = Math.round(graphViewport.zoom * 100);
+    return '<section class="panel graph">' + heading("03", "NODE EDITOR", view.validation.valid ? "GRAPH VALID" : "GRAPH ERROR") +
+      '<div class="graph-view">' +
+      '<div class="graph-toolbar"><span>' + nodes.length + ' NODES · ' + graph.connections.length + ' WIRES</span>' +
+      '<div class="graph-zoom-controls">' +
+      '<button type="button" data-action="graph-zoom-out" aria-label="Zoom graph out">−</button>' +
+      '<output data-graph-zoom-label>' + zoomPercent + '%</output>' +
+      '<button type="button" data-action="graph-zoom-in" aria-label="Zoom graph in">＋</button>' +
+      '<button type="button" data-action="graph-fit">FIT</button></div></div>' +
+      '<div class="graph-viewport" tabindex="0" role="group" aria-label="Node graph. Drag nodes to reposition; drag the background to pan.">' +
+      '<div class="graph-world" style="width:' + worldWidth + 'px;height:' + worldHeight + 'px;transform:translate(' +
+      graphViewport.x + 'px,' + graphViewport.y + 'px) scale(' + graphViewport.zoom + ')">' +
+      '<svg class="graph-wires" width="' + worldWidth + '" height="' + worldHeight + '" viewBox="0 0 ' +
+      worldWidth + ' ' + worldHeight + '" aria-hidden="true">' + wires + '</svg>' + cards +
+      '</div></div></div>' +
+      '<div class="graph-foot">TYPED ROUTES · DRAG NODES TO ARRANGE · DRAG EMPTY SPACE TO PAN · ' +
+      view.validation.errors.length + ' VALIDATION ERRORS</div></section>';
   }
 
   function visualNumber(label, field, value, step, min, max, displayMultiplier) {
@@ -308,7 +391,52 @@
       '<button class="reset-visual" data-action="add-color-operation" data-id="' + esc(clip.id) + '">＋ ADD COLOR NODE</button></details>';
   }
 
+  function renderGraphNodeInspector(node) {
+    const position = node.position || { x: 0, y: 0 };
+    const positionEditor = '<details class="visual-editor graph-position-editor" open><summary>NODE POSITION</summary>' +
+      '<div class="visual-grid"><label class="visual-control"><span>X / WORLD</span><input type="number" min="0" max="10000" step="1" data-node-position="x" data-node-id="' +
+      esc(node.id) + '" value="' + Number(position.x) + '"></label>' +
+      '<label class="visual-control"><span>Y / WORLD</span><input type="number" min="0" max="10000" step="1" data-node-position="y" data-node-id="' +
+      esc(node.id) + '" value="' + Number(position.y) + '"></label></div></details>';
+    if (node.type === "source") {
+      const asset = project.assets.find((item) => item.id === node.assetId);
+      return '<div class="inspect graph-inspect"><small>GRAPH NODE / SOURCE</small><h2>' + esc(asset ? asset.displayName : "Missing source") + '</h2>' +
+        prop("MEDIA", (node.mediaType || "video").toUpperCase()) +
+        prop("ASSET STATUS", asset ? asset.availability.toUpperCase() : "UNRESOLVED") +
+        prop("NODE ID", node.id) + positionEditor +
+        (asset ? '<button class="reset-visual" data-action="select-asset" data-id="' + esc(asset.id) + '">OPEN SOURCE INSPECTOR</button>' : "") +
+        '</div>';
+    }
+    if (node.type === "color-adjust") {
+      const clip = allClips().find((item) => item.id === node.clipId);
+      const asset = clip && project.assets.find((item) => item.id === clip.assetId);
+      const fields = [
+        ["BRIGHTNESS", "brightness", 0, 4, 0.01],
+        ["CONTRAST", "contrast", 0, 4, 0.01],
+        ["SATURATION", "saturation", 0, 4, 0.01],
+        ["HUE / °", "hue", -360, 360, 1]
+      ];
+      const parameters = fields.map(([label, key, min, max, step]) =>
+        '<label class="visual-control"><span>' + label + '</span><input type="number" data-node-param="' + key +
+        '" data-node-id="' + esc(node.id) + '" min="' + min + '" max="' + max + '" step="' + step +
+        '" value="' + Number(node.parameters[key] ?? (key === "hue" ? 0 : 1)) + '"></label>'
+      ).join("");
+      return '<div class="inspect graph-inspect"><small>GRAPH NODE / COLOR ADJUST</small><h2>' + esc(node.name || "COLOR ADJUST") + '</h2>' +
+        prop("OWNER", asset ? asset.displayName : "Detached clip") +
+        prop("PROCESS", "CLIP-LOCAL · VIDEO") +
+        '<details class="visual-editor" open><summary>COLOR PARAMETERS</summary><div class="visual-grid">' + parameters + '</div></details>' +
+        positionEditor +
+        (clip ? '<button class="reset-visual" data-action="select-clip" data-id="' + esc(clip.id) + '">OPEN CLIP INSPECTOR</button>' : "") +
+        '<button class="reset-visual" data-action="remove-graph-node" data-id="' + esc(node.id) + '">REMOVE NODE</button></div>';
+    }
+    return '<div class="inspect graph-inspect"><small>GRAPH NODE / OUTPUT</small><h2>COMPOSITION OUTPUT</h2>' +
+      prop("OUTPUT PORTS", "VIDEO · AUDIO") +
+      prop("GRAPH STATUS", validateGraph(project.composition.graph).valid ? "VALID" : "INVALID") +
+      positionEditor + '</div>';
+  }
+
   function renderInspector(view) {
+    if (view.activeGraphNode) return renderGraphNodeInspector(view.activeGraphNode);
     if (view.activeClip) {
       const clip = view.activeClip;
       const asset = project.assets.find((item) => item.id === clip.assetId);
@@ -332,7 +460,7 @@
         (asset.availability === "available" ? '<button class="primary wide" data-action="add-asset" data-id="' + esc(asset.id) + '">ADD TO TIMELINE</button>' : "") +
         '</div>';
     }
-    return '<div class="empty">Select a source or timeline clip to inspect its properties.</div>';
+    return '<div class="empty">Select a graph node, source or timeline clip to inspect its properties.</div>';
   }
 
   function renderTimeline(view) {
@@ -410,7 +538,7 @@
       ).join("") + '</nav>' +
       '<section class="workspace" data-active-panel="' + compactPanel + '">' + renderMediaBin(view) +
       '<section class="center">' + renderViewer(view) + renderGraph(view) + '</section>' +
-      '<aside class="panel inspector">' + heading("04", "INSPECTOR", view.activeClip ? "CLIP" : view.activeAsset ? "SOURCE" : "—") +
+      '<aside class="panel inspector">' + heading("04", "INSPECTOR", view.activeGraphNode ? "GRAPH NODE" : view.activeClip ? "CLIP" : view.activeAsset ? "SOURCE" : "—") +
       renderInspector(view) +
       '<div class="unfixed"><small>UNFIXED / PRINCIPLE 01</small><b>IDENTITY ≠ REALISATION</b><p>Source material remains intact. Every edit is an interpretation, not an overwrite.</p></div></aside>' +
       '</section>' + renderTimeline(view) +
@@ -418,6 +546,10 @@
       project.assets.length + ' SOURCES · ' + view.totalClips + ' CLIPS</span><span>SCHEMA ' + project.schemaVersion + '.0</span></footer>';
     root.insertBefore(shell, importInput);
     syncViewer(view, Boolean(resumePlayback));
+    if (graphFitPending) {
+      graphFitPending = false;
+      requestAnimationFrame(() => fitGraphViewport());
+    }
   }
 
   function seekMedia(media, target, resumePlayback) {
@@ -750,6 +882,7 @@
     for (const file of Array.from(list)) {
       try {
         const result = await probeMediaFile(file);
+        graphFitPending = true;
         store.dispatch({ type: "add-asset", asset: result.asset, sourceNode: sourceNode(result.asset) });
         files.set(result.asset.id, { file: result.file, objectUrl: result.objectUrl });
         activeAssetId = result.asset.id;
@@ -789,6 +922,7 @@
     ];
     try {
       let startTicks = 0;
+      graphFitPending = true;
       let firstAssetId = null;
       let firstClipId = null;
       for (let index = 0; index < samples.length; index++) {
@@ -968,6 +1102,143 @@
     catch (error) { setMessage(error instanceof Error ? error.message : "MOVE FAILED"); }
   }
 
+  function applyGraphViewport() {
+    const world = root.querySelector(".graph-world");
+    if (!world) return;
+    world.style.transform = "translate(" + graphViewport.x + "px," + graphViewport.y + "px) scale(" + graphViewport.zoom + ")";
+    const label = root.querySelector("[data-graph-zoom-label]");
+    if (label) label.textContent = Math.round(graphViewport.zoom * 100) + "%";
+    updateGraphWireGeometry();
+  }
+
+  function updateGraphWireGeometry() {
+    const nodeElements = new Map(Array.from(root.querySelectorAll(".graph-node[data-graph-node]"))
+      .map((element) => [element.dataset.id, element]));
+    root.querySelectorAll(".graph-wire").forEach((path) => {
+      const fromNode = nodeElements.get(path.dataset.fromNode);
+      const toNode = nodeElements.get(path.dataset.toNode);
+      if (!fromNode || !toNode) return;
+      const fromX = Number(fromNode.dataset.x) + Number(fromNode.dataset.width || 190);
+      const fromY = Number(fromNode.dataset.y) + 48;
+      const toX = Number(toNode.dataset.x);
+      const toY = Number(toNode.dataset.y) +
+        (toNode.dataset.nodeType === "output" && path.dataset.toPort === "audio" ? 68 :
+          toNode.dataset.nodeType === "output" ? 36 : 48);
+      const bend = Math.max(42, Math.abs(toX - fromX) * 0.42);
+      path.setAttribute("d", "M " + fromX + " " + fromY + " C " + (fromX + bend) + " " + fromY +
+        ", " + (toX - bend) + " " + toY + ", " + toX + " " + toY);
+    });
+  }
+
+  function fitGraphViewport() {
+    const viewport = root.querySelector(".graph-viewport");
+    const nodes = Array.from(root.querySelectorAll(".graph-node[data-graph-node]"));
+    if (!viewport || !nodes.length) return;
+    const bounds = nodes.reduce((result, node) => {
+      const x = Number(node.dataset.x);
+      const y = Number(node.dataset.y);
+      const width = Number(node.dataset.width || 190);
+      return {
+        left: Math.min(result.left, x),
+        top: Math.min(result.top, y),
+        right: Math.max(result.right, x + width),
+        bottom: Math.max(result.bottom, y + 100)
+      };
+    }, { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+    const width = Math.max(1, bounds.right - bounds.left + 48);
+    const height = Math.max(1, bounds.bottom - bounds.top + 48);
+    const zoom = Math.max(0.3, Math.min(1.3,
+      Math.min((viewport.clientWidth - 24) / width, (viewport.clientHeight - 24) / height)));
+    graphViewport.zoom = zoom;
+    graphViewport.x = (viewport.clientWidth - width * zoom) / 2 - (bounds.left - 24) * zoom;
+    graphViewport.y = (viewport.clientHeight - height * zoom) / 2 - (bounds.top - 24) * zoom;
+    applyGraphViewport();
+  }
+
+  function zoomGraph(factor, clientX, clientY) {
+    const viewport = root.querySelector(".graph-viewport");
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    const anchorX = Number.isFinite(clientX) ? clientX - rect.left : rect.width / 2;
+    const anchorY = Number.isFinite(clientY) ? clientY - rect.top : rect.height / 2;
+    const nextZoom = Math.max(0.3, Math.min(1.8, graphViewport.zoom * factor));
+    const ratio = nextZoom / graphViewport.zoom;
+    graphViewport.x = anchorX - (anchorX - graphViewport.x) * ratio;
+    graphViewport.y = anchorY - (anchorY - graphViewport.y) * ratio;
+    graphViewport.zoom = nextZoom;
+    applyGraphViewport();
+  }
+
+  root.addEventListener("pointerdown", (event) => {
+    const viewport = event.target.closest(".graph-viewport");
+    if (!viewport || event.button !== 0) return;
+    const node = event.target.closest(".graph-node[data-graph-node]");
+    if (node) {
+      graphPointer = {
+        kind: "node", id: node.dataset.id, element: node,
+        startX: Number(node.dataset.x), startY: Number(node.dataset.y),
+        clientX: event.clientX, clientY: event.clientY,
+        moved: false
+      };
+    } else {
+      graphPointer = {
+        kind: "pan", clientX: event.clientX, clientY: event.clientY,
+        panX: graphViewport.x, panY: graphViewport.y, moved: false
+      };
+      event.preventDefault();
+    }
+  });
+
+  window.addEventListener("pointermove", (event) => {
+    if (!graphPointer) return;
+    const dx = event.clientX - graphPointer.clientX;
+    const dy = event.clientY - graphPointer.clientY;
+    if (Math.abs(dx) + Math.abs(dy) > 3) graphPointer.moved = true;
+    if (!graphPointer.moved) return;
+    if (event.cancelable) event.preventDefault();
+    if (graphPointer.kind === "node") {
+      const x = Math.max(0, Math.min(10000, Math.round(graphPointer.startX + dx / graphViewport.zoom)));
+      const y = Math.max(0, Math.min(10000, Math.round(graphPointer.startY + dy / graphViewport.zoom)));
+      graphPointer.element.style.left = x + "px";
+      graphPointer.element.style.top = y + "px";
+      graphPointer.element.dataset.x = String(x);
+      graphPointer.element.dataset.y = String(y);
+      graphPointer.nextPosition = { x, y };
+      updateGraphWireGeometry();
+    } else {
+      graphViewport.x = graphPointer.panX + dx;
+      graphViewport.y = graphPointer.panY + dy;
+      applyGraphViewport();
+    }
+  }, { passive: false });
+
+  window.addEventListener("pointerup", () => {
+    const interaction = graphPointer;
+    graphPointer = null;
+    if (!interaction || interaction.kind !== "node" || !interaction.moved || !interaction.nextPosition) return;
+    activeGraphNodeId = interaction.id;
+    graphSuppressedNodeId = interaction.id;
+    graphSuppressClickUntil = performance.now() + 450;
+    try {
+      store.dispatch({ type: "move-graph-node", nodeId: interaction.id, position: interaction.nextPosition });
+      setMessage("GRAPH NODE MOVED · POSITION SAVED TO THIS REALISATION");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "GRAPH NODE MOVE FAILED");
+      render();
+    }
+  });
+
+  window.addEventListener("pointercancel", () => {
+    if (graphPointer && graphPointer.kind === "node" && graphPointer.moved) render();
+    graphPointer = null;
+  });
+
+  root.addEventListener("wheel", (event) => {
+    if (!event.target.closest(".graph-viewport") || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    zoomGraph(Math.exp(-event.deltaY * 0.001), event.clientX, event.clientY);
+  }, { passive: false });
+
   root.addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
     if (!button || button.disabled) return;
@@ -985,6 +1256,7 @@
       compareEnabled = true;
       activeClipId = null;
       activeAssetId = null;
+      activeGraphNodeId = null;
       try {
         store.dispatch({ type: "create-realisation" });
         setMessage("NEW REALISATION CREATED · SOURCE ASSETS SHARED");
@@ -1024,9 +1296,15 @@
       const nextTimeline = root.querySelector(".timeline");
       if (nextTimeline) nextTimeline.scrollLeft = scrollLeft;
     }
+    else if (action === "graph-zoom-in") zoomGraph(1.15);
+    else if (action === "graph-zoom-out") zoomGraph(1 / 1.15);
+    else if (action === "graph-fit") fitGraphViewport();
     else if (action === "add-color-operation") {
       try {
+        graphFitPending = true;
         store.dispatch({ type: "add-color-operation", clipId: id });
+        const added = project.composition.graph.nodes.filter((node) => node.type === "color-adjust" && node.clipId === id).at(-1);
+        if (added) activeGraphNodeId = added.id;
         setMessage("COLOR NODE ADDED · PROCESSING PATH UPDATED");
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "COULD NOT ADD COLOR NODE");
@@ -1034,6 +1312,7 @@
     }
     else if (action === "remove-graph-node") {
       try {
+        if (activeGraphNodeId === id) activeGraphNodeId = null;
         store.dispatch({ type: "remove-graph-node", nodeId: id });
         setMessage("PROCESSING NODE REMOVED · SOURCE PATH PRESERVED");
       } catch (error) {
@@ -1060,19 +1339,30 @@
       refreshTransport();
     }
     else if (action === "select-asset") {
+      activeGraphNodeId = null;
       activeAssetId = id || null; activeClipId = null; compactPanel = "inspector"; render();
     } else if (action === "select-graph-node") {
-      const node = project.composition.graph.nodes.find((item) => item.id === id && item.type === "color-adjust");
-      const clip = node && allClips().find((item) => item.id === node.clipId);
-      if (clip) {
-        activeClipId = clip.id;
-        activeAssetId = clip.assetId;
+      if (graphSuppressedNodeId === id && performance.now() < graphSuppressClickUntil) return;
+      const node = project.composition.graph.nodes.find((item) => item.id === id);
+      if (node) {
+        activeGraphNodeId = node.id;
+        if (node.type === "color-adjust") {
+          const clip = allClips().find((item) => item.id === node.clipId);
+          activeClipId = clip ? clip.id : null;
+          activeAssetId = clip ? clip.assetId : null;
+        } else if (node.type === "source") {
+          activeClipId = null;
+          activeAssetId = node.assetId || null;
+        } else {
+          activeClipId = null;
+          activeAssetId = null;
+        }
         compactPanel = "inspector";
         render();
       }
     } else if (action === "select-clip") {
       const clip = allClips().find((item) => item.id === id);
-      if (clip) { activeClipId = clip.id; activeAssetId = clip.assetId; playheadTicks = clip.startTicks; compactPanel = "inspector"; render(); }
+      if (clip) { activeGraphNodeId = null; activeClipId = clip.id; activeAssetId = clip.assetId; playheadTicks = clip.startTicks; compactPanel = "inspector"; render(); }
     } else if (action === "add-asset") {
       const asset = project.assets.find((item) => item.id === id);
       if (asset) addToTimeline(asset);
@@ -1095,6 +1385,7 @@
     } else if (target.id === "realisation-select") {
       activeAssetId = null;
       activeClipId = null;
+      activeGraphNodeId = null;
       try {
         store.dispatch({ type: "switch-realisation", realisationId: target.value });
         setMessage("ACTIVE REALISATION · " + (project.realisations.find((item) => item.id === target.value)?.name || ""));
@@ -1104,6 +1395,18 @@
     } else if (target.id === "compare-realisation-select") {
       compareRealisationId = target.value;
       render();
+    } else if (target.dataset.nodePosition && target.dataset.nodeId) {
+      const node = project.composition.graph.nodes.find((item) => item.id === target.dataset.nodeId);
+      if (!node) return;
+      const position = { ...(node.position || { x: 0, y: 0 }), [target.dataset.nodePosition]: Number(target.value) };
+      try {
+        store.dispatch({ type: "move-graph-node", nodeId: node.id, position });
+        activeGraphNodeId = node.id;
+        setMessage("GRAPH NODE POSITION UPDATED");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "GRAPH NODE POSITION FAILED");
+        render();
+      }
     } else if (target.dataset.nodeParam && target.dataset.nodeId) {
       const key = target.dataset.nodeParam;
       const value = Number(target.value);
