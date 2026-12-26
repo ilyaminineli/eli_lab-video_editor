@@ -2,6 +2,16 @@
 
 A local-first experimental audiovisual editor. Timeline editing and node-based composition operate on one shared, non-destructive project model. The first build focuses on source material, structural editing and multiple possible interpretations—not feature parity with a conventional NLE.
 
+## Live browser preview
+
+Open the editor directly in a browser — no Node.js, npm install or local server is required:
+
+**https://ilyaminineli.github.io/eli_lab-video_editor/**
+
+The preview is deployed automatically from `main` after the test and production build pass. The first deployment may take a few minutes after the workflow is enabled. The same app can still be run locally for development.
+
+The hosted page serves the application code only. Media you import is processed in your browser; source media is not uploaded to GitHub or sent to an application server. Project persistence uses that browser's IndexedDB, so projects are local to the browser/device. Do not treat the public preview as a private or authenticated workspace.
+
 ## Current implementation
 
 The M1 application shell and first project-core slice are under active development:
