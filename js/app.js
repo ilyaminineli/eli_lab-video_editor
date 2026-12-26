@@ -36,6 +36,8 @@
   let playbackStartTime = 0;
   let compareEnabled = false;
   let compareRealisationId = null;
+  let compactPanel = "viewer";
+  let timelineZoom = 60;
 
   const importInput = document.createElement("input");
   importInput.type = "file";
@@ -238,8 +240,9 @@
     const operationCards = operations.length ? operations.map((node, index) => {
       const clip = allClips().find((item) => item.id === node.clipId);
       const asset = clip && project.assets.find((item) => item.id === clip.assetId);
-      return '<div class="node operation-node"><small>COLOR / ' + String(index + 1).padStart(2, "0") + '</small><b>' +
-        esc(asset ? asset.displayName : "Detached clip") + '</b><em>BRIGHTNESS · CONTRAST · SATURATION · HUE</em></div>';
+      return '<button class="node operation-node" data-action="select-graph-node" data-id="' + esc(node.id) + '" title="Inspect processing on ' +
+        esc(asset ? asset.displayName : "Detached clip") + '"><small>COLOR / ' + String(index + 1).padStart(2, "0") + '</small><b>' +
+        esc(asset ? asset.displayName : "Detached clip") + '</b><em>BRIGHTNESS · CONTRAST · SATURATION · HUE</em></button>';
     }).join("") : '<small class="muted">ADD A PROCESSING NODE FROM A VISUAL CLIP INSPECTOR.</small>';
     return '<section class="panel graph">' + heading("03", "NODE OVERVIEW", view.validation.valid ? "GRAPH VALID" : "GRAPH ERROR") +
       '<div class="graph-view"><div class="sources">' + nodes + '</div><div class="edge"><span>' +
@@ -338,17 +341,18 @@
     // Video tracks are stored bottom-to-top for compositing; show the top layer first.
     const displayTracks = storedTracks.filter((track) => track.kind === "video").reverse()
       .concat(storedTracks.filter((track) => track.kind === "audio"));
-    const sharedLaneWidth = Math.max(900, ticksToSeconds(view.timelineEndTicks) * 60 + 240);
+    const sharedLaneWidth = Math.max(900, ticksToSeconds(view.timelineEndTicks) * timelineZoom + 240);
+    const tickStep = timelineZoom * 5;
     const tracks = displayTracks.map((track) => {
       const width = sharedLaneWidth;
-      const ticks = Array.from({ length: Math.ceil(width / 300) }, (_, index) =>
-        '<span class="tick" style="left:' + (index * 300) + 'px">' + String(index * 5).padStart(2, "0") + 's</span>'
+      const ticks = Array.from({ length: Math.ceil(width / tickStep) }, (_, index) =>
+        '<span class="tick" style="left:' + (index * tickStep) + 'px">' + String(index * 5).padStart(2, "0") + 's</span>'
       ).join("");
       const clips = track.clips.map((clip) => {
         const asset = project.assets.find((item) => item.id === clip.assetId);
         return '<button draggable="true" data-drag-clip="' + esc(clip.id) + '" data-action="select-clip" data-id="' + esc(clip.id) +
           '" class="clip ' + (activeClipId === clip.id ? "clip-active" : "") + '" style="left:' +
-          (ticksToSeconds(clip.startTicks) * 60) + 'px;width:' + Math.max(70, ticksToSeconds(clip.durationTicks) * 60) + 'px">' +
+          (ticksToSeconds(clip.startTicks) * timelineZoom) + 'px;width:' + Math.max(70, ticksToSeconds(clip.durationTicks) * timelineZoom) + 'px">' +
           '<b>' + esc(asset ? asset.displayName : "Missing source") + '</b><small>' +
           ticksToSeconds(clip.durationTicks).toFixed(1) + 's</small></button>';
       }).join("");
@@ -371,7 +375,9 @@
       '<output id="timecode">' + formatTimecode(playheadTicks, rate) + '</output>' +
       '<input id="playhead" aria-label="Timeline playhead" type="range" min="0" max="' + view.timelineEndTicks +
       '" step="' + frameDurationTicks(rate) + '" value="' + Math.min(playheadTicks, view.timelineEndTicks) + '">' +
-      '<span id="timeline-duration">' + ticksToSeconds(view.timelineEndTicks).toFixed(2) + ' s</span></div>' +
+      '<span id="timeline-duration">' + ticksToSeconds(view.timelineEndTicks).toFixed(2) + ' s</span>' +
+      '<div class="timeline-zoom"><button data-action="zoom-out" aria-label="Zoom timeline out">−</button><output>' + timelineZoom + ' px/s</output>' +
+      '<button data-action="zoom-in" aria-label="Zoom timeline in">＋</button></div></div>' +
       '<div class="tracks">' + tracks + '</div></section>';
   }
 
@@ -397,7 +403,12 @@
       '<button class="primary" data-action="save" ' + (busy ? "disabled" : "") + '>SAVE</button>' +
       '<button data-action="export">EXPORT JSON</button><button data-action="open-json">OPEN JSON</button></div>' +
       '<div class="local"><i></i> LOCAL ONLY</div></header>' +
-      '<section class="workspace">' + renderMediaBin(view) +
+      '<nav class="workspace-tabs" aria-label="Workspace panels">' +
+      [["media","MEDIA"],["viewer","VIEWER"],["graph","GRAPH"],["inspector","INSPECTOR"]].map(([panel,label]) =>
+        '<button data-action="set-workspace-panel" data-panel="' + panel + '" aria-pressed="' + (compactPanel === panel) +
+        '" class="' + (compactPanel === panel ? "active" : "") + '">' + label + '</button>'
+      ).join("") + '</nav>' +
+      '<section class="workspace" data-active-panel="' + compactPanel + '">' + renderMediaBin(view) +
       '<section class="center">' + renderViewer(view) + renderGraph(view) + '</section>' +
       '<aside class="panel inspector">' + heading("04", "INSPECTOR", view.activeClip ? "CLIP" : view.activeAsset ? "SOURCE" : "—") +
       renderInspector(view) +
@@ -762,6 +773,7 @@
     store.dispatch({ type: "add-clip", clip, trackId: track.id });
     activeAssetId = asset.id;
     activeClipId = clip.id;
+    compactPanel = "inspector";
     setMessage("SOURCE PLACED ON " + track.name.toUpperCase());
     render();
   }
@@ -842,6 +854,7 @@
       store.dispatch({ type: "add-clip", clip, trackId });
       activeAssetId = asset.id;
       activeClipId = clip.id;
+      compactPanel = "inspector";
       playheadTicks = startTicks;
       setMessage("SOURCE PLACED AT " + ticksToSeconds(startTicks).toFixed(2) + " S");
       render();
@@ -996,6 +1009,21 @@
       }
     }
     else if (action === "toggle-playback") togglePlayback();
+    else if (action === "set-workspace-panel") {
+      const nextPanel = button.dataset.panel;
+      if (["media", "viewer", "graph", "inspector"].includes(nextPanel)) {
+        compactPanel = nextPanel;
+        render();
+      }
+    }
+    else if (action === "zoom-in" || action === "zoom-out") {
+      const timeline = root.querySelector(".timeline");
+      const scrollLeft = timeline ? timeline.scrollLeft : 0;
+      timelineZoom = Math.max(20, Math.min(160, timelineZoom + (action === "zoom-in" ? 10 : -10)));
+      render();
+      const nextTimeline = root.querySelector(".timeline");
+      if (nextTimeline) nextTimeline.scrollLeft = scrollLeft;
+    }
     else if (action === "add-color-operation") {
       try {
         store.dispatch({ type: "add-color-operation", clipId: id });
@@ -1032,10 +1060,19 @@
       refreshTransport();
     }
     else if (action === "select-asset") {
-      activeAssetId = id || null; activeClipId = null; render();
+      activeAssetId = id || null; activeClipId = null; compactPanel = "inspector"; render();
+    } else if (action === "select-graph-node") {
+      const node = project.composition.graph.nodes.find((item) => item.id === id && item.type === "color-adjust");
+      const clip = node && allClips().find((item) => item.id === node.clipId);
+      if (clip) {
+        activeClipId = clip.id;
+        activeAssetId = clip.assetId;
+        compactPanel = "inspector";
+        render();
+      }
     } else if (action === "select-clip") {
       const clip = allClips().find((item) => item.id === id);
-      if (clip) { activeClipId = clip.id; activeAssetId = clip.assetId; playheadTicks = clip.startTicks; render(); }
+      if (clip) { activeClipId = clip.id; activeAssetId = clip.assetId; playheadTicks = clip.startTicks; compactPanel = "inspector"; render(); }
     } else if (action === "add-asset") {
       const asset = project.assets.find((item) => item.id === id);
       if (asset) addToTimeline(asset);
@@ -1144,7 +1181,7 @@
     const assetId = event.dataTransfer.getData("application/x-eli-asset");
     const clipId = event.dataTransfer.getData("application/x-eli-clip");
     const rect = lane.getBoundingClientRect();
-    const rawTicks = secondsToTicks(Math.max(0, (event.clientX - rect.left) / 60));
+    const rawTicks = secondsToTicks(Math.max(0, (event.clientX - rect.left) / timelineZoom));
     const frameTicks = frameDurationTicks(project.settings.frameRate);
     const startTicks = Math.round(rawTicks / frameTicks) * frameTicks;
     if (assetId) dropOnTimeline("asset", assetId, lane.dataset.trackId, startTicks);
