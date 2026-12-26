@@ -19,7 +19,7 @@ export class ProjectRepository {
     if (!this.databasePromise) {
       this.databasePromise = new Promise((resolve, reject) => {
         const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-        request.onupgradened = () => {
+        request.onupgradeneeded = () => {
           const database = request.result;
           if (!database.objectStoreNames.contains(STORE_NAME)) database.createObjectStore(STORE_NAME, { keyPath: "id" });
         };
