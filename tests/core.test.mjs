@@ -439,6 +439,45 @@ test("typed color operation nodes attach to a clip and validate as a source-to-o
   assert.ok(validateGraph(store.project.composition.graph).valid);
 });
 
+test("composition evaluation follows a connected processing path even without the source bypass edge", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  const graph = store.project.composition.graph;
+  const bypass = graph.connections.find((edge) => edge.from.nodeId === source.id && edge.to.nodeId === graph.outputNodeId);
+  assert.ok(bypass);
+  store.dispatch({ type: "remove-graph-connection", edgeId: bypass.id });
+  const processed = evaluateCompositionAtTime(store.project, secondsToTicks(1));
+  assert.equal(processed.video.length, 1);
+  assert.equal(processed.video[0].operations.length, 1);
+
+  const processingInput = store.project.composition.graph.connections.find((edge) =>
+    edge.from.nodeId === source.id && edge.to.portId === "video"
+  );
+  store.dispatch({ type: "remove-graph-connection", edgeId: processingInput.id });
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(1)).video.length, 0);
+  store.undo();
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(1)).video[0].operations.length, 1);
+});
+
+test("graph connections require unique stable edge IDs", () => {
+  const project = createProject();
+  const edge = {
+    id: "edge_same",
+    from: { nodeId: "missing-a", portId: "media" },
+    to: { nodeId: project.composition.graph.outputNodeId, portId: "video" }
+  };
+  const result = validateGraph({
+    ...project.composition.graph,
+    connections: [edge, { ...edge, from: { ...edge.from, nodeId: "missing-b" } }]
+  });
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join(" "), /Duplicate or missing connection id/);
+});
+
 test("composition evaluation exposes clip-local graph operations to the compositor", () => {
   const store = new ProjectStore(createProject());
   const source = addSampleAsset(store);
