@@ -36,7 +36,7 @@
 **Exit:** user opens `index.html` directly and confirms the local editor works. Source media stays local; the project can be edited, saved/reopened and exported as JSON. The viewer resolves one active clip per track and is not a multi-layer compositor.
 
 ## M2 — Experimental composition
-**Status: in progress · M2.1 and M2.2 implemented; browser acceptance pending**
+**Status: in progress · M2.1, M2.2 and M2.3 implemented; browser acceptance pending**
 
 - [x] Multiple editable realisations in one project, sharing the same source asset registry.
 - [x] Independent cloned composition, graph, track and clip identities per realisation.
@@ -49,7 +49,9 @@
 - [x] Playhead-aware layer seeking and a project-clock play/pause transport.
 - [x] A/B comparison evaluates and composites each realisation independently at the shared playhead.
 - [ ] Typed graph operations and an editable graph canvas.
-- [ ] Per-layer transform, fit/fill, opacity, crop and blend operations.
+- [x] Per-layer position, scale, rotation, fit, crop, opacity and blend parameters.
+- [x] Inspector controls write visual changes through project commands with provenance and undo/redo.
+- [x] Canvas compositor applies per-layer transforms, crop, opacity and blend in track order.
 - [ ] Direct manipulation in the viewer.
 - [ ] Typed graph operations and an editable graph canvas.
 - [ ] Selective adoption of edits or nodes between realisations.
@@ -57,6 +59,9 @@
 **M2.1 exit:** create a variation from shared sources, make a different timeline edit, switch between the two, and compare them without losing either state. Core model coverage is in place; direct-browser acceptance of the realisation workflow remains to be completed.
 
 **M2.2 exit:** add at least two video layers, place overlapping sources on separate tracks, and see them composited in track order in the program viewer. The canvas compositor and transport are implemented; direct-browser acceptance with actual local video and image files remains to be completed.
+
+
+**M2.3 exit:** edit visual properties on one layer and see those properties apply in the program compositor; compare independent treatments across realisations; save/reopen without losing visual parameters. Model and runtime wiring tests are in place; browser acceptance using overlapping local image/video sources remains pending.
 
 **M2 exit:** produce and compare at least two materially different editable interpretations of the same source, including graph-level or visual-processing differences rather than timeline-only changes.
 
