@@ -14,19 +14,23 @@
 - [x] Review and approve M0 specification before M1.
 
 ## M1 — Application shell and first vertical slice
+**Status: in progress — first executable slice committed**
 
-- TypeScript/Vite application scaffold.
-- Desktop workspace shell and panel layout.
-- Project core, command transactions and undo/redo.
-- Versioned project JSON and local persistence.
-- Local import of video, audio and still images.
-- Basic viewer and media library.
-- One composition, one source node and one output node.
-- Minimal timeline with clip placement and trimming.
-- Save/reopen and missing-asset relink.
-- Automated tests for time math, graph validation and persistence.
+- [x] TypeScript/Vite/React application scaffold and desktop workspace.
+- [x] Framework-independent project core, commands, transactions and undo/redo.
+- [x] Versioned project document and rational project timebase.
+- [x] Local video, audio and still-image import with metadata probing.
+- [x] One composition output and source nodes with typed source connections.
+- [x] Basic video/audio timeline tracks, append placement and clip-end trimming.
+- [x] Local source preview and media library.
+- [x] IndexedDB project metadata persistence and JSON project interchange.
+- [x] Missing-source relinking while preserving source/clip/node identity.
+- [x] Core tests for time math, graph validation, commands and project reopen behavior.
+- [ ] Composition-time preview evaluated from timeline + graph (viewer currently previews a selected source).
+- [ ] Interactive clip movement/placement and a full browser persistence/relink integration test.
+- [ ] Dependency-resolved Vite production build confirmed green in CI.
 
-**Exit:** import a local clip, place it on the timeline, connect it through the graph, preview it, save, reopen and retain the edit.
+**Exit:** import a local clip, place it on the timeline, connect it through the graph, preview the composition at project time, save, reopen and retain the edit. The current slice does not yet meet this exit criterion.
 
 ## M2 — Experimental composition
 

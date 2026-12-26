@@ -1,0 +1,122 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createProject, parseProjectDocument, normalizeProjectForReopen } from "../.test-build/core/project.js";
+import { ProjectStore, createClip } from "../.test-build/core/commands.js";
+import { validateGraph } from "../.test-build/core/graph.js";
+import { frameDurationTicks, secondsToTicks, ticksToSeconds } from "../.test-build/core/time.js";
+import { TICKS_PER_SECOND } from "../.test-build/core/types.js";
+
+function sampleAsset(id = "asset_test", kind = "video") {
+  return {
+    id, kind, displayName: `${kind}.mp4`,
+    sourceReference: { kind: "local-file", fileName: `${kind}.mp4`, size: 512, lastModified: 1 },
+    availability: "available", metadata: { mimeType: kind === "audio" ? "audio/mp4" : "video/mp4", durationTicks: secondsToTicks(12) },
+    createdAt: "2026-12-26T00:00:00.000Z",
+  };
+}
+
+function addSampleAsset(store, asset = sampleAsset()) {
+  const sourceNode = {
+    id: `node_${asset.id}`, type: "source", version: 1, assetId: asset.id,
+    mediaType: asset.kind === "audio" ? "audio" : "video", position: { x: 10, y: 10 },
+  };
+  store.dispatch({ type: "add-asset", asset, sourceNode });
+  return sourceNode;
+}
+
+test("project starts with a valid shared graph and video/audio tracks", () => {
+  const project = createProject();
+  assert.equal(project.schemaVersion, 1);
+  assert.equal(project.composition.timeline.tracks.length, 2);
+  assert.equal(project.composition.graph.nodes[0].type, "output");
+  assert.equal(validateGraph(project.composition.graph).valid, true);
+});
+
+test("timebase preserves exact frame durations for common rational frame rates", () => {
+  assert.equal(frameDurationTicks({ numerator: 30, denominator: 1 }), 4_704_000);
+  assert.equal(frameDurationTicks({ numerator: 30000, denominator: 1001 }), 4_708_704);
+  assert.equal(frameDurationTicks({ numerator: 24000, denominator: 1001 }), 5_885_880);
+  assert.equal(frameDurationTicks({ numerator: 24, denominator: 1 }), 5_880_000);
+  for (const sampleRate of [44_100, 48_000, 96_000, 192_000]) assert.equal(TICKS_PER_SECOND % sampleRate, 0);
+  assert.equal(ticksToSeconds(secondsToTicks(12.5)), 12.5);
+  assert.throws(() => frameDurationTicks({ numerator: 0, denominator: 1 }), /positive rational/);
+});
+
+test("adding an asset creates its source node and output connection in the same project state", () => {
+  const store = new ProjectStore(createProject());
+  const sourceNode = addSampleAsset(store);
+  assert.equal(store.project.assets.length, 1);
+  assert.ok(store.project.composition.graph.nodes.some((node) => node.id === sourceNode.id));
+  assert.equal(store.project.composition.graph.connections[0].from.nodeId, sourceNode.id);
+  assert.equal(validateGraph(store.project.composition.graph).valid, true);
+  assert.equal(store.project.provenance[0].operationType, "import-source");
+  assert.equal(store.project.provenance[0].outputEntityIds[0], "asset_test");
+});
+
+test("timeline clips reference existing source nodes and can be trimmed", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks[0];
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(12));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "trim-clip", clipId: clip.id, durationTicks: secondsToTicks(4) });
+  const result = store.project.composition.timeline.tracks[0].clips[0];
+  assert.equal(result.durationTicks, secondsToTicks(4));
+  assert.equal(result.sourceOutTicks, secondsToTicks(4));
+  assert.equal(store.project.provenance.at(-1).operationType, "trim-clip");
+});
+
+test("relinking preserves the original asset identity and graph references", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const assetId = store.project.assets[0].id;
+  store.dispatch({
+    type: "relink-asset", assetId,
+    sourceReference: { kind: "local-file", fileName: "replacement.mp4", size: 2048, lastModified: 2 },
+    metadata: { mimeType: "video/mp4", durationTicks: secondsToTicks(8) },
+  });
+  assert.equal(store.project.assets[0].id, assetId);
+  assert.equal(store.project.assets[0].availability, "available");
+  assert.equal(store.project.assets[0].sourceReference.fileName, "replacement.mp4");
+  assert.equal(store.project.composition.graph.nodes.find((item) => item.id === node.id).assetId, assetId);
+});
+
+test("undo and redo restore immutable project snapshots", () => {
+  const store = new ProjectStore(createProject());
+  const originalName = store.project.name;
+  store.dispatch({ type: "rename-project", name: "New name" });
+  assert.equal(store.project.name, "New name");
+  store.undo();
+  assert.equal(store.project.name, originalName);
+  store.redo();
+  assert.equal(store.project.name, "New name");
+});
+
+test("graph validation reports missing endpoints and type mismatches", () => {
+  const project = createProject();
+  const invalid = {
+    ...project.composition.graph,
+    connections: [{ id: "bad", from: { nodeId: "missing", portId: "media" }, to: { nodeId: project.composition.graph.outputNodeId, portId: "audio" } }],
+  };
+  const result = validateGraph(invalid);
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join(" "), /missing node/);
+});
+
+test("reopened project metadata marks source files missing without deleting edits", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks[0];
+  store.dispatch({ type: "add-clip", clip: createClip("asset_test", node.id, 0, secondsToTicks(3)), trackId: track.id });
+  const reopened = normalizeProjectForReopen(store.project);
+  assert.equal(reopened.assets[0].availability, "missing");
+  assert.equal(reopened.composition.timeline.tracks[0].clips.length, 1);
+  assert.equal(reopened.composition.graph.connections.length, 1);
+  assert.ok(reopened.provenance.some((record) => record.operationType === "place-clip"));
+});
+
+test("project JSON parser accepts the supported schema and rejects unknown schema versions", () => {
+  const project = createProject();
+  assert.equal(parseProjectDocument(JSON.stringify(project)).id, project.id);
+  assert.throws(() => parseProjectDocument(JSON.stringify({ ...project, schemaVersion: 99 })), /Unsupported project schema/);
+});

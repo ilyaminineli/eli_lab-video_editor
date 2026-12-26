@@ -1,32 +1,51 @@
 # ELI LAB Video Editor
 
-A local-first, browser-based audiovisual editing environment built around the creative principles of **THE UNFIXED**.
+A local-first experimental audiovisual editor. Timeline editing and node-based composition operate on one shared, non-destructive project model. The first build focuses on source material, structural editing and multiple possible interpretations—not feature parity with a conventional NLE.
 
-The editor combines a conventional multitrack timeline with a node-based composition graph and an experimental variation laboratory. It is designed as a creative instrument, not as a browser clone of an existing nonlinear editor.
+## Current implementation
 
-## Confirmed product decisions
+The M1 application shell and first project-core slice are under active development:
 
-- **Media processing:** local to the user's device. No cloud media upload or remote rendering.
-- **Editing experience:** hybrid timeline and node-based composition.
-- **First-version priority:** experimental composition, visual exploration and multiple realisations.
-- **Project principle:** source material remains distinct from its editable interpretations.
-- **Creative authority:** automation proposes; the artist decides.
+- TypeScript, Vite and React workspace.
+- Local import and metadata probing for video, audio and still images.
+- Source nodes connected to one composition output.
+- Video/audio timeline tracks with append placement and clip-end trimming.
+- Source preview using the browser's local media element.
+- Project commands with undo/redo, rational frame-rate time and graph validation.
+- Provenance records for import, relinking and timeline changes.
+- IndexedDB project metadata storage, JSON project interchange and missing-source relinking.
 
-## Start here
+This is not yet a finished editor. The viewer currently previews the selected source, not a fully evaluated timeline composition. Local export, real-time compositing, multi-realisation comparison and advanced temporal tools are later milestones.
 
-- [M0 implementation specification](docs/M0-implementation-specification.md)
-- [Architecture](docs/architecture.md)
-- [Project data model](docs/project-data-model.md)
-- [UNFIXED product principles](docs/unfixed-product-principles.md)
-- [Milestones](docs/roadmap.md)
-- [Decision log](docs/decision-log.md)
+## Run locally
 
-## Current status
+Requires Node.js 22 or newer.
 
-**M0 — Foundation & specification.** The repository currently contains the specification and the existing GitHub Actions test workflow. No application runtime has been implemented yet.
+    npm install
+    npm run dev
 
-## Architectural direction
+Open the local address printed by Vite. The development server is bound to 127.0.0.1 by default.
 
-The timeline and node editor are two authoring views over one composition graph. They must not become separate editing systems. A project is a portable, versioned document containing source references, editorial structure, graph operations, variants and provenance. Media files remain external/local and are never silently uploaded.
+    npm test
+    npm run build
 
-See the M0 specification before implementing application code.
+## Local data and privacy model
+
+- Media is selected from the user's device and previewed through browser object URLs.
+- Source media bytes are not uploaded, and are not copied into the project database.
+- IndexedDB stores versioned project metadata and edit state.
+- JSON project files contain project metadata and references, not source media.
+- A project reopened in a later browser session marks its source references as missing until the user relinks those files.
+- Export/rendering is not implemented in this milestone.
+
+## Project structure
+
+- **src/core/** — framework-independent project model, commands, time, graph validation and persistence.
+- **src/media/** — local media probing and runtime object URL setup.
+- **src/App.tsx** — workspace shell and panel composition.
+- **tests/** — Node-based project-core tests.
+- **docs/** — product specification, architecture, data model, UNFIXED constraints and milestone records.
+
+## Governing architecture
+
+**One project model, multiple authoring views, multiple render backends.** The timeline and node graph must not become separate edit or rendering systems. Source media is immutable; transformations are explicit and reversible. See the architecture and UNFIXED principles documents, plus the M1 implementation notes.
