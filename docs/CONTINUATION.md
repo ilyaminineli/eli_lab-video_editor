@@ -65,7 +65,7 @@ Every generator must expose its input set, recipe, seed, version and constraints
 ## Verification and acceptance
 
 - `npm test` runs model and standalone-runtime tests; `npm run check` checks the browser scripts.
-- Latest verified CI run for the timeline/candidate increment: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/51968022695 — `node --check` passed for both browser scripts; 41 tests passed, 0 failed.
+- Latest verified CI run for the timeline/candidate increment: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/51968813405 — `node --check` passed for both browser scripts; 41 tests passed, 0 failed.
 - Direct browser acceptance with imported local media, mobile/tablet dimensions and touch gestures remains outstanding. Do not claim CI substitutes for this.
 
 ## Session start checklist
