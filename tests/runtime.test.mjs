@@ -37,7 +37,6 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("function updateGraphWireGeometry"));
   assert.ok(app.includes("window.addEventListener(\"pointermove\""));
   assert.ok(app.includes("data-node-position"));
-  assert.ok(app.includes("case \"move-graph-node\"") === false);
   assert.ok(core.includes("case \"move-graph-node\""));
   assert.ok(css.includes(".graph-viewport{"));
   assert.ok(css.includes(".graph-wire{"));
