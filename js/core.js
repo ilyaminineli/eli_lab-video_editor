@@ -130,7 +130,7 @@
     const errors = [];
     const nodeById = new Map();
     const portTypes = (node, direction) => {
-      if (node.type === "source") return direction === "output" ? { media: node.mediaType === "audio" ? "audio" : "image" } : {};
+      if (node.type === "source") return direction === "output" ? { media: node.mediaType === "audio" ? "audio" : "video" } : {};
       if (node.type === "color-adjust") return direction === "input" ? { video: "video" } : { video: "video" };
       if (node.type === "output") return direction === "input" ? { video: "video", audio: "audio" } : {};
       return {};
