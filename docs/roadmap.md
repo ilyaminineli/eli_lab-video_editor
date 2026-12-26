@@ -31,9 +31,9 @@
 - [x] Core tests for time math, graph validation, command history, project reopen, composition-time evaluation and typed output-port routing.
 - [x] Dependency-resolved TypeScript check and Vite production build confirmed green in GitHub Actions run #33.
 - [ ] Browser end-to-end test for import, scrub/preview, save/reopen and source relinking.
-- [ ] Drag-based timeline placement.
+- [x] Drag-based timeline placement and same-track clip repositioning.\n- [x] Generated local sample session for immediate UI evaluation without importing personal media.
 
-**Exit:** the first vertical-slice interaction is implemented: import a local clip, append it to the timeline, route its source node to the graph output, preview it at project time, save and reopen the project. Automated browser acceptance remains pending; the viewer currently resolves one active clip per track and is not a multi-layer compositor.
+**Exit:** the first vertical-slice interaction is implemented: import a local clip, append it to the timeline, route its source node to the graph output, preview it at project time, save and reopen the project. Automated browser acceptance remains pending; the viewer currently resolves one active clip per track and is not a multi-layer compositor. The generated sample session is an evaluation aid, not a substitute for browser acceptance.
 
 ## M2 — Experimental composition
 
