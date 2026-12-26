@@ -721,6 +721,7 @@ test("auto montage generation is deterministic, seeded and creates editable sour
   store.dispatch({
     type: "generate-auto-montage",
     runId: "montage-run-test",
+    createRealisation: false,
     trackId: track.id,
     assetIds: [video.id, still.id],
     targetDurationTicks: options.targetDurationTicks,
@@ -742,6 +743,53 @@ test("auto montage generation is deterministic, seeded and creates editable sour
     type: "generate-auto-montage", trackId: store.project.composition.timeline.tracks.find((item) => item.kind === "audio").id,
     assetIds: [video.id], targetDurationTicks: options.targetDurationTicks, seed: options.seed, style: options.style
   }), /video track/);
+});
+
+test("auto montage defaults to a clean new realization while sharing original source assets", () => {
+  const store = new ProjectStore(createProject());
+  const video = sampleAsset("montage_branch_video", "video");
+  const still = sampleAsset("montage_branch_still", "image");
+  const videoNode = addSampleAsset(store, video);
+  const stillNode = addSampleAsset(store, still);
+  const baseTrack = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const existingClip = createClip(video.id, videoNode.id, 0, secondsToTicks(4));
+  store.dispatch({ type: "add-clip", clip: existingClip, trackId: baseTrack.id });
+  const originalRealisationId = store.project.activeRealisationId;
+  const originalAssetIds = store.project.assets.map((asset) => asset.id);
+  const originalTrackIds = store.project.composition.timeline.tracks.map((track) => track.id);
+
+  store.dispatch({
+    type: "generate-auto-montage",
+    runId: "montage-new-realisation",
+    assetIds: [video.id, still.id],
+    videoTrackIndex: 0,
+    targetDurationTicks: secondsToTicks(10),
+    seed: 32,
+    style: "rapid"
+  });
+
+  assert.notEqual(store.project.activeRealisationId, originalRealisationId);
+  assert.match(store.project.realisations.at(-1).name, /^AUTO MONTAGE/);
+  assert.deepEqual(store.project.assets.map((asset) => asset.id), originalAssetIds);
+  const original = store.project.realisations.find((item) => item.id === originalRealisationId);
+  assert.equal(original.composition.timeline.tracks.find((track) => track.id === baseTrack.id).clips.length, 1);
+  assert.deepEqual(original.composition.timeline.tracks.map((track) => track.id), originalTrackIds);
+
+  const generatedTrack = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const generated = generatedTrack.clips;
+  assert.ok(generated.length > 1);
+  assert.equal(generated[0].startTicks, 0);
+  assert.equal(generated.reduce((sum, clip) => sum + clip.durationTicks, 0), secondsToTicks(10));
+  assert.ok(generated.every((clip) => clip.generation.runId === "montage-new-realisation"));
+  assert.equal(store.project.composition.timeline.tracks.find((item) => item.kind === "audio").clips.length, 0);
+  assert.ok(store.project.composition.graph.nodes.some((node) => node.type === "source" && node.assetId === video.id));
+  assert.ok(store.project.composition.graph.nodes.some((node) => node.type === "source" && node.assetId === still.id));
+  assert.ok(store.project.provenance.some((record) => record.operationType === "create-realisation" &&
+    record.parametersSnapshot.generatorId === "auto-montage"));
+  store.undo();
+  assert.equal(store.project.activeRealisationId, originalRealisationId);
+  store.redo();
+  assert.notEqual(store.project.activeRealisationId, originalRealisationId);
 });
 
 test("realisation cloning remaps clip-local graph operation ownership", () => {
