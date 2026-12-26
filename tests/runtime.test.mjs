@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("index.html is a standalone classic-script entry point", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /href="\.\/styles\.css"/);
+  assert.match(html, /src="\.\/js\/core\.js" defer/);
+  assert.match(html, /src="\.\/js\/app\.js" defer/);
+  assert.doesNotMatch(html, /type="module"|src\/main\.tsx|vite\.svg/i);
+});
+
+test("standalone assets exist and the runtime does not import a framework", async () => {
+  const [css, core, app] = await Promise.all([
+    readFile(new URL("../styles.css", import.meta.url), "utf8"),
+    readFile(new URL("../js/core.js", import.meta.url), "utf8"),
+    readFile(new URL("../js/app.js", import.meta.url), "utf8")
+  ]);
+  assert.ok(css.includes(".shell"));
+  assert.ok(core.includes("class ProjectStore"));
+  assert.ok(app.includes("function render()"));
+  assert.doesNotMatch(app, /from\s+["']react|createRoot\(|React\.createElement/);
+});
