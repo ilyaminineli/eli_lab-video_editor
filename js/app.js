@@ -1745,12 +1745,13 @@
       const scrollLeft = timeline ? timeline.scrollLeft : timelineScrollLeft;
       const viewportWidth = timeline ? timeline.clientWidth : 0;
       const nextZoom = Math.max(10, Math.min(160, timelineZoom + (action === "zoom-in" ? 10 : -10)));
+      const trackLabelWidth = timeline?.querySelector(".track-name")?.getBoundingClientRect().width || 112;
       const anchorSeconds = viewportWidth
-        ? (scrollLeft + viewportWidth * 0.5) / oldZoom
+        ? Math.max(0, (scrollLeft + viewportWidth * 0.5 - trackLabelWidth) / oldZoom)
         : ticksToSeconds(playheadTicks);
       timelineZoom = nextZoom;
       nextTimelineScroll = {
-        left: Math.max(0, anchorSeconds * nextZoom - viewportWidth * 0.5),
+        left: Math.max(0, trackLabelWidth + anchorSeconds * nextZoom - viewportWidth * 0.5),
         top: timeline ? timeline.scrollTop : timelineScrollTop
       };
       render();
@@ -1761,7 +1762,7 @@
       const width = timeline ? timeline.clientWidth : 420;
       const trackLabelWidth = timeline?.querySelector(".track-name")?.getBoundingClientRect().width || 112;
       const duration = Math.max(1, ticksToSeconds(view.timelineEndTicks));
-      timelineZoom = Math.round(Math.max(10, Math.min(160, (width - trackLabelWidth - 16) / duration)));
+      timelineZoom = Math.round(Math.max(10, Math.min(160, (width - trackLabelWidth - 160) / duration)));
       nextTimelineScroll = { left: 0, top: timeline ? timeline.scrollTop : timelineScrollTop };
       render();
     }
@@ -1769,7 +1770,7 @@
       const timeline = root.querySelector(".timeline");
       if (timeline) {
         const labelWidth = timeline.querySelector(".track-name")?.getBoundingClientRect().width || 112;
-        timelineScrollLeft = Math.max(0, ticksToSeconds(playheadTicks) * timelineZoom - (timeline.clientWidth - labelWidth) / 2);
+        timelineScrollLeft = Math.max(0, labelWidth + ticksToSeconds(playheadTicks) * timelineZoom - timeline.clientWidth / 2);
         timeline.scrollLeft = timelineScrollLeft;
       }
     }
