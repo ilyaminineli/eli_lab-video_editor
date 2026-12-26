@@ -260,3 +260,49 @@ test("project JSON round-trip preserves all realisation snapshots and the active
   assert.equal(reopened.realisations.find((item) => item.id === secondId).composition.timeline.tracks[0].clips[0].startTicks, secondsToTicks(2));
   assert.equal(reopened.assets[0].id, "asset_test");
 });
+
+
+test("video layer creation inserts a new compositing track above the existing layer", () => {
+  const store = new ProjectStore(createProject());
+  const originalVideo = store.project.composition.timeline.tracks.find((track) => track.kind === "video");
+  const originalAudio = store.project.composition.timeline.tracks.find((track) => track.kind === "audio");
+
+  store.dispatch({ type: "add-video-track" });
+
+  const tracks = store.project.composition.timeline.tracks;
+  const videoTracks = tracks.filter((track) => track.kind === "video");
+  assert.equal(videoTracks.length, 2);
+  assert.equal(videoTracks[0].id, originalVideo.id);
+  assert.equal(videoTracks[1].name, "Video 02");
+  assert.equal(tracks.at(-1).id, originalAudio.id);
+  assert.equal(store.project.provenance.at(-1).operationType, "add-video-layer");
+});
+
+test("composition evaluator returns simultaneous video layers in bottom-to-top track order", () => {
+  const store = new ProjectStore(createProject());
+  const bottomAsset = sampleAsset("asset_bottom", "video");
+  const topAsset = sampleAsset("asset_top", "image");
+  const bottomNode = addSampleAsset(store, bottomAsset);
+  const bottomTrack = store.project.composition.timeline.tracks.find((track) => track.kind === "video");
+  store.dispatch({
+    type: "add-clip",
+    clip: createClip(bottomAsset.id, bottomNode.id, 0, secondsToTicks(8)),
+    trackId: bottomTrack.id
+  });
+
+  store.dispatch({ type: "add-video-track" });
+  const topTrack = store.project.composition.timeline.tracks.find((track) => track.id !== bottomTrack.id && track.kind === "video");
+  const topNode = addSampleAsset(store, topAsset);
+  store.dispatch({
+    type: "add-clip",
+    clip: createClip(topAsset.id, topNode.id, 0, secondsToTicks(8)),
+    trackId: topTrack.id
+  });
+
+  const result = evaluateCompositionAtTime(store.project, secondsToTicks(2));
+  assert.equal(result.video.length, 2);
+  assert.deepEqual(result.video.map((layer) => layer.asset.id), ["asset_bottom", "asset_top"]);
+  assert.deepEqual(result.video.map((layer) => layer.layerIndex), [0, 1]);
+  assert.deepEqual(result.video.map((layer) => layer.trackId), [bottomTrack.id, topTrack.id]);
+  assert.equal(validateGraph(store.project.composition.graph).valid, true);
+});
