@@ -863,3 +863,55 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
   .timeline .clip-content b{font-size:7px}
   .timeline .clip-content small{display:none}
 }
+
+
+/* Compact TIMELINE toolbar: a fixed two-row control strip keeps transport clear. */
+@media(max-width:900px){
+  .timeline[data-focused="true"] .timeline-titlebar{
+    box-sizing:border-box;display:grid;
+    grid-template-columns:minmax(0,1fr) auto;grid-template-rows:31px 31px;
+    align-content:start;gap:3px;height:78px;min-height:78px;
+    padding:4px 7px 34px;overflow:visible;
+  }
+  .timeline[data-focused="true"] .timeline-heading-group{display:contents}
+  .timeline[data-focused="true"] .timeline-heading-group>.heading{
+    grid-row:1;grid-column:1/-1;min-width:0;min-height:29px;padding:0 4px;
+    border-bottom:0;
+  }
+  .timeline[data-focused="true"] .timeline-place-controls{
+    grid-row:2;grid-column:1;min-width:0;align-self:center;
+  }
+  .timeline[data-focused="true"] .timeline-heading-group>.add-video-layer{
+    grid-row:2;grid-column:2;align-self:center;margin:0 1px;
+  }
+  .timeline[data-focused="true"] .timeline-auto-tools{
+    position:absolute;left:7px;right:7px;bottom:3px;z-index:12;
+    width:auto;margin:0;flex:none;
+  }
+  .timeline[data-focused="true"] .timeline-auto-tools>summary{
+    display:flex;min-height:26px;height:26px;align-items:center;
+    justify-content:space-between;padding:3px 8px;
+  }
+  .timeline[data-focused="true"] .timeline-transport{top:78px}
+}
+@media(max-width:620px){
+  .timeline[data-focused="true"] .timeline-titlebar{
+    height:78px;min-height:78px;grid-template-rows:29px 31px;
+    padding:4px 6px 34px;
+  }
+  .timeline[data-focused="true"] .timeline-heading-group>.heading{
+    min-height:27px;padding:0 3px;
+  }
+  .timeline[data-focused="true"] .timeline-place-controls{gap:3px}
+  .timeline[data-focused="true"] .timeline-place-track{gap:3px}
+  .timeline[data-focused="true"] .timeline-heading-group>.add-video-layer{
+    min-height:30px;padding:3px 5px;font-size:6px;
+  }
+  .timeline[data-focused="true"] .timeline-auto-tools{left:6px;right:6px;bottom:3px}
+  .timeline[data-focused="true"] .timeline-auto-tools>summary{min-height:25px;height:25px;font-size:7px}
+  .timeline[data-focused="true"] .timeline-auto-tools[open] .timeline-auto-controls{
+    position:absolute;top:calc(100% + 4px);left:0;right:0;bottom:auto;
+    width:100%;max-height:min(58dvh,430px);overflow:auto;
+  }
+  .timeline[data-focused="true"] .timeline-transport{top:78px}
+}
