@@ -412,3 +412,72 @@ test("realisation visual parameters remain independent while source assets stay 
   assert.equal(branch.visual.opacity, 0.35);
   assert.equal(branch.visual.rotation, 45);
 });
+
+
+test("typed color operation nodes attach to a clip and validate as a source-to-operation-to-output route", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  const graph = store.project.composition.graph;
+  const node = graph.nodes.find((item) => item.type === "color-adjust");
+  assert.ok(node);
+  assert.equal(node.clipId, clip.id);
+  assert.equal(validateGraph(graph).valid, true);
+  assert.ok(graph.connections.some((edge) => edge.from.nodeId === source.id && edge.to.nodeId === node.id));
+  assert.ok(graph.connections.some((edge) => edge.from.nodeId === node.id && edge.to.nodeId === graph.outputNodeId));
+});
+
+test("composition evaluation exposes clip-local graph operations to the compositor", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  const node = store.project.composition.graph.nodes.find((item) => item.type === "color-adjust");
+  store.dispatch({ type: "set-node-parameters", nodeId: node.id, patch: { brightness: 1.25, hue: 45 } });
+  const evaluation = evaluateCompositionAtTime(store.project, secondsToTicks(1));
+  assert.equal(evaluation.video[0].operations.length, 1);
+  assert.equal(evaluation.video[0].operations[0].parameters.brightness, 1.25);
+  assert.equal(evaluation.video[0].operations[0].parameters.hue, 45);
+});
+
+test("graph operation parameters are validated, undoable and removable without disconnecting the source", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  const node = store.project.composition.graph.nodes.find((item) => item.type === "color-adjust");
+  assert.throws(() => store.dispatch({ type: "set-node-parameters", nodeId: node.id, patch: { brightness: 9 } }), /supported range/);
+  store.dispatch({ type: "set-node-parameters", nodeId: node.id, patch: { saturation: 0.5 } });
+  assert.equal(store.project.composition.graph.nodes.find((item) => item.id === node.id).parameters.saturation, 0.5);
+  store.undo();
+  assert.equal(store.project.composition.graph.nodes.find((item) => item.id === node.id).parameters.saturation, 1);
+  store.dispatch({ type: "remove-graph-node", nodeId: node.id });
+  assert.equal(store.project.composition.graph.nodes.some((item) => item.id === node.id), false);
+  assert.equal(validateGraph(store.project.composition.graph).valid, true);
+});
+
+test("realisation cloning remaps clip-local graph operation ownership", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "add-color-operation", clipId: clip.id });
+  const originalId = store.project.activeRealisationId;
+  store.dispatch({ type: "create-realisation", name: "COLOR VARIATION" });
+  const branchClip = store.project.composition.timeline.tracks.find((item) => item.kind === "video").clips[0];
+  const branchNode = store.project.composition.graph.nodes.find((item) => item.type === "color-adjust");
+  assert.notEqual(branchClip.id, clip.id);
+  assert.equal(branchNode.clipId, branchClip.id);
+  store.dispatch({ type: "set-node-parameters", nodeId: branchNode.id, patch: { saturation: 0 } });
+  store.dispatch({ type: "switch-realisation", realisationId: originalId });
+  const originalNode = store.project.composition.graph.nodes.find((item) => item.type === "color-adjust");
+  assert.equal(originalNode.parameters.saturation, 1);
+});
