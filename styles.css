@@ -720,9 +720,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
   .timeline-heading-group .add-video-layer{min-height:29px;font-size:6px}
   .place-active-source{min-height:29px;font-size:6px}
   .timeline-auto-tools>summary{min-height:29px;font-size:7px}
-  .timeline-auto-controls{
-    position:fixed;top:auto;right:8px;bottom:calc(100dvh - 100dvh + 8px);
-    width:calc(100vw - 16px);grid-template-columns:repeat(2,minmax(0,1fr));
+  .timeline-auto-tools{flex-basis:100%;width:100%;margin:2px 0 0}
+  .timeline-auto-tools>summary{width:100%;justify-content:space-between}
+  .timeline-auto-tools[open] .timeline-auto-controls{
+    position:static;top:auto;right:auto;bottom:auto;width:100%;
+    margin-top:5px;grid-template-columns:repeat(2,minmax(0,1fr));
+    box-shadow:none;
   }
   .timeline-auto-controls>button,.timeline-auto-controls>small{grid-column:1/-1}
   .timeline-transport{flex-wrap:nowrap}
