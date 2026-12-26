@@ -75,3 +75,14 @@ Decisions are recorded with status and rationale. Reversing a confirmed decision
 **Rationale:** A realisation must be a durable, editable interpretation, not a rendered output or a duplicate project. Sources remain shared; edits remain isolated.
 
 **Consequences:** Create/switch/rename operations are project commands with provenance. A/B comparison evaluates both snapshots at the same project playhead. Project schema v2 migrates v1 projects into one initial realisation while preserving composition and asset identities.
+
+
+## D-011 — Video track order defines compositing order
+
+**Status:** Confirmed in M2.2
+
+**Decision:** A composition may contain multiple video tracks. They are stored bottom-to-top in project order; later video tracks composite above earlier tracks. The timeline displays video tracks in reverse order so the uppermost layer appears first. The evaluator returns all active visual clips with stable track/layer indices.
+
+**Rendering:** The local browser preview composites image and video sources into the project canvas using Canvas2D. Source media remains in local object URLs and is cached per clip/preview surface, not serialized. Each realisation is evaluated independently for A/B comparison.
+
+**Trade-off:** This is the baseline compositor. Per-layer transforms, crop, opacity and blend modes remain M2.3. Audio remains outside the video compositor; synchronized multitrack mixing remains M5.
