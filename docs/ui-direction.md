@@ -61,3 +61,10 @@ Future visual changes should be reviewed against the actual project model and in
 ## M2.4 — Processing node controls
 
 The clip inspector exposes a clip-local graph operation section. The first operation is Color, with brightness, contrast, saturation and hue parameters plus node removal. The node overview lists the processing operations and their owning source context. These controls mutate the canonical graph through project commands; they do not keep panel-local values.
+
+
+## Responsive workstation pass
+
+The workspace keeps its desktop three-pane arrangement while widths permit. At compact widths, a persistent four-way panel strip switches between MEDIA, VIEWER, GRAPH and INSPECTOR without removing project context. The timeline remains available beneath the active panel, with horizontal track navigation, larger touch targets and zoom controls. Timeline zoom is shared by ruler spacing, clip placement geometry and drag/drop time conversion. Selecting a clip or graph operation opens the Inspector; selecting a graph operation resolves its owning clip.
+
+Do not solve mobile by shrinking every desktop panel into one column. Preserve the program viewer as the default focus, reveal other work areas on demand, and keep the timeline visible. Top-bar actions remain horizontally scrollable instead of wrapping into an unstructured stack.
