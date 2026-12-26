@@ -4,7 +4,8 @@ import { createId } from "./core/id.js";
 import { validateGraph } from "./core/graph.js";
 import { ProjectRepository } from "./core/persistence.js";
 import { createProject, normalizeProjectForReopen, parseProjectDocument } from "./core/project.js";
-import { secondsToTicks, ticksToSeconds } from "./core/time.js";
+import { frameDurationTicks, formatTimecode, secondsToTicks, ticksToSeconds } from "./core/time.js";
+import { evaluateCompositionAtTime } from "./core/evaluator.js";
 import type { Asset, GraphNode, MediaFileRuntime, ProjectDocument, TimelineClip, TimelineTrack } from "./core/types.js";
 import { probeMediaFile } from "./media/probe.js";
 
@@ -16,6 +17,7 @@ export default function App() {
   const [project, setProject] = useState(store.current.project);
   const [activeAssetId, setActiveAssetId] = useState<string | null>(null);
   const [activeClipId, setActiveClipId] = useState<string | null>(null);
+  const [playheadTicks, setPlayheadTicks] = useState(0);
   const [saved, setSaved] = useState<{ id: string; name: string; updatedAt: string }[]>([]);
   const [message, setMessage] = useState("LOCAL SESSION · NOT SAVED");
   const [busy, setBusy] = useState(false);
@@ -42,6 +44,13 @@ export default function App() {
 
   const activeAsset = project.assets.find((item) => item.id === activeAssetId) ?? null;
   const activeClip = project.composition.timeline.tracks.flatMap((track) => track.clips).find((clip) => clip.id === activeClipId) ?? null;
+  const evaluation = useMemo(() => evaluateCompositionAtTime(project, playheadTicks), [project, playheadTicks]);
+  const timelineClipAtPlayhead = project.composition.timeline.tracks.flatMap((track) => track.clips).find((clip) => playheadTicks >= clip.startTicks && playheadTicks < clip.startTicks + clip.durationTicks) ?? null;
+  const compositionClip = evaluation.video.at(-1) ?? evaluation.audio.at(-1) ?? null;
+  const previewAsset = compositionClip?.asset ?? (totalClips === 0 ? activeAsset : timelineClipAtPlayhead ? project.assets.find((asset) => asset.id === timelineClipAtPlayhead.assetId) ?? null : null);
+  const previewClip = compositionClip?.clip ?? timelineClipAtPlayhead;
+  const previewSourceTime = compositionClip ? ticksToSeconds(compositionClip.sourceTimeTicks) : 0;
+  const timelineEndTicks = Math.max(secondsToTicks(15), ...project.composition.timeline.tracks.flatMap((track) => track.clips.map((clip) => clip.startTicks + clip.durationTicks)));
   const sources = project.composition.graph.nodes.filter((node): node is Extract<GraphNode, { type: "source" }> => node.type === "source");
   const validation = useMemo(() => validateGraph(project.composition.graph), [project.composition.graph]);
   const totalClips = project.composition.timeline.tracks.reduce((count, track) => count + track.clips.length, 0);
@@ -179,6 +188,13 @@ export default function App() {
     catch (error) { setMessage(error instanceof Error ? error.message : "MOVE FAILED"); }
   }
 
+  function updatePlayheadFromSource(clip: TimelineClip, sourceSeconds: number) {
+    const sourceTicks = secondsToTicks(sourceSeconds);
+    const elapsedSourceTicks = Math.max(0, sourceTicks - clip.sourceInTicks);
+    const elapsedProjectTicks = elapsedSourceTicks * clip.playbackRate.denominator / clip.playbackRate.numerator;
+    setPlayheadTicks(Math.max(clip.startTicks, Math.min(clip.startTicks + clip.durationTicks, Math.round(clip.startTicks + elapsedProjectTicks))));
+  }
+
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><b>ELI</b><span>LAB / VIDEO EDITOR</span></div>
@@ -220,12 +236,12 @@ export default function App() {
 
       <section className="center">
         <section className="panel viewer">
-          <Heading index="02" title="VIEWER" info={activeAsset ? activeAsset.kind.toUpperCase() : "NO SELECTION"} />
+          <Heading index="02" title="VIEWER" info={compositionClip ? "TIMELINE COMPOSITION" : totalClips ? "NO ACTIVE CLIP" : "SOURCE MONITOR"} />
           <div className="stage">
-            {activeAsset && files.current.has(activeAsset.id) ? <Preview asset={activeAsset} runtime={files.current.get(activeAsset.id)!} />
-              : <div className="placeholder"><span>＋</span><b>{activeAsset ? "SOURCE OFFLINE" : "COMPOSITION EMPTY"}</b><small>{activeAsset ? "Relink this source to preview it." : "Import a local file, then place it on the timeline."}</small></div>}
+            {previewAsset && files.current.has(previewAsset.id) ? <Preview key={previewAsset.id + (previewClip?.id ?? "source")} asset={previewAsset} runtime={files.current.get(previewAsset.id)!} currentTimeSeconds={previewSourceTime} onTimeUpdate={previewClip ? (seconds) => updatePlayheadFromSource(previewClip, seconds) : undefined} />
+              : <div className="placeholder"><span>＋</span><b>{previewAsset ? "SOURCE OFFLINE" : totalClips ? "NO ACTIVE CLIP" : "COMPOSITION EMPTY"}</b><small>{previewAsset ? "Relink this source to preview the composition." : totalClips ? "Move the playhead over a clip to preview it." : "Import local media, then place it on the timeline."}</small></div>}
           </div>
-          <div className="viewer-meta"><span>{activeAsset?.displayName ?? "—"}</span><span>{activeAsset?.metadata.width ? activeAsset.metadata.width + " × " + activeAsset.metadata.height : activeAsset?.metadata.mimeType ?? "1920 × 1080"}</span><span>SOURCE PREVIEW</span></div>
+          <div className="viewer-meta"><span>{previewAsset?.displayName ?? "—"}</span><span>{previewAsset?.metadata.width ? previewAsset.metadata.width + " × " + previewAsset.metadata.height : previewAsset?.metadata.mimeType ?? "1920 × 1080"}</span><span>{compositionClip ? "COMPOSITION OUTPUT" : "SOURCE PREVIEW"}</span></div>
         </section>
 
         <section className="panel graph">
@@ -271,8 +287,14 @@ export default function App() {
 
     <section className="panel timeline">
       <Heading index="05" title="TIMELINE" info={project.settings.frameRate.numerator + "/" + project.settings.frameRate.denominator + " FPS · " + project.settings.canvas.width + " × " + project.settings.canvas.height} />
+      <div className="timeline-transport">
+        <button onClick={() => setPlayheadTicks(0)}>⟲ START</button>
+        <output>{formatTimecode(playheadTicks, project.settings.frameRate)}</output>
+        <input aria-label="Timeline playhead" type="range" min={0} max={timelineEndTicks} step={frameDurationTicks(project.settings.frameRate)} value={Math.min(playheadTicks, timelineEndTicks)} onChange={(event) => setPlayheadTicks(Number(event.target.value))} />
+        <span>{ticksToSeconds(timelineEndTicks).toFixed(2)} s</span>
+      </div>
       <div className="tracks">
-        {project.composition.timeline.tracks.map((track) => <Track key={track.id} track={track} activeClipId={activeClipId} onSelect={(clip) => { setActiveClipId(clip.id); setActiveAssetId(clip.assetId); }} />)}
+        {project.composition.timeline.tracks.map((track) => <Track key={track.id} track={track} activeClipId={activeClipId} onSelect={(clip) => { setActiveClipId(clip.id); setActiveAssetId(clip.assetId); setPlayheadTicks(clip.startTicks); }} />)}
       </div>
     </section>
     <footer className="status"><span>{message}</span><span>{project.assets.length} SOURCES · {totalClips} CLIPS</span><span>SCHEMA {project.schemaVersion}.0</span></footer>
@@ -285,9 +307,15 @@ export default function App() {
 function Heading({ index, title, info }: { index: string; title: string; info?: string }) {
   return <div className="heading"><div><span>{index}</span><b>{title}</b></div>{info && <small>{info}</small>}</div>;
 }
-function Preview({ asset, runtime }: { asset: Asset; runtime: MediaFileRuntime }) {
-  if (asset.kind === "video") return <video src={runtime.objectUrl} controls playsInline preload="metadata" />;
-  if (asset.kind === "audio") return <div className="audio-preview"><b>AUDIO<br />SOURCE</b><audio src={runtime.objectUrl} controls preload="metadata" /></div>;
+function Preview({ asset, runtime, currentTimeSeconds, onTimeUpdate }: { asset: Asset; runtime: MediaFileRuntime; currentTimeSeconds: number; onTimeUpdate?: (seconds: number) => void }) {
+  const mediaRef = useRef<HTMLMediaElement>(null);
+  useEffect(() => {
+    const media = mediaRef.current;
+    if (!media || asset.kind === "image" || !Number.isFinite(currentTimeSeconds)) return;
+    if (Math.abs(media.currentTime - currentTimeSeconds) > 0.3) media.currentTime = currentTimeSeconds;
+  }, [asset.kind, runtime.objectUrl, currentTimeSeconds]);
+  if (asset.kind === "video") return <video ref={mediaRef as React.RefObject<HTMLVideoElement>} src={runtime.objectUrl} controls playsInline preload="metadata" onTimeUpdate={(event) => onTimeUpdate?.(event.currentTarget.currentTime)} />;
+  if (asset.kind === "audio") return <div className="audio-preview"><b>AUDIO<br />SOURCE</b><audio ref={mediaRef as React.RefObject<HTMLAudioElement>} src={runtime.objectUrl} controls preload="metadata" onTimeUpdate={(event) => onTimeUpdate?.(event.currentTarget.currentTime)} /></div>;
   return <img src={runtime.objectUrl} alt={asset.displayName} />;
 }
 function Prop({ label, value }: { label: string; value: string }) {
