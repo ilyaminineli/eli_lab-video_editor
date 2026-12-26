@@ -208,7 +208,7 @@
     const compareButton = '<button class="viewer-compare-toggle" data-action="toggle-compare" ' +
       (project.realisations.length < 2 ? "disabled" : "") + '>' + (compareEnabled ? "EXIT A/B" : "A/B COMPARE") + '</button>';
     return '<section class="panel viewer">' + heading("02", "PROGRAM VIEWER", compareEnabled && view.compareRealisation ? "A/B COMPARISON" : info) +
-      compareButton + stages + '<div class="viewer-meta">' + metadata + '</div></section>';
+      '<div class="viewer-tools">' + compareButton + '</div>' + stages + '<div class="viewer-meta">' + metadata + '</div></section>';
   }
 
   function renderGraph(view) {
