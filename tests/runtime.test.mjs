@@ -100,8 +100,8 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(core.includes("candidateCount > 1 && !createRealisation"));
   assert.ok(core.includes("resolveClipProcessingPath"));
   assert.ok(core.includes('case "move-graph-node"'));
-  assert.ok(css.includes(".graph-viewport{"));
-  assert.ok(css.includes(".graph-wire{"));
+  assert.ok(css.includes(".graph-viewport"));
+  assert.ok(css.includes(".graph-wires"));
   assert.ok(css.includes(".graph-node.is-selected"));
   assert.ok(css.includes(".graph-wire-hit"));
   assert.ok(css.includes(".timeline-drop-preview"));
@@ -109,7 +109,7 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(css.includes(".clip-trim-handle"));
   assert.ok(css.includes('.timeline[data-focused="true"]'));
   assert.ok(css.includes('[data-active-panel="timeline"]'));
-  assert.ok(css.includes("@media(max-width:900px)"));
+  assert.ok(css.includes("@media (max-width: 900px)"));
   assert.ok(css.includes(".workspace-tabs"));
   assert.ok(css.includes('[data-active-panel="inspector"]'));
   assert.doesNotMatch(
