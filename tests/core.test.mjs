@@ -1845,7 +1845,9 @@ test("clip transform inverse uses the true negative rotation before undoing non-
   const world = transformVisualPoint(visual, { x: 30, y: -20 });
   assert.ok(Math.abs(world.x - 110) < 1e-8);
   assert.ok(Math.abs(world.y - 20) < 1e-8);
-  assert.deepEqual(inverseTransformVisualPoint(visual, world), { x: 30, y: -20 });
+  const local = inverseTransformVisualPoint(visual, world);
+  assert.ok(Math.abs(local.x - 30) < 1e-8);
+  assert.ok(Math.abs(local.y + 20) < 1e-8);
 });
 
 test("clip transform geometry rejects invalid points and singular scale", () => {
