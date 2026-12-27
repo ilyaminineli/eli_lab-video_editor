@@ -1091,6 +1091,9 @@
         const target = getAutomationTarget(command.targetId);
         if (!target) throw new Error("Automation target is not registered: " + String(command.targetId));
         const lane = { id: command.laneId || createId("automation"), schemaVersion: AUTOMATION_LANE_VERSION, ownerType: target.ownerType, ownerId: command.ownerId, targetId: target.targetId, targetVersion: target.version, timeDomain: command.timeDomain || "project", points: [] };
+        const ownerClip = project.composition.timeline.tracks.flatMap(track => track.clips || []).find(clip => clip.id === lane.ownerId);
+        const ownerAsset = ownerClip && project.assets.find(asset => asset.id === ownerClip.assetId);
+        if (!ownerAsset || ownerAsset.kind === "audio") throw new Error("Clip visual automation requires a visual clip owner.");
         const validation = validateAutomationLane(lane, project.composition);
         if (!validation.valid) throw new Error(validation.errors.join(" "));
         if ((project.composition.automationLanes || []).some(item => item.ownerId === lane.ownerId && item.targetId === lane.targetId && item.timeDomain === lane.timeDomain)) throw new Error("An automation lane already exists for this owner, target and time domain.");
@@ -2093,6 +2096,7 @@
     const target = lane && getAutomationTarget(lane.targetId);
     if (!target) errors.push("Automation target is not registered: " + String(lane && lane.targetId));
     if (target && lane.ownerType !== target.ownerType) errors.push("Automation owner type does not match its target.");
+    if (target && lane.targetVersion !== target.version) errors.push("Automation target version does not match the registered parameter contract.");
     if (target && !target.timeDomains.includes(lane.timeDomain)) errors.push("Automation time domain is not supported by the target.");
     const clip = composition.timeline.tracks.flatMap(track => track.clips || []).find(item => item.id === (lane && lane.ownerId));
     if (lane && lane.ownerType === "clip" && !clip) errors.push("Automation clip owner does not exist.");
@@ -2125,7 +2129,7 @@
   }
   function evaluateClipAutomation(composition, clip, projectTicks, visual) {
     for (const lane of Array.isArray(composition.automationLanes) ? composition.automationLanes : []) {
-      if (lane.ownerType !== "clip" || lane.ownerId !== clip.id || !lane.points.length) continue;
+      if (lane.ownerType !== "clip" || lane.ownerId !== clip.id || !Array.isArray(lane.points) || !lane.points.length) continue;
       const target = getAutomationTarget(lane.targetId);
       if (!target) continue;
       const time = lane.timeDomain === "clip" ? projectTicks - clip.startTicks : projectTicks;
