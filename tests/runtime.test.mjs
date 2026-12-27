@@ -199,3 +199,16 @@ test("M3 motion path and time remap authoring is integrated into the Inspector a
   assert.ok(css.includes(".motion-path-timeline-rail"));
   assert.ok(css.includes(".time-remap-point"));
 });
+
+test("automation keyframes support direct Inspector editing and frame-snapped timeline retiming", async () => {
+  const app = await readFile(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.ok(app.includes('data-action="select-automation-point"'));
+  assert.ok(app.includes('data-automation-field="time"'));
+  assert.ok(app.includes('data-automation-field="value"'));
+  assert.ok(app.includes('data-automation-field="interpolation"'));
+  assert.ok(app.includes('action === "automation-point-remove"'));
+  assert.ok(app.includes("automationPointer = {"));
+  assert.ok(app.includes("Math.round((dx / timelineZoom) * Core.TICKS_PER_SECOND)"));
+  assert.ok(app.includes('action === "select-automation-point"'));
+  assert.ok(app.includes("let activeAutomationLaneId = null"));
+});
