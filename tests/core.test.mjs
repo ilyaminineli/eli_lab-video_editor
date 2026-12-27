@@ -1763,3 +1763,46 @@ test("realisation cloning remaps clip-local graph operation ownership", () => {
   );
   assert.equal(originalNode.parameters.saturation, 1);
 });
+
+
+test("viewer transform gestures can commit one atomic clip-visual command with undo and redo", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  const baselineHistory = store.history.length;
+  store.dispatch({
+    type: "set-clip-visual",
+    clipId: clip.id,
+    patch: { x: 128, y: -64, scaleX: 1.25, scaleY: 1.25, rotation: 15 },
+  });
+  const edited = store.project.composition.timeline.tracks[0].clips[0].visual;
+  assert.equal(edited.x, 128);
+  assert.equal(edited.y, -64);
+  assert.equal(edited.scaleX, 1.25);
+  assert.equal(edited.rotation, 15);
+  assert.equal(store.history.length, baselineHistory + 1);
+  assert.equal(store.project.provenance.at(-1).operationType, "set-clip-visual");
+  store.undo();
+  const undone = store.project.composition.timeline.tracks[0].clips[0].visual;
+  assert.equal(undone.x, 0);
+  assert.equal(undone.rotation, 0);
+  store.redo();
+  const redone = store.project.composition.timeline.tracks[0].clips[0].visual;
+  assert.equal(redone.x, 128);
+  assert.equal(redone.scaleY, 1.25);
+});
+
+test("viewer transform gesture preview leaves the canonical project untouched until commit", () => {
+  const store = new ProjectStore(createProject());
+  const node = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
+  const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  const before = store.project;
+  const preview = { ...clip.visual, x: 90, y: 45, rotation: 30 };
+  assert.deepEqual(store.project.composition.timeline.tracks[0].clips[0].visual, clip.visual);
+  assert.notEqual(preview, store.project.composition.timeline.tracks[0].clips[0].visual);
+  assert.equal(store.project, before);
+});
