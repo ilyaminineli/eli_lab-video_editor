@@ -26,6 +26,10 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("function drawCompositionCanvas"));
   assert.ok(app.includes("function syncViewerTransformOverlay"));
   assert.ok(app.includes("function transformClientToCanvas"));
+  assert.ok(core.includes("function transformVisualPoint"));
+  assert.ok(core.includes("function inverseTransformVisualPoint"));
+  assert.ok(app.includes("inverseTransformVisualPoint(start, point)"));
+  assert.ok(app.includes("transformVisualPoint(geometry.visual, { x: 0, y: 0 })"));
   assert.ok(app.includes("function finishViewerTransform"));
   assert.ok(app.includes("viewerTransformPointer"));
   assert.ok(app.includes("data-transform-handle"));
