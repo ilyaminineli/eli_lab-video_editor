@@ -168,3 +168,18 @@ test("motion path and time-remap evaluators are integrated into the composition 
   assert.ok(core.includes("mappedSourceTicks"));
   assert.ok(core.includes("evaluateClipMotionPath(composition, clip, projectTicks, visual)"));
 });
+
+test("motion path and time remap authoring are exposed in the existing clip Inspector", async () => {
+  const app = await readFile(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  assert.ok(app.includes("function renderMotionPathControls(clip)"));
+  assert.ok(app.includes("function renderTimeRemapControls(clip)"));
+  assert.ok(app.includes('action === "motion-path-create"'));
+  assert.ok(app.includes('action === "motion-path-add-point"'));
+  assert.ok(app.includes('action === "time-remap-enable"'));
+  assert.ok(app.includes('action === "time-remap-add-point"'));
+  assert.ok(app.includes('data-motion-path-field="controlIn.x"'));
+  assert.ok(app.includes('data-time-remap-field="sourceTicks"'));
+  assert.ok(css.includes(".motion-path-controls"));
+  assert.ok(css.includes(".time-remap-point"));
+});
