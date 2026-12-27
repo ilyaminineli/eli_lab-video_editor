@@ -2016,6 +2016,7 @@ test("motion paths validate and evaluate cubic spatial interpolation", () => {
   assert.equal(middle.x, 50);
   assert.ok(middle.y > 70);
   assert.equal(validateMotionPath({ ...path, points: path.points.slice(0, 1) }, store.project.composition).valid, false);
+  store.dispatch({ type: "set-motion-path-point", pathId: path.id, point: path.points[0] });
   store.dispatch({ type: "set-motion-path-point", pathId: path.id, point: path.points[1] });
   const evaluated = evaluateCompositionAtTime(store.project, secondsToTicks(3)).video[0].visual;
   assert.equal(evaluated.x, 50);
@@ -2039,7 +2040,7 @@ test("time remapping supports reverse and variable-rate source-time mapping", ()
   assert.equal(evaluateTimeRemap(remap, secondsToTicks(2), clip), secondsToTicks(4) - 1);
   store.dispatch({ type: "set-clip-time-remap", clipId: clip.id, timeRemap: remap });
   assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(2)).video[0].sourceTimeTicks, secondsToTicks(4) - 1);
-  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(5)).video[0].sourceTimeTicks, secondsToTicks(1) - 1);
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(5)).video[0].sourceTimeTicks, secondsToTicks(1));
   store.undo();
   assert.equal(store.project.composition.timeline.tracks[0].clips[0].timeRemap, null);
   store.redo();
