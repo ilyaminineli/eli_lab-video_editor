@@ -68,7 +68,21 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(c.width/2,c.height*200/720,1,1).data;return p[0]>150&&p[1]<150;});
     await aligned(page);
 
+    await page.evaluate(()=>{
+      window.__viewerPointerTrace=[];
+      const root=document.getElementById("root");
+      root.addEventListener("pointerdown",(event)=>window.__viewerPointerTrace.push(["down",event.target?.className,event.pointerId,event.button]),true);
+      window.addEventListener("pointermove",(event)=>window.__viewerPointerTrace.push(["move",event.target?.className,event.pointerId,event.clientX,event.clientY]),true);
+      window.addEventListener("pointerup",(event)=>window.__viewerPointerTrace.push(["up",event.target?.className,event.pointerId]),true);
+    });
     await drag(page,".transform-bounds",48,24);
+    const dragState=await page.evaluate(()=>({
+      x:document.querySelector('[data-visual-field="x"]')?.value,
+      status:document.querySelector("#status-message")?.textContent,
+      bounds:document.querySelector(".transform-bounds")?.getBoundingClientRect().toJSON(),
+      trace:window.__viewerPointerTrace,
+    }));
+    console.log("VIEWER DRAG DIAGNOSTIC",JSON.stringify(dragState));
     await page.waitForFunction(()=>Number(document.querySelector('[data-visual-field="x"]')?.value)>30);
     const x=page.locator('[data-visual-field="x"]');
     const moved=Number(await x.inputValue());assert.ok(moved>30&&moved<70);
