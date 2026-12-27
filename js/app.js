@@ -3790,6 +3790,56 @@
         );
         render();
       }
+    } else if (target.dataset.motionPathField && target.dataset.pathId && target.dataset.pointId) {
+      const path = (project.composition.motionPaths || []).find(item => item.id === target.dataset.pathId);
+      const point = path && path.points.find(item => item.id === target.dataset.pointId);
+      const clip = path && allClips().find(item => item.id === path.ownerId);
+      if (!path || !point || !clip) return;
+      const next = { ...point, controlIn: { x: point.controlIn?.x || 0, y: point.controlIn?.y || 0 }, controlOut: { x: point.controlOut?.x || 0, y: point.controlOut?.y || 0 } };
+      const field = target.dataset.motionPathField;
+      const value = Number(target.value);
+      if (field !== "interpolation" && !Number.isFinite(value)) return;
+      if (field === "time") {
+        const ticks = secondsToTicks(Math.max(0, value));
+        next.time = path.timeDomain === "clip" ? Math.min(clip.durationTicks, ticks) : Math.max(clip.startTicks, Math.min(clip.startTicks + clip.durationTicks, ticks));
+      } else if (field.startsWith("controlIn.") || field.startsWith("controlOut.")) {
+        const [handle, axis] = field.split(".");
+        next[handle][axis] = value;
+      } else next[field] = field === "interpolation" ? target.value : value;
+      try { store.dispatch({ type: "set-motion-path-point", pathId: path.id, point: next }); activeMotionPathId = path.id; activeMotionPathPointId = point.id; setMessage("MOTION PATH ANCHOR UPDATED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "MOTION PATH UPDATE FAILED"); render(); }
+    } else if (target.dataset.timeRemapField && target.dataset.clipId && target.dataset.pointId) {
+      const clip = allClips().find(item => item.id === target.dataset.clipId);
+      if (!clip || !clip.timeRemap) return;
+      const entered = Number(target.value);
+      if (target.dataset.timeRemapField !== "interpolation" && (!Number.isFinite(entered) || entered < 0)) return;
+      const points = clip.timeRemap.points.map(point => {
+        if (point.id !== target.dataset.pointId) return point;
+        const next = { ...point };
+        const field = target.dataset.timeRemapField;
+        if (field === "localTicks") next.localTicks = secondsToTicks(entered);
+        else if (field === "sourceTicks") next.sourceTicks = secondsToTicks(entered);
+        else next.interpolation = target.value;
+        return next;
+      });
+      try { store.dispatch({ type: "set-clip-time-remap", clipId: clip.id, timeRemap: { points } }); setMessage("TIME REMAP POINT UPDATED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "TIME REMAP UPDATE FAILED"); render(); }
+    } else if (target.dataset.automationField && target.dataset.laneId && target.dataset.pointId) {
+      const lane = (project.composition.automationLanes || []).find(item => item.id === target.dataset.laneId);
+      const point = lane && lane.points.find(item => item.id === target.dataset.pointId);
+      const clip = lane && allClips().find(item => item.id === lane.ownerId);
+      if (!lane || !point || !clip) return;
+      const patch = { ...point };
+      if (target.dataset.automationField === "time") {
+        const entered = Number(target.value);
+        if (!Number.isFinite(entered) || entered < 0) return;
+        const ticks = secondsToTicks(entered);
+        patch.time = lane.timeDomain === "clip" ? Math.min(clip.durationTicks, ticks) : Math.max(clip.startTicks, Math.min(clip.startTicks + clip.durationTicks, ticks));
+      } else if (target.dataset.automationField === "value") {
+        patch.value = Number(target.value);
+      } else patch.interpolation = target.value;
+      try { store.dispatch({ type: "set-automation-point", laneId: lane.id, point: patch }); activeAutomationLaneId = lane.id; activeAutomationPointId = point.id; setMessage("AUTOMATION KEYFRAME UPDATED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "KEYFRAME UPDATE FAILED"); render(); }
     } else if (target.dataset.visualField && activeClipId) {
       const field = target.dataset.visualField;
       const multiplier = Number(target.dataset.displayMultiplier || 1);
