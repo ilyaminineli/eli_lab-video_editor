@@ -1,6 +1,6 @@
 # Automation Model — ELI LAB Video Editor
 
-Status: **Design contract for M3; not yet implemented in the project runtime**
+Status: **M3 foundation implemented in the project runtime; see the implementation notes below.**
 
 This document prepares the editor for automatic effects and animation without adding non-functional FX controls or baking generated output. It borrows patterns from the deterministic FX automation and variation workflows in [eli_lab-reawarp](https://github.com/ilyaminineli/eli_lab-reawarp), but defines a browser-native, visual-editor model. No Reawarp Python, plugin or audio runtime is imported.
 
@@ -126,3 +126,14 @@ A recipe may consume those markers only when the user explicitly selects an anal
 - Undo/redo restores the whole generation/edit transaction.
 - Source assets remain unchanged.
 - Manual editing remains complete when generators and analysis are disabled.
+
+
+## Implemented M3 foundation
+
+The core exposes registry version 1 and automation lane schema version 1. Initial targets are clip visual position X/Y, scale X/Y, rotation and opacity. Each target declares clip ownership, numeric type, units, range, target version, supported time domains and interpolation modes. Targets resolve through the registry; arbitrary object-path writes are not accepted.
+
+Composition data stores `automationLanes`. Each lane binds one registered target to one clip and declares either `project` (absolute project ticks) or `clip` (elapsed ticks from the clip's timeline start, independent of source in/out and playback-rate mapping). Points have stable IDs, non-negative integer tick positions, finite in-range values and outgoing `hold` or `linear` interpolation.
+
+Core commands create/remove lanes and upsert/remove points, recording provenance and using the existing immutable ProjectStore undo/redo history. Composition evaluation resolves active clip lanes and applies values to the same evaluated visual parameter object used by the compositor. Realisation cloning remaps lane, owner and point identities; project JSON round-trips retain lane data. Empty lanes are permitted during authoring and have no evaluation effect.
+
+This slice is a foundation, not a finished animation workspace: graph-node, track, composition, audio, text and effect targets, easing curves, motion paths and user-facing lane/keyframe editing UI remain future work. Do not expose controls for targets without an evaluator/preview path.
