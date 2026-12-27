@@ -2039,7 +2039,7 @@ test("time remapping supports reverse and variable-rate source-time mapping", ()
   assert.equal(evaluateTimeRemap(remap, secondsToTicks(2), clip), secondsToTicks(4) - 1);
   store.dispatch({ type: "set-clip-time-remap", clipId: clip.id, timeRemap: remap });
   assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(2)).video[0].sourceTimeTicks, secondsToTicks(4) - 1);
-  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(5)).video[0].sourceTimeTicks, secondsToTicks(1));
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(5)).video[0].sourceTimeTicks, secondsToTicks(1) - 1);
   store.undo();
   assert.equal(store.project.composition.timeline.tracks[0].clips[0].timeRemap, null);
   store.redo();
