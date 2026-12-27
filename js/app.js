@@ -2815,7 +2815,7 @@
           timelineViewport.scrollTop += 6;
       }
       if (interaction.kind === "trim-end") {
-        const deltaTicks = secondsToTicks(dx / timelineZoom);
+        const deltaTicks = Math.round((dx / timelineZoom) * Core.TICKS_PER_SECOND);
         let duration = Math.max(
           frameDurationTicks(project.settings.frameRate),
           timelineFrameSnap(interaction.durationTicks + deltaTicks),
