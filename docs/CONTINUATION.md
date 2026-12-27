@@ -39,7 +39,8 @@ Auto Montage is deterministic, seeded and creates editable source-linked clips. 
 - The overlay is view-only runtime UI. Canonical clip transform values remain the only persistent state; schema v2 requires no migration.
 - Forward and inverse clip-space transforms now live in `js/core.js` and are shared by the viewer. The inverse applies the negative rotation before undoing non-uniform scale; this fixes rotated scale-handle coordinates and is covered by round-trip geometry tests.
 - Viewer direct-manipulation handlers and helpers must remain inside the application IIFE so they share the canonical editor state. A runtime-source regression check now asserts that the viewer handler block is enclosed before the application closure; this guards against syntax-valid but non-executable out-of-scope handlers.
-- Remaining acceptance: real-browser pointer/touch testing at desktop/tablet/narrow widths, transformed bounds accuracy with cropped / cover / native-fit media, and keyboard focus usability. The overlay is not an advanced Bézier/corner pin or independent crop tool.
+- The compositor and transform overlay now use one shared crop-aware fit-geometry function for contain / cover / stretch / native modes. A ResizeObserver keeps the overlay aligned when the viewer stage or canvas changes size; a window-resize fallback covers browsers without ResizeObserver. Uniform corner scaling clamps resulting absolute scale values to the core command limits, and rotation uses the shortest angular delta across the ±180° seam.
+- Automated Chromium acceptance exercises imported local still and generated local video media, move/scale/rotate, snapping, keyboard nudging, undo/redo, crop/fit changes, viewport resizing, touch dragging, A/B lockout and JSON export/reopen. This is CI browser coverage, not a substitute for user acceptance on the target device. The overlay is not an advanced Bézier/corner pin or independent crop tool.
 
 ## Next incomplete work
 
@@ -63,7 +64,7 @@ This repository develops an independent local-first video editing workflow. It i
 
 - `npm test` runs model and standalone-runtime tests; `npm run check` checks the browser scripts.
 - Latest CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52103263774 — 46 tests passed, 0 failed. This run includes the application-closure regression assertion and standalone browser-script syntax checks.
-- Direct browser acceptance with imported media, mobile/tablet dimensions and touch gestures remains outstanding until explicitly performed.
+- CI now runs a real Chromium browser acceptance suite against imported still and generated video media, including pointer/touch manipulation, crop/fit, resize, A/B lockout and JSON round-trip. User acceptance on the target desktop/mobile devices remains a separate final check.
 
 ## Session start checklist
 

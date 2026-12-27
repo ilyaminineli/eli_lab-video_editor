@@ -6,6 +6,7 @@ const {
   createId,
   parseProjectDocument,
   normalizeProjectForReopen,
+  calculateClipDrawSize,
   ProjectStore,
   createClip,
   validateGraph,
@@ -1859,4 +1860,26 @@ test("clip transform geometry rejects invalid points and singular scale", () => 
     () => inverseTransformVisualPoint({ scaleX: 0 }, { x: 0, y: 0 }),
     /non-zero/,
   );
+});
+
+test("viewer and compositor share crop-aware fit geometry for every fit mode", () => {
+  const visual = { cropLeft: 0.1, cropRight: 0.2, cropTop: 0.05, cropBottom: 0.15 };
+  const expected = {
+    contain: [1680, 1080], cover: [1920, 1920 * 576 / 896],
+    stretch: [1920, 1080], native: [896, 576],
+  };
+  for (const [fitMode, [drawWidth, drawHeight]] of Object.entries(expected)) {
+    const geometry = calculateClipDrawSize(1920, 1080, 1280, 720, { ...visual, fitMode });
+    assert.equal(geometry.croppedWidth, 896);
+    assert.equal(geometry.croppedHeight, 576);
+    assert.ok(Math.abs(geometry.drawWidth - drawWidth) < 1e-8, fitMode + " width");
+    assert.ok(Math.abs(geometry.drawHeight - drawHeight) < 1e-8, fitMode + " height");
+  }
+});
+
+test("viewer fit geometry rejects invalid dimensions and fully cropped media", () => {
+  assert.throws(() => calculateClipDrawSize(1920, 1080, 0, 720, {}), /positive finite number/);
+  assert.throws(() => calculateClipDrawSize(1920, 1080, 1280, 720, {
+    cropLeft: 0.6, cropRight: 0.4,
+  }), /visible source dimensions/);
 });

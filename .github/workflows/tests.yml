@@ -17,3 +17,9 @@ jobs:
         run: npm run check
       - name: Run project model tests
         run: npm test
+      - name: Install browser test runtime
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run viewer browser acceptance
+        run: npm run test:browser

@@ -1902,6 +1902,25 @@
     return value;
   }
 
+  function calculateClipDrawSize(canvasWidth, canvasHeight, sourceWidth, sourceHeight, visual) {
+    for (const [label, value] of Object.entries({ canvasWidth, canvasHeight, sourceWidth, sourceHeight })) {
+      if (!Number.isFinite(value) || value <= 0) throw new RangeError(label + " must be a positive finite number.");
+    }
+    const value = normalizeClipVisual(visual);
+    const croppedWidth = sourceWidth * (1 - value.cropLeft - value.cropRight);
+    const croppedHeight = sourceHeight * (1 - value.cropTop - value.cropBottom);
+    if (croppedWidth <= 0 || croppedHeight <= 0) throw new RangeError("Crop bounds must leave visible source dimensions.");
+    let drawWidth = canvasWidth, drawHeight = canvasHeight;
+    if (value.fitMode === "native") { drawWidth = croppedWidth; drawHeight = croppedHeight; }
+    else if (value.fitMode !== "stretch") {
+      const fitScale = value.fitMode === "cover"
+        ? Math.max(canvasWidth / croppedWidth, canvasHeight / croppedHeight)
+        : Math.min(canvasWidth / croppedWidth, canvasHeight / croppedHeight);
+      drawWidth = croppedWidth * fitScale; drawHeight = croppedHeight * fitScale;
+    }
+    return { croppedWidth, croppedHeight, drawWidth, drawHeight };
+  }
+
   function transformVisualPoint(visual, point) {
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y))
       throw new TypeError("Transform point coordinates must be finite numbers.");
@@ -2238,6 +2257,7 @@
     CLIP_BLEND_MODES,
     CLIP_FIT_MODES,
     normalizeClipVisual,
+    calculateClipDrawSize,
     transformVisualPoint,
     inverseTransformVisualPoint,
   };

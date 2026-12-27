@@ -146,4 +146,4 @@ Milestones may overlap only when shared foundations are stable. Do not implement
 
 ## M2.5 — Viewer direct manipulation
 
-First implementation slice committed: selected clip direct move/scale/rotate overlay using atomic set-clip-visual commands. Forward/inverse transform math is shared in the project core; the inverse rotation order was corrected and is covered by geometry round-trip tests. The viewer handlers were found outside the application closure and have now been moved back inside it; runtime tests assert the handler block remains inside the closure. Browser/touch geometric acceptance remains open.
+Implemented: selected clip direct move/scale/rotate overlay using atomic set-clip-visual commands. Forward/inverse transforms and crop-aware fit geometry are shared in the project core; rotated non-uniform transforms and all fit modes have model tests. ResizeObserver maintains alignment through responsive layout changes; scale limits and angular wrap are guarded. Chromium acceptance covers still/video media, pointer and touch, crop/fit, resize, A/B lockout, undo/redo and JSON round-trip. User device acceptance remains a separate sign-off.

@@ -28,6 +28,10 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("function transformClientToCanvas"));
   assert.ok(core.includes("function transformVisualPoint"));
   assert.ok(core.includes("function inverseTransformVisualPoint"));
+  assert.ok(core.includes("function calculateClipDrawSize"));
+  assert.ok(app.includes("calculateClipDrawSize(width, height, sourceWidth, sourceHeight, visual)"));
+  assert.ok(app.includes("new ResizeObserver(() => syncViewerTransformOverlay())"));
+  assert.ok(app.includes("minimumRatio = Math.max(0.001 / start.scaleX, 0.001 / start.scaleY)"));
   assert.ok(app.includes("inverseTransformVisualPoint(start, point)"));
   assert.ok(app.includes("transformVisualPoint(geometry.visual, { x: 0, y: 0 })"));
   assert.ok(app.includes("function finishViewerTransform"));

@@ -25,6 +25,7 @@
     normalizeProjectForReopen,
     parseProjectDocument,
     normalizeClipVisual,
+    calculateClipDrawSize,
     transformVisualPoint,
     inverseTransformVisualPoint,
     DEFAULT_CLIP_VISUAL,
@@ -79,6 +80,10 @@
   let timelinePointer = null;
   let timelineSuppressClickUntil = 0;
   let viewerTransformPointer = null;
+  const viewerResizeObserver = typeof ResizeObserver === "function"
+    ? new ResizeObserver(() => syncViewerTransformOverlay())
+    : null;
+  window.addEventListener("resize", () => requestAnimationFrame(syncViewerTransformOverlay));
 
   const importInput = document.createElement("input");
   importInput.type = "file";
@@ -1652,6 +1657,15 @@
       project.schemaVersion +
       ".0</span></footer>";
     root.insertBefore(shell, importInput);
+    if (viewerResizeObserver) {
+      viewerResizeObserver.disconnect();
+      const stage = root.querySelector(".viewer .stage");
+      if (stage) {
+        viewerResizeObserver.observe(stage);
+        const canvas = stage.querySelector("canvas.composition-canvas");
+        if (canvas) viewerResizeObserver.observe(canvas);
+      }
+    }
     syncViewer(view, Boolean(resumePlayback));
     requestAnimationFrame(() => {
       const timeline = root.querySelector(".timeline");
@@ -1790,28 +1804,8 @@
       const visual = layer.visual || normalizeClipVisual(layer.clip.visual);
       const sourceX = sourceWidth * visual.cropLeft;
       const sourceY = sourceHeight * visual.cropTop;
-      const croppedWidth =
-        sourceWidth * (1 - visual.cropLeft - visual.cropRight);
-      const croppedHeight =
-        sourceHeight * (1 - visual.cropTop - visual.cropBottom);
-      if (croppedWidth <= 0 || croppedHeight <= 0) continue;
-
-      let drawWidth;
-      let drawHeight;
-      if (visual.fitMode === "stretch") {
-        drawWidth = width;
-        drawHeight = height;
-      } else if (visual.fitMode === "native") {
-        drawWidth = croppedWidth;
-        drawHeight = croppedHeight;
-      } else {
-        const fitScale =
-          visual.fitMode === "cover"
-            ? Math.max(width / croppedWidth, height / croppedHeight)
-            : Math.min(width / croppedWidth, height / croppedHeight);
-        drawWidth = croppedWidth * fitScale;
-        drawHeight = croppedHeight * fitScale;
-      }
+      const geometry = calculateClipDrawSize(width, height, sourceWidth, sourceHeight, visual);
+      const { croppedWidth, croppedHeight, drawWidth, drawHeight } = geometry;
 
       context.save();
       context.globalAlpha = visual.opacity;
@@ -3809,20 +3803,9 @@
     const height = project.settings.canvas.height;
     const sourceWidth = Number(layer.asset.metadata.width) || width;
     const sourceHeight = Number(layer.asset.metadata.height) || height;
-    const croppedWidth = sourceWidth * (1 - visual.cropLeft - visual.cropRight);
-    const croppedHeight = sourceHeight * (1 - visual.cropTop - visual.cropBottom);
-    let drawWidth = width;
-    let drawHeight = height;
-    if (visual.fitMode === "native") {
-      drawWidth = croppedWidth;
-      drawHeight = croppedHeight;
-    } else if (visual.fitMode !== "stretch") {
-      const fit = visual.fitMode === "cover"
-        ? Math.max(width / croppedWidth, height / croppedHeight)
-        : Math.min(width / croppedWidth, height / croppedHeight);
-      drawWidth = croppedWidth * fit;
-      drawHeight = croppedHeight * fit;
-    }
+    const { drawWidth, drawHeight } = calculateClipDrawSize(
+      width, height, sourceWidth, sourceHeight, visual,
+    );
     return {
       visual,
       corners: [
@@ -3979,14 +3962,18 @@
       if (interaction.axis === "x") patch.scaleX = Math.max(0.001, Math.min(100, start.scaleX * ratioX));
       else if (interaction.axis === "y") patch.scaleY = Math.max(0.001, Math.min(100, start.scaleY * ratioY));
       else {
-        const ratio = Math.max(0.001, Math.min(100, Math.max(ratioX, ratioY)));
+        const minimumRatio = Math.max(0.001 / start.scaleX, 0.001 / start.scaleY);
+        const maximumRatio = Math.min(100 / start.scaleX, 100 / start.scaleY);
+        const ratio = Math.max(minimumRatio, Math.min(maximumRatio, Math.max(ratioX, ratioY)));
         patch.scaleX = start.scaleX * ratio;
         patch.scaleY = start.scaleY * ratio;
       }
     } else if (interaction.kind === "rotate") {
       const center = transformVisualPoint(start, { x: 0, y: 0 });
       const angle = Math.atan2(point.y - center.y, point.x - center.x) * 180 / Math.PI;
-      const delta = angle - interaction.startAngle;
+      let delta = angle - interaction.startAngle;
+      if (delta > 180) delta -= 360;
+      else if (delta < -180) delta += 360;
       patch.rotation = event.shiftKey
         ? Math.round((start.rotation + delta) / 15) * 15
         : start.rotation + delta;
