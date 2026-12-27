@@ -76,6 +76,7 @@
   let autoColorSettings = { style: "warm-memory", seed: 42 };
   let timelinePointer = null;
   let timelineSuppressClickUntil = 0;
+  let viewerTransformPointer = null;
 
   const importInput = document.createElement("input");
   importInput.type = "file";
@@ -372,13 +373,29 @@
     evaluation,
     canvasId,
     hasVisualTimeline,
+    editableClip,
   ) {
+    const canDirectManipulate = Boolean(
+      editableClip &&
+      clip &&
+      evaluation &&
+      evaluation.video &&
+      evaluation.video.some((layer) => layer.clip.id === editableClip.id) &&
+      activeClipId === editableClip.id &&
+      !compareEnabled &&
+      compactPanel === "viewer"
+    );
     if (
       evaluation &&
       evaluation.video &&
       (evaluation.video.length || hasVisualTimeline)
     ) {
       return (
+        '<div class="viewer-canvas-wrap' +
+        (canDirectManipulate ? " is-editable" : "") +
+        '" data-viewer-clip="' +
+        (canDirectManipulate ? esc(editableClip.id) : "") +
+        '">' +
         '<canvas id="' +
         canvasId +
         '" class="composition-canvas" width="' +
@@ -387,7 +404,26 @@
         project.settings.canvas.height +
         '" aria-label="Composited visual output from ' +
         evaluation.video.length +
-        ' active video layers"></canvas>'
+        ' active video layers"></canvas>' +
+        (canDirectManipulate
+          ? '<div class="viewer-transform-overlay" data-transform-clip="' +
+            esc(editableClip.id) +
+            '" role="group" aria-label="Direct clip transform controls">' +
+            '<div class="transform-guide transform-guide-horizontal"></div>' +
+            '<div class="transform-guide transform-guide-vertical"></div>' +
+            '<div class="transform-guide transform-guide-safe"></div>' +
+            '<div class="transform-bounds" data-transform-handle="move" tabindex="0" role="button" aria-label="Move selected clip">' +
+            '<span class="transform-handle transform-handle-nw" data-transform-handle="scale" data-transform-axis="both" tabindex="0" role="button" aria-label="Scale selected clip"></span>' +
+            '<span class="transform-handle transform-handle-ne" data-transform-handle="scale" data-transform-axis="both" tabindex="0" role="button" aria-label="Scale selected clip"></span>' +
+            '<span class="transform-handle transform-handle-sw" data-transform-handle="scale" data-transform-axis="both" tabindex="0" role="button" aria-label="Scale selected clip"></span>' +
+            '<span class="transform-handle transform-handle-se" data-transform-handle="scale" data-transform-axis="both" tabindex="0" role="button" aria-label="Scale selected clip"></span>' +
+            '<span class="transform-rotate-stem"></span>' +
+            '<span class="transform-handle transform-handle-rotate" data-transform-handle="rotate" tabindex="0" role="button" aria-label="Rotate selected clip"></span>' +
+            '</div>' +
+            '<output class="transform-readout" data-transform-readout aria-live="polite"></output>' +
+            '</div>'
+          : "") +
+        "</div>"
       );
     }
     const runtime = asset ? files.get(asset.id) : null;
@@ -507,6 +543,7 @@
           view.compareEvaluation,
           "editor-compare-compositor",
           view.compareHasVisualTimeline,
+          null,
         ) +
         "</div></section></div>";
       metadata =
@@ -528,6 +565,7 @@
           view.evaluation,
           "editor-compositor",
           view.hasVisualTimeline,
+          view.compositionClip,
         ) +
         "</div>";
       metadata =
@@ -3737,3 +3775,281 @@
   void refreshSaved().then(render);
   render();
 })();
+
+  function selectedTransformLayer() {
+    if (!activeClipId || compareEnabled || compactPanel !== "viewer") return null;
+    const clip = allClips().find((item) => item.id === activeClipId);
+    if (!clip) return null;
+    const evaluated = evaluateCompositionAtTime(project, playheadTicks);
+    const layer = evaluated.video.find((item) => item.clip.id === clip.id);
+    if (!layer || !files.has(layer.asset.id)) return null;
+    return layer;
+  }
+
+  function transformScaleForElement(element) {
+    const rect = element.getBoundingClientRect();
+    const width = project.settings.canvas.width;
+    const height = project.settings.canvas.height;
+    return { x: rect.width / width, y: rect.height / height };
+  }
+
+  function transformClientToCanvas(event, element) {
+    const rect = element.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / Math.max(1, rect.width)) * project.settings.canvas.width - project.settings.canvas.width / 2,
+      y: ((event.clientY - rect.top) / Math.max(1, rect.height)) * project.settings.canvas.height - project.settings.canvas.height / 2,
+    };
+  }
+
+  function transformWorldPoint(visual, point) {
+    const radians = (visual.rotation * Math.PI) / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    return {
+      x: visual.x + point.x * visual.scaleX * cos - point.y * visual.scaleY * sin,
+      y: visual.y + point.x * visual.scaleX * sin + point.y * visual.scaleY * cos,
+    };
+  }
+
+  function transformLocalPoint(visual, point) {
+    const radians = (-visual.rotation * Math.PI) / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const x = point.x - visual.x;
+    const y = point.y - visual.y;
+    return {
+      x: (x * cos - y * sin) / visual.scaleX,
+      y: (x * sin + y * cos) / visual.scaleY,
+    };
+  }
+
+  function transformPreviewGeometry(layer) {
+    const visual = normalizeClipVisual(layer.visual);
+    const width = project.settings.canvas.width;
+    const height = project.settings.canvas.height;
+    const sourceWidth = Number(layer.asset.metadata.width) || width;
+    const sourceHeight = Number(layer.asset.metadata.height) || height;
+    const croppedWidth = sourceWidth * (1 - visual.cropLeft - visual.cropRight);
+    const croppedHeight = sourceHeight * (1 - visual.cropTop - visual.cropBottom);
+    let drawWidth = width;
+    let drawHeight = height;
+    if (visual.fitMode === "native") {
+      drawWidth = croppedWidth;
+      drawHeight = croppedHeight;
+    } else if (visual.fitMode !== "stretch") {
+      const fit = visual.fitMode === "cover"
+        ? Math.max(width / croppedWidth, height / croppedHeight)
+        : Math.min(width / croppedWidth, height / croppedHeight);
+      drawWidth = croppedWidth * fit;
+      drawHeight = croppedHeight * fit;
+    }
+    return {
+      visual,
+      corners: [
+        { x: -drawWidth / 2, y: -drawHeight / 2 },
+        { x: drawWidth / 2, y: -drawHeight / 2 },
+        { x: drawWidth / 2, y: drawHeight / 2 },
+        { x: -drawWidth / 2, y: drawHeight / 2 },
+      ].map((point) => transformWorldPoint(visual, point)),
+      drawWidth,
+      drawHeight,
+    };
+  }
+
+  function syncViewerTransformOverlay() {
+    const overlay = root.querySelector(".viewer-transform-overlay");
+    if (!overlay) return;
+    const layer = selectedTransformLayer();
+    if (!layer) {
+      overlay.hidden = true;
+      return;
+    }
+    const geometry = transformPreviewGeometry(layer);
+    const stage = overlay.parentElement;
+    const canvas = stage && stage.querySelector("canvas.composition-canvas");
+    if (!canvas) {
+      overlay.hidden = true;
+      return;
+    }
+    overlay.hidden = false;
+    const scale = transformScaleForElement(canvas);
+    const points = geometry.corners.map((point) => ({
+      x: (project.settings.canvas.width / 2 + point.x) * scale.x,
+      y: (project.settings.canvas.height / 2 + point.y) * scale.y,
+    }));
+    const xs = points.map((point) => point.x);
+    const ys = points.map((point) => point.y);
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    const width = Math.max(...xs) - left;
+    const height = Math.max(...ys) - top;
+    const center = transformWorldPoint(geometry.visual, { x: 0, y: 0 });
+    const centerX = (project.settings.canvas.width / 2 + center.x) * scale.x;
+    const centerY = (project.settings.canvas.height / 2 + center.y) * scale.y;
+    overlay.style.setProperty("--transform-left", left + "px");
+    overlay.style.setProperty("--transform-top", top + "px");
+    overlay.style.setProperty("--transform-width", width + "px");
+    overlay.style.setProperty("--transform-height", height + "px");
+    overlay.style.setProperty("--transform-center-x", centerX + "px");
+    overlay.style.setProperty("--transform-center-y", centerY + "px");
+    overlay.style.setProperty("--transform-rotation", geometry.visual.rotation + "deg");
+    overlay.dataset.clipId = layer.clip.id;
+  }
+
+  function setTransformReadout(visual) {
+    const readout = root.querySelector("[data-transform-readout]");
+    if (readout) {
+      readout.textContent =
+        "X " + Math.round(visual.x) + "  Y " + Math.round(visual.y) +
+        "  SCALE " + (visual.scaleX * 100).toFixed(1) + "% / " +
+        (visual.scaleY * 100).toFixed(1) + "%  ROT " +
+        Number(visual.rotation.toFixed(1)) + "°";
+    }
+  }
+
+  function commitViewerTransform(interaction, patch) {
+    if (!interaction || !Object.keys(patch).length) return;
+    try {
+      store.dispatch({
+        type: "set-clip-visual",
+        clipId: interaction.clipId,
+        patch,
+      });
+      activeClipId = interaction.clipId;
+      setMessage("VIEWER TRANSFORM COMMITTED · " + interaction.kind.toUpperCase());
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "VIEWER TRANSFORM FAILED");
+    }
+  }
+
+  function setTransformPreview(visual) {
+    const layer = selectedTransformLayer();
+    if (!layer) return;
+    const previewLayer = {
+      ...layer,
+      visual: { ...visual },
+      clip: { ...layer.clip, visual: { ...visual } },
+    };
+    const canvas = root.querySelector("#editor-compositor");
+    if (canvas) {
+      const evaluated = derive().evaluation;
+      const layers = evaluated.video.map((item) =>
+        item.clip.id === layer.clip.id ? { ...item, visual: { ...visual } } : item
+      );
+      drawCompositionCanvas("editor-compositor", layers, false, new Set());
+    }
+    syncViewerTransformOverlay();
+    setTransformReadout(visual);
+  }
+
+  root.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest("[data-transform-handle]");
+    if (!handle || event.button !== 0 || event.isPrimary === false) return;
+    const overlay = handle.closest(".viewer-transform-overlay");
+    const canvas = overlay && overlay.parentElement.querySelector("canvas.composition-canvas");
+    const layer = selectedTransformLayer();
+    if (!overlay || !canvas || !layer || layer.clip.id !== overlay.dataset.clipId) return;
+    const point = transformClientToCanvas(event, canvas);
+    const visual = normalizeClipVisual(layer.visual);
+    const kind = handle.dataset.transformHandle;
+    const local = transformLocalPoint(visual, point);
+    const radius = Math.max(1, Math.hypot(local.x, local.y));
+    const center = transformWorldPoint(visual, { x: 0, y: 0 });
+    viewerTransformPointer = {
+      kind,
+      clipId: layer.clip.id,
+      pointerId: event.pointerId,
+      startPoint: point,
+      startVisual: visual,
+      nextVisual: visual,
+      startAngle: Math.atan2(point.y - center.y, point.x - center.x) * 180 / Math.PI,
+      startRadius: radius,
+      startLocal: local,
+      axis: handle.dataset.transformAxis || "both",
+      moved: false,
+      overlay,
+    };
+    handle.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  window.addEventListener("pointermove", (event) => {
+    const interaction = viewerTransformPointer;
+    if (!interaction || event.pointerId !== interaction.pointerId) return;
+    const overlay = root.querySelector(".viewer-transform-overlay");
+    const canvas = overlay && overlay.parentElement.querySelector("canvas.composition-canvas");
+    if (!canvas) return;
+    const point = transformClientToCanvas(event, canvas);
+    if (Math.hypot(point.x - interaction.startPoint.x, point.y - interaction.startPoint.y) > 1.5)
+      interaction.moved = true;
+    if (!interaction.moved) return;
+    if (event.cancelable) event.preventDefault();
+    const start = interaction.startVisual;
+    const patch = {};
+    if (interaction.kind === "move") {
+      patch.x = start.x + point.x - interaction.startPoint.x;
+      patch.y = start.y + point.y - interaction.startPoint.y;
+    } else if (interaction.kind === "scale") {
+      const local = transformLocalPoint(start, point);
+      const ratioX = Math.abs(local.x) / Math.max(1, Math.abs(interaction.startLocal.x));
+      const ratioY = Math.abs(local.y) / Math.max(1, Math.abs(interaction.startLocal.y));
+      if (interaction.axis === "x") patch.scaleX = Math.max(0.001, Math.min(100, start.scaleX * ratioX));
+      else if (interaction.axis === "y") patch.scaleY = Math.max(0.001, Math.min(100, start.scaleY * ratioY));
+      else {
+        const ratio = Math.max(0.001, Math.min(100, Math.max(ratioX, ratioY)));
+        patch.scaleX = start.scaleX * ratio;
+        patch.scaleY = start.scaleY * ratio;
+      }
+    } else if (interaction.kind === "rotate") {
+      const center = transformWorldPoint(start, { x: 0, y: 0 });
+      const angle = Math.atan2(point.y - center.y, point.x - center.x) * 180 / Math.PI;
+      const delta = angle - interaction.startAngle;
+      patch.rotation = event.shiftKey
+        ? Math.round((start.rotation + delta) / 15) * 15
+        : start.rotation + delta;
+    }
+    interaction.nextVisual = { ...start, ...patch };
+    setTransformPreview(interaction.nextVisual);
+  });
+
+  function finishViewerTransform(event, cancelled) {
+    const interaction = viewerTransformPointer;
+    if (!interaction || (event && event.pointerId !== interaction.pointerId)) return;
+    viewerTransformPointer = null;
+    if (cancelled || !interaction.moved) {
+      const evaluated = derive();
+      drawCompositions(evaluated, isPlaying);
+      syncViewerTransformOverlay();
+      return;
+    }
+    const start = interaction.startVisual;
+    const next = interaction.nextVisual;
+    const patch = {};
+    for (const key of ["x", "y", "scaleX", "scaleY", "rotation"]) {
+      if (Math.abs(next[key] - start[key]) > 0.00001) patch[key] = Number(next[key].toFixed(5));
+    }
+    commitViewerTransform(interaction, patch);
+    render(isPlaying);
+  }
+
+  window.addEventListener("pointerup", (event) => finishViewerTransform(event, false));
+  window.addEventListener("pointercancel", (event) => finishViewerTransform(event, true));
+
+  root.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return;
+    const bounds = target.closest(".transform-bounds");
+    if (!bounds) return;
+    const layer = selectedTransformLayer();
+    if (!layer) return;
+    event.preventDefault();
+    const amount = event.shiftKey ? 10 : 1;
+    const patch = {
+      x: layer.visual.x + (event.key === "ArrowRight" ? amount : event.key === "ArrowLeft" ? -amount : 0),
+      y: layer.visual.y + (event.key === "ArrowDown" ? amount : event.key === "ArrowUp" ? -amount : 0),
+    };
+    commitViewerTransform({ clipId: layer.clip.id, kind: "nudge" }, patch);
+  });
+
