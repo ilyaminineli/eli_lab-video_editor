@@ -144,3 +144,15 @@ test("automation foundation is integrated into the standalone core runtime", asy
   assert.ok(core.includes('case "set-automation-point"'));
   assert.ok(core.includes("evaluateClipAutomation(composition, active, playheadTicks"));
 });
+
+test("automation authoring controls are integrated into the existing clip Inspector", async () => {
+  const app = await readFile(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  assert.ok(app.includes("function renderAutomationControls(clip)"));
+  assert.ok(app.includes('data-action="automation-create"'));
+  assert.ok(app.includes('data-action="automation-keyframe"'));
+  assert.ok(app.includes('data-action="automation-remove"'));
+  assert.ok(app.includes('action === "automation-create"'));
+  assert.ok(app.includes('action === "automation-keyframe"'));
+  assert.ok(css.includes(".automation-lane"));
+});
