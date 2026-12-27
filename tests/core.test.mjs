@@ -20,6 +20,10 @@ const {
   evaluateCompositionAtTime,
   transformVisualPoint,
   inverseTransformVisualPoint,
+  AUTOMATION_TARGETS,
+  getAutomationTarget,
+  validateAutomationLane,
+  evaluateAutomationLane,
 } = globalThis.ELIEditorCore;
 
 function sampleAsset(id = "asset_test", kind = "video") {
@@ -1882,4 +1886,98 @@ test("viewer fit geometry rejects invalid dimensions and fully cropped media", (
   assert.throws(() => calculateClipDrawSize(1920, 1080, 1280, 720, {
     cropLeft: 0.6, cropRight: 0.4,
   }), /visible source dimensions/);
+});
+
+test("automation registry exposes typed visual targets with explicit domains and ranges", () => {
+  const opacity = getAutomationTarget("clip.visual.opacity");
+  assert.equal(opacity.ownerType, "clip");
+  assert.equal(opacity.valueType, "number");
+  assert.equal(opacity.unit, "normalized");
+  assert.deepEqual(opacity.timeDomains, ["project", "clip"]);
+  assert.equal(opacity.minimum, 0);
+  assert.equal(opacity.maximum, 1);
+  assert.equal(getAutomationTarget("clip.visual.not-a-target"), null);
+  assert.ok(Object.keys(AUTOMATION_TARGETS).length >= 6);
+});
+test("automation evaluation supports hold and linear interpolation with endpoint clamping", () => {
+  const lane = { points: [
+    { id: "p1", time: 0, value: 0, interpolation: "linear" },
+    { id: "p2", time: 100, value: 1, interpolation: "hold" },
+    { id: "p3", time: 200, value: 0.25, interpolation: "linear" }
+  ] };
+  assert.equal(evaluateAutomationLane(lane, 0), 0);
+  assert.equal(evaluateAutomationLane(lane, 50), 0.5);
+  assert.equal(evaluateAutomationLane(lane, 100), 1);
+  assert.equal(evaluateAutomationLane(lane, 150), 1);
+  assert.equal(evaluateAutomationLane(lane, 250), 0.25);
+  assert.equal(evaluateAutomationLane({ points: [] }, 10), null);
+  assert.throws(() => evaluateAutomationLane(lane, -1), /non-negative integer ticks/);
+});
+test("automation lanes validate ownership, target ranges, ordering and interpolation", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find(item => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  const lane = { id: "lane", schemaVersion: 1, ownerType: "clip", ownerId: clip.id, targetId: "clip.visual.opacity", targetVersion: 1, timeDomain: "clip", points: [
+    { id: "p1", time: 0, value: 0.2, interpolation: "linear" },
+    { id: "p2", time: secondsToTicks(2), value: 0.9, interpolation: "hold" }
+  ] };
+  assert.equal(validateAutomationLane(lane, store.project.composition).valid, true);
+  assert.equal(validateAutomationLane({ ...lane, targetId: "clip.visual.unknown" }, store.project.composition).valid, false);
+  assert.equal(validateAutomationLane({ ...lane, points: [{ id: "p1", time: 0, value: 1.2 }] }, store.project.composition).valid, false);
+  assert.equal(validateAutomationLane({ ...lane, points: [...lane.points].reverse() }, store.project.composition).valid, false);
+  assert.equal(validateAutomationLane({ ...lane, ownerId: "missing" }, store.project.composition).valid, false);
+});
+test("automation commands create editable lanes and points with provenance, undo and redo", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find(item => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "create-automation-lane", laneId: "lane_opacity", ownerId: clip.id, targetId: "clip.visual.opacity", timeDomain: "clip" });
+  store.dispatch({ type: "set-automation-point", laneId: "lane_opacity", point: { id: "p1", time: 0, value: 0.2 } });
+  store.dispatch({ type: "set-automation-point", laneId: "lane_opacity", point: { id: "p2", time: secondsToTicks(2), value: 1 } });
+  const lane = store.project.composition.automationLanes[0];
+  assert.equal(lane.points.length, 2);
+  assert.equal(store.project.provenance.at(-1).operationType, "set-automation-point");
+  store.undo();
+  assert.equal(store.project.composition.automationLanes[0].points.length, 1);
+  store.redo();
+  assert.equal(store.project.composition.automationLanes[0].points.length, 2);
+  assert.throws(() => store.dispatch({ type: "set-automation-point", laneId: lane.id, point: { id: "bad", time: secondsToTicks(3), value: 1.1 } }), /outside the registered target range/);
+});
+test("clip-time and project-time automation evaluate in their declared time domains", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find(item => item.kind === "video");
+  const start = secondsToTicks(3);
+  const clip = createClip("asset_test", source.id, start, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "create-automation-lane", laneId: "clip_lane", ownerId: clip.id, targetId: "clip.visual.opacity", timeDomain: "clip" });
+  store.dispatch({ type: "set-automation-point", laneId: "clip_lane", point: { id: "a", time: 0, value: 0 } });
+  store.dispatch({ type: "set-automation-point", laneId: "clip_lane", point: { id: "b", time: secondsToTicks(4), value: 1 } });
+  assert.equal(evaluateCompositionAtTime(store.project, start + secondsToTicks(2)).video[0].visual.opacity, 0.5);
+  store.dispatch({ type: "create-automation-lane", laneId: "project_lane", ownerId: clip.id, targetId: "clip.visual.x", timeDomain: "project" });
+  store.dispatch({ type: "set-automation-point", laneId: "project_lane", point: { id: "c", time: start, value: 10 } });
+  store.dispatch({ type: "set-automation-point", laneId: "project_lane", point: { id: "d", time: start + secondsToTicks(4), value: 50 } });
+  assert.equal(evaluateCompositionAtTime(store.project, start + secondsToTicks(2)).video[0].visual.x, 30);
+});
+test("automation lanes clone with realisation ownership and survive project JSON round-trip", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find(item => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "create-automation-lane", laneId: "source_lane", ownerId: clip.id, targetId: "clip.visual.rotation" });
+  store.dispatch({ type: "set-automation-point", laneId: "source_lane", point: { id: "source_point", time: 0, value: 20 } });
+  const originalLane = store.project.composition.automationLanes[0];
+  store.dispatch({ type: "create-realisation", name: "AUTOMATED ALT" });
+  const clonedLane = store.project.composition.automationLanes[0];
+  assert.notEqual(clonedLane.id, originalLane.id);
+  assert.notEqual(clonedLane.ownerId, originalLane.ownerId);
+  assert.notEqual(clonedLane.points[0].id, originalLane.points[0].id);
+  const reopened = parseProjectDocument(JSON.stringify(store.project));
+  assert.equal(reopened.composition.automationLanes[0].targetId, "clip.visual.rotation");
+  assert.equal(reopened.composition.automationLanes[0].points[0].value, 20);
 });
