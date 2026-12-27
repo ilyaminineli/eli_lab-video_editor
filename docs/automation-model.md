@@ -137,3 +137,13 @@ Composition data stores `automationLanes`. Each lane binds one registered target
 Core commands create/remove lanes and upsert/remove points, recording provenance and using the existing immutable ProjectStore undo/redo history. Composition evaluation resolves active clip lanes and applies values to the same evaluated visual parameter object used by the compositor. Realisation cloning remaps lane, owner and point identities; project JSON round-trips retain lane data. Empty lanes are permitted during authoring and have no evaluation effect.
 
 This slice is a foundation, not a finished animation workspace: graph-node, track, composition, audio, text and effect targets, easing curves, motion paths and user-facing lane/keyframe editing UI remain future work. Do not expose controls for targets without an evaluator/preview path.
+
+
+## Motion paths and time remapping
+
+M3 extends clip time with two separate, explicit systems:
+
+- A motion path belongs to a visual clip and uses either clip-local or project ticks. Ordered anchors carry canvas-space X/Y positions and optional incoming/outgoing control offsets. Linear segments interpolate directly; cubic segments evaluate a cubic Bézier. Motion-path evaluation runs after numeric X/Y automation and therefore owns final clip position while enabled.
+- A clip time-remap curve maps clip-local elapsed ticks to source-media ticks. Its points are strictly ordered in clip time but source values may increase or decrease, allowing variable speed, pauses and reverse playback. Hold/linear interpolation is supported. Values remain bounded by the clip's source in/out range. Without a remap curve, the existing rational playback-rate mapping is unchanged.
+
+Both models are versioned, command-driven, validated, provenance-tracked and undoable. Realisation cloning regenerates path/point and remap-point identities while preserving geometry and mappings. Source media remains immutable.
