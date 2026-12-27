@@ -25,6 +25,8 @@
     normalizeProjectForReopen,
     parseProjectDocument,
     normalizeClipVisual,
+    transformVisualPoint,
+    inverseTransformVisualPoint,
     DEFAULT_CLIP_VISUAL,
     CLIP_BLEND_MODES,
     CLIP_FIT_MODES,
@@ -3802,28 +3804,6 @@
     };
   }
 
-  function transformWorldPoint(visual, point) {
-    const radians = (visual.rotation * Math.PI) / 180;
-    const cos = Math.cos(radians);
-    const sin = Math.sin(radians);
-    return {
-      x: visual.x + point.x * visual.scaleX * cos - point.y * visual.scaleY * sin,
-      y: visual.y + point.x * visual.scaleX * sin + point.y * visual.scaleY * cos,
-    };
-  }
-
-  function transformLocalPoint(visual, point) {
-    const radians = (-visual.rotation * Math.PI) / 180;
-    const cos = Math.cos(radians);
-    const sin = Math.sin(radians);
-    const x = point.x - visual.x;
-    const y = point.y - visual.y;
-    return {
-      x: (x * cos - y * sin) / visual.scaleX,
-      y: (x * sin + y * cos) / visual.scaleY,
-    };
-  }
-
   function transformPreviewGeometry(layer) {
     const visual = normalizeClipVisual(layer.visual);
     const width = project.settings.canvas.width;
@@ -3851,7 +3831,7 @@
         { x: drawWidth / 2, y: -drawHeight / 2 },
         { x: drawWidth / 2, y: drawHeight / 2 },
         { x: -drawWidth / 2, y: drawHeight / 2 },
-      ].map((point) => transformWorldPoint(visual, point)),
+      ].map((point) => transformVisualPoint(visual, point)),
       drawWidth,
       drawHeight,
     };
@@ -3883,7 +3863,7 @@
     overlay.style.width = canvasRect.width + "px";
     overlay.style.height = canvasRect.height + "px";
     const scale = transformScaleForElement(canvas);
-    const center = transformWorldPoint(geometry.visual, { x: 0, y: 0 });
+    const center = transformVisualPoint(geometry.visual, { x: 0, y: 0 });
     const centerX = (project.settings.canvas.width / 2 + center.x) * scale.x;
     const centerY = (project.settings.canvas.height / 2 + center.y) * scale.y;
     // Keep an axis-aligned source rectangle and rotate it once around its centre.
@@ -3955,9 +3935,9 @@
     const point = transformClientToCanvas(event, canvas);
     const visual = normalizeClipVisual(layer.visual);
     const kind = handle.dataset.transformHandle;
-    const local = transformLocalPoint(visual, point);
+    const local = inverseTransformVisualPoint(visual, point);
     const radius = Math.max(1, Math.hypot(local.x, local.y));
-    const center = transformWorldPoint(visual, { x: 0, y: 0 });
+    const center = transformVisualPoint(visual, { x: 0, y: 0 });
     viewerTransformPointer = {
       kind,
       clipId: layer.clip.id,
@@ -3994,7 +3974,7 @@
       patch.x = start.x + point.x - interaction.startPoint.x;
       patch.y = start.y + point.y - interaction.startPoint.y;
     } else if (interaction.kind === "scale") {
-      const local = transformLocalPoint(start, point);
+      const local = inverseTransformVisualPoint(start, point);
       const ratioX = Math.abs(local.x) / Math.max(1, Math.abs(interaction.startLocal.x));
       const ratioY = Math.abs(local.y) / Math.max(1, Math.abs(interaction.startLocal.y));
       if (interaction.axis === "x") patch.scaleX = Math.max(0.001, Math.min(100, start.scaleX * ratioX));
@@ -4005,7 +3985,7 @@
         patch.scaleY = start.scaleY * ratio;
       }
     } else if (interaction.kind === "rotate") {
-      const center = transformWorldPoint(start, { x: 0, y: 0 });
+      const center = transformVisualPoint(start, { x: 0, y: 0 });
       const angle = Math.atan2(point.y - center.y, point.x - center.x) * 180 / Math.PI;
       const delta = angle - interaction.startAngle;
       patch.rotation = event.shiftKey
