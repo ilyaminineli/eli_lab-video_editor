@@ -1771,7 +1771,7 @@ test("viewer transform gestures can commit one atomic clip-visual command with u
   const track = store.project.composition.timeline.tracks.find((item) => item.kind === "video");
   const clip = createClip("asset_test", node.id, 0, secondsToTicks(5));
   store.dispatch({ type: "add-clip", clip, trackId: track.id });
-  const baselineHistory = store.history.length;
+  const baselineProvenanceLength = store.project.provenance.length;
   store.dispatch({
     type: "set-clip-visual",
     clipId: clip.id,
@@ -1782,7 +1782,7 @@ test("viewer transform gestures can commit one atomic clip-visual command with u
   assert.equal(edited.y, -64);
   assert.equal(edited.scaleX, 1.25);
   assert.equal(edited.rotation, 15);
-  assert.equal(store.history.length, baselineHistory + 1);
+  assert.equal(store.project.provenance.length, baselineProvenanceLength + 1);
   assert.equal(store.project.provenance.at(-1).operationType, "set-clip-visual");
   store.undo();
   const undone = store.project.composition.timeline.tracks[0].clips[0].visual;
