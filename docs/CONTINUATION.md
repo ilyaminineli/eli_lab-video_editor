@@ -49,7 +49,7 @@ The core has a versioned target registry for clip visual X/Y, scale X/Y, rotatio
 ## Next incomplete work
 
 1. **M3 continuation — richer curve editing and timeline keyframe display.** The Inspector provides initial lane/keyframe authoring; add direct point selection, value/time editing and timeline lane presentation within the existing panel architecture.
-2. **M3 — time remapping and motion tools.** Preserve explicit source, clip and project time-domain rules.
+2. **M3 continuation — motion-path and time-remap authoring UI.** The core now evaluates cubic clip motion paths and source-time remap curves (including reverse/variable speed); surface their point editors in the existing Inspector and expose path/key markers in the timeline.
 3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata; manual and fixed-duration modes remain available.
 4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
 5. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
