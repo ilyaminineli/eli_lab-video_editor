@@ -69,6 +69,7 @@
     const composition = {
       id: createId("composition"),
       name: "Composition 01",
+      automationLanes: [],
       graph: {
         nodes: [
           {
@@ -410,6 +411,11 @@
     return {
       ...composition,
       id: createId("composition"),
+      automationLanes: (composition.automationLanes || []).map(lane => ({
+        ...lane, id: createId("automation"),
+        ownerId: clipIds.get(lane.ownerId) || lane.ownerId,
+        points: lane.points.map(point => ({ ...point, id: createId("point") }))
+      })),
       name: composition.name + " / variation",
       graph: {
         ...composition.graph,
@@ -1080,6 +1086,42 @@
           },
           provenance: [...project.provenance, record],
         });
+      }
+      case "create-automation-lane": {
+        const target = getAutomationTarget(command.targetId);
+        if (!target) throw new Error("Automation target is not registered: " + String(command.targetId));
+        const lane = { id: command.laneId || createId("automation"), schemaVersion: AUTOMATION_LANE_VERSION, ownerType: target.ownerType, ownerId: command.ownerId, targetId: target.targetId, targetVersion: target.version, timeDomain: command.timeDomain || "project", points: [] };
+        const validation = validateAutomationLane(lane, project.composition);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        if ((project.composition.automationLanes || []).some(item => item.ownerId === lane.ownerId && item.targetId === lane.targetId && item.timeDomain === lane.timeDomain)) throw new Error("An automation lane already exists for this owner, target and time domain.");
+        const record = makeProvenanceRecord(project, "create-automation-lane", [lane.ownerId], [lane.id], { targetId: lane.targetId, timeDomain: lane.timeDomain, targetVersion: target.version });
+        return touch(project, { composition: { ...project.composition, automationLanes: [...(project.composition.automationLanes || []), lane] }, provenance: [...project.provenance, record] });
+      }
+      case "set-automation-point": {
+        const lanes = project.composition.automationLanes || [];
+        const lane = lanes.find(item => item.id === command.laneId);
+        if (!lane) throw new Error("Automation lane does not exist.");
+        const point = { id: command.point.id || createId("point"), time: command.point.time, value: command.point.value, interpolation: command.point.interpolation || "linear" };
+        const points = [...lane.points.filter(item => item.id !== point.id), point].sort((a,b) => a.time-b.time);
+        const nextLane = { ...lane, points };
+        const validation = validateAutomationLane(nextLane, project.composition);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        const record = makeProvenanceRecord(project, "set-automation-point", [lane.ownerId, lane.id], [point.id], { targetId: lane.targetId, timeDomain: lane.timeDomain, point });
+        return touch(project, { composition: { ...project.composition, automationLanes: lanes.map(item => item.id === lane.id ? nextLane : item) }, provenance: [...project.provenance, record] });
+      }
+      case "remove-automation-point": {
+        const lanes = project.composition.automationLanes || [];
+        const lane = lanes.find(item => item.id === command.laneId);
+        if (!lane || !lane.points.some(point => point.id === command.pointId)) throw new Error("Automation point does not exist.");
+        const record = makeProvenanceRecord(project, "remove-automation-point", [lane.ownerId, command.pointId], [lane.id], { laneId: lane.id });
+        return touch(project, { composition: { ...project.composition, automationLanes: lanes.map(item => item.id === lane.id ? { ...lane, points: lane.points.filter(point => point.id !== command.pointId) } : item) }, provenance: [...project.provenance, record] });
+      }
+      case "remove-automation-lane": {
+        const lanes = project.composition.automationLanes || [];
+        const lane = lanes.find(item => item.id === command.laneId);
+        if (!lane) throw new Error("Automation lane does not exist.");
+        const record = makeProvenanceRecord(project, "remove-automation-lane", [lane.ownerId, lane.id], [], { targetId: lane.targetId });
+        return touch(project, { composition: { ...project.composition, automationLanes: lanes.filter(item => item.id !== lane.id) }, provenance: [...project.provenance, record] });
       }
       case "set-clip-visual": {
         const patch = command.patch || {};
@@ -2034,6 +2076,65 @@
       : null;
   }
 
+  const AUTOMATION_REGISTRY_VERSION = 1;
+  const AUTOMATION_LANE_VERSION = 1;
+  const AUTOMATION_TARGETS = Object.freeze({
+    "clip.visual.x": Object.freeze({ targetId: "clip.visual.x", ownerType: "clip", valueType: "number", unit: "px", minimum: -100000, maximum: 100000, timeDomains: ["project", "clip"], interpolationModes: ["hold", "linear"], version: 1, path: ["visual", "x"] }),
+    "clip.visual.y": Object.freeze({ targetId: "clip.visual.y", ownerType: "clip", valueType: "number", unit: "px", minimum: -100000, maximum: 100000, timeDomains: ["project", "clip"], interpolationModes: ["hold", "linear"], version: 1, path: ["visual", "y"] }),
+    "clip.visual.scaleX": Object.freeze({ targetId: "clip.visual.scaleX", ownerType: "clip", valueType: "number", unit: "ratio", minimum: 0.001, maximum: 100, timeDomains: ["project", "clip"], interpolationModes: ["hold", "linear"], version: 1, path: ["visual", "scaleX"] }),
+    "clip.visual.scaleY": Object.freeze({ targetId: "clip.visual.scaleY", ownerType: "clip", valueType: "number", unit: "ratio", minimum: 0.001, maximum: 100, timeDomains: ["project", "clip"], interpolationModes: ["hold", "linear"], version: 1, path: ["visual", "scaleY"] }),
+    "clip.visual.rotation": Object.freeze({ targetId: "clip.visual.rotation", ownerType: "clip", valueType: "number", unit: "degrees", minimum: -36000, maximum: 36000, timeDomains: ["project", "clip"], interpolationModes: ["hold", "linear"], version: 1, path: ["visual", "rotation"] }),
+    "clip.visual.opacity": Object.freeze({ targetId: "clip.visual.opacity", ownerType: "clip", valueType: "number", unit: "normalized", minimum: 0, maximum: 1, timeDomains: ["project", "clip"], interpolationModes: ["hold", "linear"], version: 1, path: ["visual", "opacity"] })
+  });
+  function getAutomationTarget(targetId) { return AUTOMATION_TARGETS[targetId] || null; }
+  function validateAutomationLane(lane, composition) {
+    const errors = [];
+    if (!lane || lane.schemaVersion !== AUTOMATION_LANE_VERSION) errors.push("Unsupported automation lane schema version.");
+    const target = lane && getAutomationTarget(lane.targetId);
+    if (!target) errors.push("Automation target is not registered: " + String(lane && lane.targetId));
+    if (target && lane.ownerType !== target.ownerType) errors.push("Automation owner type does not match its target.");
+    if (target && !target.timeDomains.includes(lane.timeDomain)) errors.push("Automation time domain is not supported by the target.");
+    const clip = composition.timeline.tracks.flatMap(track => track.clips || []).find(item => item.id === (lane && lane.ownerId));
+    if (lane && lane.ownerType === "clip" && !clip) errors.push("Automation clip owner does not exist.");
+    if (lane && !Array.isArray(lane.points)) errors.push("Automation lane points must be an array.");
+    const ids = new Set(); let previous = -1;
+    for (const point of lane && Array.isArray(lane.points) ? lane.points : []) {
+      if (!point.id || ids.has(point.id)) errors.push("Automation point IDs must be present and unique.");
+      ids.add(point.id);
+      if (!Number.isSafeInteger(point.time) || point.time < 0 || point.time <= previous) errors.push("Automation point times must be strictly increasing non-negative safe integer ticks.");
+      previous = point.time;
+      if (!target) continue;
+      if (typeof point.value !== "number" || !Number.isFinite(point.value) || point.value < target.minimum || point.value > target.maximum) errors.push("Automation point value is outside the registered target range.");
+      if (!target.interpolationModes.includes(point.interpolation || "linear")) errors.push("Automation interpolation mode is not supported.");
+    }
+    return { valid: errors.length === 0, errors };
+  }
+  function evaluateAutomationLane(lane, time) {
+    if (!lane || !Array.isArray(lane.points) || !lane.points.length) return null;
+    if (!Number.isSafeInteger(time) || time < 0) throw new RangeError("Automation evaluation time must be non-negative integer ticks.");
+    const points = lane.points;
+    if (time <= points[0].time) return points[0].value;
+    const last = points[points.length - 1];
+    if (time >= last.time) return last.value;
+    let index = 0;
+    while (index < points.length - 1 && time >= points[index + 1].time) index += 1;
+    const left = points[index], right = points[index + 1];
+    if ((left.interpolation || "linear") === "hold") return left.value;
+    const amount = (time - left.time) / (right.time - left.time);
+    return left.value + (right.value - left.value) * amount;
+  }
+  function evaluateClipAutomation(composition, clip, projectTicks, visual) {
+    for (const lane of Array.isArray(composition.automationLanes) ? composition.automationLanes : []) {
+      if (lane.ownerType !== "clip" || lane.ownerId !== clip.id || !lane.points.length) continue;
+      const target = getAutomationTarget(lane.targetId);
+      if (!target) continue;
+      const time = lane.timeDomain === "clip" ? projectTicks - clip.startTicks : projectTicks;
+      const value = evaluateAutomationLane(lane, time);
+      if (value !== null) visual[target.path[1]] = value;
+    }
+    return visual;
+  }
+
   function evaluateCompositionAtTime(
     project,
     playheadTicks,
@@ -2095,7 +2196,7 @@
             trackName: track.name,
             layerIndex:
               trackKind === "video" ? videoLayerOrder.get(track.id) : undefined,
-            visual: normalizeClipVisual(active.visual),
+            visual: evaluateClipAutomation(composition, active, playheadTicks, normalizeClipVisual(active.visual)),
             operations,
           });
       }
@@ -2260,6 +2361,12 @@
     calculateClipDrawSize,
     transformVisualPoint,
     inverseTransformVisualPoint,
+    AUTOMATION_REGISTRY_VERSION,
+    AUTOMATION_LANE_VERSION,
+    AUTOMATION_TARGETS,
+    getAutomationTarget,
+    validateAutomationLane,
+    evaluateAutomationLane,
   };
   root.ELIEditorCore = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
