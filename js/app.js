@@ -1885,6 +1885,7 @@
 
   function syncViewer(view, resumePlayback) {
     drawCompositions(view, Boolean(resumePlayback) || isPlaying);
+    syncViewerTransformOverlay();
     const primary = root.querySelector(
       "#editor-preview-video, #editor-preview-audio",
     );
@@ -3864,30 +3865,32 @@
       overlay.hidden = true;
       return;
     }
-    const geometry = transformPreviewGeometry(layer);
     const stage = overlay.parentElement;
     const canvas = stage && stage.querySelector("canvas.composition-canvas");
     if (!canvas) {
       overlay.hidden = true;
       return;
     }
+    const geometry = transformPreviewGeometry(layer);
+    const canvasRect = canvas.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
     overlay.hidden = false;
+    // The overlay must follow the actual letterboxed canvas, not the full stage.
+    overlay.style.left = (canvasRect.left - stageRect.left) + "px";
+    overlay.style.top = (canvasRect.top - stageRect.top) + "px";
+    overlay.style.right = "auto";
+    overlay.style.bottom = "auto";
+    overlay.style.width = canvasRect.width + "px";
+    overlay.style.height = canvasRect.height + "px";
     const scale = transformScaleForElement(canvas);
-    const points = geometry.corners.map((point) => ({
-      x: (project.settings.canvas.width / 2 + point.x) * scale.x,
-      y: (project.settings.canvas.height / 2 + point.y) * scale.y,
-    }));
-    const xs = points.map((point) => point.x);
-    const ys = points.map((point) => point.y);
-    const left = Math.min(...xs);
-    const top = Math.min(...ys);
-    const width = Math.max(...xs) - left;
-    const height = Math.max(...ys) - top;
     const center = transformWorldPoint(geometry.visual, { x: 0, y: 0 });
     const centerX = (project.settings.canvas.width / 2 + center.x) * scale.x;
     const centerY = (project.settings.canvas.height / 2 + center.y) * scale.y;
-    overlay.style.setProperty("--transform-left", left + "px");
-    overlay.style.setProperty("--transform-top", top + "px");
+    // Keep an axis-aligned source rectangle and rotate it once around its centre.
+    const width = geometry.drawWidth * geometry.visual.scaleX * scale.x;
+    const height = geometry.drawHeight * geometry.visual.scaleY * scale.y;
+    overlay.style.setProperty("--transform-left", (centerX - width / 2) + "px");
+    overlay.style.setProperty("--transform-top", (centerY - height / 2) + "px");
     overlay.style.setProperty("--transform-width", width + "px");
     overlay.style.setProperty("--transform-height", height + "px");
     overlay.style.setProperty("--transform-center-x", centerX + "px");
