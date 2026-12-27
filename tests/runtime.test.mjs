@@ -28,6 +28,8 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("function isViewerPanelActive()"));
   assert.ok(app.includes("window.innerWidth > 900 || compactPanel === \"viewer\""));
   assert.ok(css.includes(".stage.has-transform-overlay { overflow: visible; }"));
+  assert.ok(css.includes(".viewer-transform-overlay {\n  position: absolute;\n  z-index: 3;"));
+  assert.ok(app.includes('const viewerStage = stage?.closest(".stage")'));
   assert.ok(app.includes("function transformClientToCanvas"));
   assert.ok(core.includes("function transformVisualPoint"));
   assert.ok(core.includes("function inverseTransformVisualPoint"));

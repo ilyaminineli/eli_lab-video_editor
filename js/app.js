@@ -3830,18 +3830,19 @@
     if (!overlay) return;
     const layer = selectedTransformLayer();
     const stage = overlay.parentElement;
+    const viewerStage = stage?.closest(".stage");
     if (!layer) {
       overlay.hidden = true;
-      stage?.classList.remove("has-transform-overlay");
+      viewerStage?.classList.remove("has-transform-overlay");
       return;
     }
     const canvas = stage && stage.querySelector("canvas.composition-canvas");
     if (!canvas) {
       overlay.hidden = true;
-      stage.classList.remove("has-transform-overlay");
+      viewerStage?.classList.remove("has-transform-overlay");
       return;
     }
-    stage.classList.add("has-transform-overlay");
+    viewerStage?.classList.add("has-transform-overlay");
     const geometry = transformPreviewGeometry(layer);
     const canvasRect = canvas.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();

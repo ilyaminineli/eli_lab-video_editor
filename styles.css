@@ -3602,7 +3602,7 @@ select:focus-visible {
   overflow: hidden;
   touch-action: pan-y;
 }
-.viewer-canvas-wrap.is-editable { touch-action: none; overflow: visible; }
+.viewer-canvas-wrap.is-editable { touch-action: none; overflow: visible; position: relative; z-index: 2; }
 .stage.has-transform-overlay { overflow: visible; }
 .viewer-canvas-wrap .composition-canvas {
   display: block;
@@ -3615,6 +3615,7 @@ select:focus-visible {
 }
 .viewer-transform-overlay {
   position: absolute;
+  z-index: 3;
   inset: 0;
   overflow: visible;
   pointer-events: none;
