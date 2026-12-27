@@ -24,12 +24,6 @@ async function drag(page, selector, dx, dy, shift = false) {
   const box = await page.locator(selector).boundingBox();
   assert.ok(box, selector + " must be visible");
   const x = box.x + box.width/2, y = box.y + box.height/2;
-  const hit=await page.evaluate(([px,py])=>{
-    const el=document.elementFromPoint(px,py),bounds=document.querySelector(".transform-bounds"),overlay=document.querySelector(".viewer-transform-overlay"),canvas=document.querySelector("#editor-compositor");
-    const rect=(node)=>node?.getBoundingClientRect().toJSON();
-    return {hit:el?.outerHTML.slice(0,180),bounds:rect(bounds),overlay:rect(overlay),canvas:rect(canvas),boundsStyle:bounds&&{pointer:getComputedStyle(bounds).pointerEvents,z:getComputedStyle(bounds).zIndex,display:getComputedStyle(bounds).display},overlayStyle:overlay&&{pointer:getComputedStyle(overlay).pointerEvents,z:getComputedStyle(overlay).zIndex}};
-  },[x,y]);
-  console.log("VIEWER HIT TEST",JSON.stringify(hit));
   await page.mouse.move(x,y); await page.mouse.down();
   if (shift) await page.keyboard.down("Shift");
   await page.mouse.move(x+dx,y+dy,{steps:8});
@@ -74,21 +68,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(c.width/2,c.height*200/720,1,1).data;return p[0]>150&&p[1]<150;});
     await aligned(page);
 
-    await page.evaluate(()=>{
-      window.__viewerPointerTrace=[];
-      const root=document.getElementById("root");
-      root.addEventListener("pointerdown",(event)=>window.__viewerPointerTrace.push(["down",event.target?.className,event.pointerId,event.button]),true);
-      window.addEventListener("pointermove",(event)=>window.__viewerPointerTrace.push(["move",event.target?.className,event.pointerId,event.clientX,event.clientY]),true);
-      window.addEventListener("pointerup",(event)=>window.__viewerPointerTrace.push(["up",event.target?.className,event.pointerId]),true);
-    });
     await drag(page,".transform-bounds",48,24);
-    const dragState=await page.evaluate(()=>({
-      x:document.querySelector('[data-visual-field="x"]')?.value,
-      status:document.querySelector("#status-message")?.textContent,
-      bounds:document.querySelector(".transform-bounds")?.getBoundingClientRect().toJSON(),
-      trace:window.__viewerPointerTrace,
-    }));
-    console.log("VIEWER DRAG DIAGNOSTIC",JSON.stringify(dragState));
     await page.waitForFunction(()=>Number(document.querySelector('[data-visual-field="x"]')?.value)>30);
     const x=page.locator('[data-visual-field="x"]');
     const moved=Number(await x.inputValue());assert.ok(moved>30&&moved<150,"drag delta must map from CSS pixels to project pixels");

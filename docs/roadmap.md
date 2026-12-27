@@ -39,7 +39,7 @@
 
 ## M2 — Experimental composition
 
-**Status: M2.1–M2.4 implementation complete; direct browser acceptance for the expanded workstation remains pending**
+**Status: M2.1–M2.4 implementation complete; M2.5 direct-manipulation implementation and Chromium acceptance complete**
 
 - [x] Multiple editable realisations in one project, sharing the same source asset registry.
 - [x] Independent cloned composition, graph, track and clip identities per realisation.
@@ -54,7 +54,7 @@
 - [x] Per-layer position, scale, rotation, fit, crop, opacity and blend parameters.
 - [x] Inspector controls write visual changes through project commands with provenance and undo/redo.
 - [x] Canvas compositor applies per-layer transforms, crop, opacity and blend in track order.
-- [ ] Direct manipulation in the viewer (first slice implemented; browser acceptance pending).
+- [x] Direct manipulation in the viewer with shared crop-aware geometry and Chromium pointer/touch acceptance.
 - [x] Typed clip-local color-processing nodes with validated parameters, provenance and undo/redo.
 - [x] Graph evaluation exposes node operations to the Canvas2D compositor; realisation cloning remaps node ownership.
 - [x] Responsive five-panel navigation for MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE.
@@ -66,7 +66,7 @@
 - [x] Deterministic Auto Montage creates source-linked editable clips with recipe metadata; new clean realisation is the default and append is explicit.
 - [x] Seeded montage batches produce 1–4 separately editable candidate realisations with deterministic candidate seeds, lineage metadata and atomic undo.
 - [x] Deterministic Auto Color recipes create editable clip-local graph operations with versioned style/seed metadata.
-- [ ] Viewer direct manipulation for clip transform handles (first slice implemented; browser acceptance pending).
+- [x] Viewer direct manipulation for clip transform handles (M2.5; Chromium acceptance passed).
 - [ ] Optional local audio-informed montage timing (beats/phrases/onsets), weighted source pools, transitions and event-aware cut planning.
 - [ ] Selective adoption of edits or nodes between realisations.
 
@@ -84,7 +84,6 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 
 ## M3 — Temporal and visual instruments
 
-- Viewer direct-manipulation handles for clip transforms with snapping, guides, keyboard precision and command-based undo grouping.
 - Frame-accurate time model with explicit source, clip and composition time domains.
 - Versioned automation target registry with explicit owner, value type, units, ranges and permitted time domains ([automation model](automation-model.md)).
 - Automation lanes for transform, opacity, effect and text parameters, initially using project/clip tick domains and hold/linear interpolation.
@@ -146,4 +145,4 @@ Milestones may overlap only when shared foundations are stable. Do not implement
 
 ## M2.5 — Viewer direct manipulation
 
-Implemented: selected clip direct move/scale/rotate overlay using atomic set-clip-visual commands. Forward/inverse transforms and crop-aware fit geometry are shared in the project core; rotated non-uniform transforms and all fit modes have model tests. ResizeObserver maintains alignment through responsive layout changes; scale limits and angular wrap are guarded. Chromium acceptance covers still/video media, pointer and touch, crop/fit, resize, A/B lockout, undo/redo and JSON round-trip. User device acceptance remains a separate sign-off.
+**Status: complete · Chromium acceptance passed.** Selected clips support direct move, proportional scale and rotate through atomic `set-clip-visual` commands. Forward/inverse transforms and crop-aware fit geometry are shared in the project core. ResizeObserver maintains overlay alignment; desktop viewer editing remains available independently of mobile panel selection; scale limits and angular wrap are guarded. Chromium verified imported still/video media, pointer/touch interaction, snapping, keyboard nudging, undo/redo, crop and fit modes, responsive resizing, A/B lockout and JSON export/reopen.

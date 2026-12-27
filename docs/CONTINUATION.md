@@ -29,7 +29,7 @@ The responsive panel strip exposes MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE.
 
 Auto Montage is deterministic, seeded and creates editable source-linked clips. Multiple candidates become independent realisations by default. Auto Color creates editable clip-local Color graph nodes with recipe/version/seed metadata. Generation records provenance and retains source assets.
 
-### M2.5 — viewer direct manipulation (first slice implemented)
+### M2.5 — viewer direct manipulation (complete · Chromium verified)
 
 - The PROGRAM VIEWER exposes transform handles for the selected clip at the playhead when the VIEWER panel is active and the clip is part of the current composition output.
 - Drag the selected clip bounds to move it; corner handles scale proportionally; the top handle rotates. Hold Shift while rotating to snap to 15-degree increments.
@@ -38,14 +38,13 @@ Auto Montage is deterministic, seeded and creates editable source-linked clips. 
 - A/B comparison is intentionally non-editable; switch back to the active viewer before manipulating a clip.
 - The overlay is view-only runtime UI. Canonical clip transform values remain the only persistent state; schema v2 requires no migration.
 - Forward and inverse clip-space transforms now live in `js/core.js` and are shared by the viewer. The inverse applies the negative rotation before undoing non-uniform scale; this fixes rotated scale-handle coordinates and is covered by round-trip geometry tests.
-- Viewer direct-manipulation handlers and helpers must remain inside the application IIFE so they share the canonical editor state. A runtime-source regression check now asserts that the viewer handler block is enclosed before the application closure; this guards against syntax-valid but non-executable out-of-scope handlers.
+- Viewer direct-manipulation handlers and helpers remain inside the application IIFE so they share the canonical editor state. A runtime-source regression check asserts that the viewer handler block is enclosed before the application closure.
 - The compositor and transform overlay now use one shared crop-aware fit-geometry function for contain / cover / stretch / native modes. A ResizeObserver keeps the overlay aligned when the viewer stage or canvas changes size; a window-resize fallback covers browsers without ResizeObserver. Uniform corner scaling clamps resulting absolute scale values to the core command limits, and rotation uses the shortest angular delta across the ±180° seam.
-- Automated Chromium acceptance exercises imported local still and generated local video media, move/scale/rotate, snapping, keyboard nudging, undo/redo, crop/fit changes, viewport resizing, touch dragging, A/B lockout and JSON export/reopen. This is CI browser coverage, not a substitute for user acceptance on the target device. The overlay is not an advanced Bézier/corner pin or independent crop tool.
+- Chromium acceptance passed against imported local still and generated local video media: move/scale/rotate, 15° snapping, keyboard nudging, undo/redo, crop and all fit modes, desktop/tablet/mobile viewport resizing, touch dragging, A/B lockout, and JSON export/reopen. The overlay is a clip transform tool, not an advanced Bézier/corner-pin or independent crop tool.
 
 ## Next incomplete work
 
-1. **M2.5 browser acceptance.** Verify pointer/touch gestures in a real browser with imported video and still media, including rotated bounds, cropping, all fit modes, viewport resize, A/B lockout, keyboard nudging, undo/redo and save/reopen. The inverse-transform sign error found during code inspection is fixed and covered by mathematical regression tests; any remaining mismatch between overlay and Canvas2D output must be corrected before marking M2.5 complete.
-2. **M3 — automation foundation.** Follow `docs/automation-model.md`: begin with a typed target registry and time-domain-specific automation lanes. Add an executable FX node only when its parameter contract, evaluator, preview, command validation, provenance and undo/redo are complete.
+1. **M3 — automation foundation.** Follow `docs/automation-model.md`: begin with a typed target registry and time-domain-specific automation lanes. Add an executable FX node only when its parameter contract, evaluator, preview, command validation, provenance and undo/redo are complete.
 3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata. A cut plan uses those markers only when explicitly selected; manual and fixed-duration modes remain available.
 4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
 5. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
@@ -63,8 +62,8 @@ This repository develops an independent local-first video editing workflow. It i
 ## Verification and acceptance
 
 - `npm test` runs model and standalone-runtime tests; `npm run check` checks the browser scripts.
-- Latest CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52103263774 — 46 tests passed, 0 failed. This run includes the application-closure regression assertion and standalone browser-script syntax checks.
-- CI now runs a real Chromium browser acceptance suite against imported still and generated video media, including pointer/touch manipulation, crop/fit, resize, A/B lockout and JSON round-trip. User acceptance on the target desktop/mobile devices remains a separate final check.
+- Latest CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52108849803 — 48 model/runtime tests passed, 0 failed, and the Chromium M2.5 browser acceptance passed. The browser suite covers still/video imports, pointer and touch transforms, fit/crop, responsive resize, A/B lockout, undo/redo and JSON round-trip.
+- Verification is automated in Chromium at desktop, tablet and narrow-mobile viewports; it does not claim a physical-device QA pass.
 
 ## Session start checklist
 
