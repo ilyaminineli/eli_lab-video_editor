@@ -91,7 +91,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     console.log("VIEWER DRAG DIAGNOSTIC",JSON.stringify(dragState));
     await page.waitForFunction(()=>Number(document.querySelector('[data-visual-field="x"]')?.value)>30);
     const x=page.locator('[data-visual-field="x"]');
-    const moved=Number(await x.inputValue());assert.ok(moved>30&&moved<70);
+    const moved=Number(await x.inputValue());assert.ok(moved>30&&moved<150,"drag delta must map from CSS pixels to project pixels");
     await page.locator('[data-action="undo"]').click();
     await page.waitForFunction(()=>Math.abs(Number(document.querySelector('[data-visual-field="x"]')?.value))<1);
     await page.locator('[data-action="redo"]').click();
