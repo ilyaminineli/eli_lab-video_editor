@@ -1393,7 +1393,7 @@
               "s" +
               (generated ? " · AUTO" : "") +
               "</small></span>" +
-              '<span class="clip-trim-handle" data-clip-handle="trim-end" aria-label="Trim clip end"></span></button>'
+              '<span class="clip-trim-handle" data-clip-handle="trim-end" aria-label="Trim clip end"></span></button>' + automationRails
             );
           })
           .join("");
