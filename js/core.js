@@ -70,6 +70,7 @@
       id: createId("composition"),
       name: "Composition 01",
       automationLanes: [],
+      motionPaths: [],
       graph: {
         nodes: [
           {
@@ -411,6 +412,7 @@
     return {
       ...composition,
       id: createId("composition"),
+      motionPaths: (composition.motionPaths || []).map(path => ({ ...path, id: createId("motion"), ownerId: clipIds.get(path.ownerId) || path.ownerId, points: path.points.map(point => ({ ...point, id: createId("motion-point") })) })),
       automationLanes: (composition.automationLanes || []).map(lane => ({
         ...lane, id: createId("automation"),
         ownerId: clipIds.get(lane.ownerId) || lane.ownerId,
@@ -444,6 +446,7 @@
             id: clipIds.get(clip.id),
             sourceNodeId: nodeIds.get(clip.sourceNodeId),
             playbackRate: { ...clip.playbackRate },
+            timeRemap: clip.timeRemap ? { ...clip.timeRemap, points: clip.timeRemap.points.map(point => ({ ...point, id: createId("remap-point") })) } : null,
           })),
         })),
       },
@@ -1099,6 +1102,56 @@
         if ((project.composition.automationLanes || []).some(item => item.ownerId === lane.ownerId && item.targetId === lane.targetId && item.timeDomain === lane.timeDomain)) throw new Error("An automation lane already exists for this owner, target and time domain.");
         const record = makeProvenanceRecord(project, "create-automation-lane", [lane.ownerId], [lane.id], { targetId: lane.targetId, timeDomain: lane.timeDomain, targetVersion: target.version });
         return touch(project, { composition: { ...project.composition, automationLanes: [...(project.composition.automationLanes || []), lane] }, provenance: [...project.provenance, record] });
+      }
+      case "set-clip-time-remap": {
+        const clip = project.composition.timeline.tracks.flatMap(track => track.clips || []).find(item => item.id === command.clipId);
+        if (!clip) throw new Error("Timeline clip does not exist.");
+        const remap = command.timeRemap === null ? null : {
+          schemaVersion: TIME_REMAP_VERSION,
+          points: (command.timeRemap.points || []).map(point => ({ id: point.id || createId("remap-point"), localTicks: point.localTicks, sourceTicks: point.sourceTicks, interpolation: point.interpolation || "linear" })).sort((a,b) => a.localTicks-b.localTicks)
+        };
+        if (remap) {
+          const validation = validateTimeRemap(remap, clip);
+          if (!validation.valid) throw new Error(validation.errors.join(" "));
+        }
+        return updateClip(project, clip.id, item => ({ ...item, timeRemap: remap }), "set-clip-time-remap", { timeRemap: remap });
+      }
+      case "create-motion-path": {
+        const clip = project.composition.timeline.tracks.flatMap(track => track.clips || []).find(item => item.id === command.clipId);
+        if (!clip) throw new Error("Timeline clip does not exist.");
+        const asset = project.assets.find(item => item.id === clip.assetId);
+        if (!asset || asset.kind === "audio") throw new Error("Motion paths require a visual clip.");
+        if ((project.composition.motionPaths || []).some(path => path.ownerId === clip.id)) throw new Error("This clip already has a motion path.");
+        const timeDomain = command.timeDomain || "clip";
+        if (!["clip", "project"].includes(timeDomain)) throw new Error("Motion path time domain must be clip or project.");
+        const start = timeDomain === "clip" ? 0 : clip.startTicks;
+        const end = timeDomain === "clip" ? clip.durationTicks : clip.startTicks + clip.durationTicks;
+        const visual = normalizeClipVisual(clip.visual);
+        const path = { id: createId("motion"), schemaVersion: MOTION_PATH_VERSION, ownerType: "clip", ownerId: clip.id, timeDomain, points: [
+          { id: createId("motion-point"), time: start, x: visual.x, y: visual.y, interpolation: "cubic" },
+          { id: createId("motion-point"), time: end, x: visual.x, y: visual.y, interpolation: "cubic" }
+        ] };
+        const record = makeProvenanceRecord(project, "create-motion-path", [clip.id], [path.id], { timeDomain });
+        return touch(project, { composition: { ...project.composition, motionPaths: [...(project.composition.motionPaths || []), path] }, provenance: [...project.provenance, record] });
+      }
+      case "set-motion-path-point": {
+        const paths = project.composition.motionPaths || [];
+        const path = paths.find(item => item.id === command.pathId);
+        if (!path) throw new Error("Motion path does not exist.");
+        const point = { ...command.point, id: command.point.id || createId("motion-point") };
+        const points = [...path.points.filter(item => item.id !== point.id), point].sort((a,b) => a.time-b.time);
+        const nextPath = { ...path, points };
+        const validation = validateMotionPath(nextPath, project.composition);
+        if (!validation.valid) throw new Error(validation.errors.join(" "));
+        const record = makeProvenanceRecord(project, "set-motion-path-point", [path.ownerId, path.id], [point.id], { point });
+        return touch(project, { composition: { ...project.composition, motionPaths: paths.map(item => item.id === path.id ? nextPath : item) }, provenance: [...project.provenance, record] });
+      }
+      case "remove-motion-path": {
+        const paths = project.composition.motionPaths || [];
+        const path = paths.find(item => item.id === command.pathId);
+        if (!path) throw new Error("Motion path does not exist.");
+        const record = makeProvenanceRecord(project, "remove-motion-path", [path.ownerId, path.id], [], {});
+        return touch(project, { composition: { ...project.composition, motionPaths: paths.filter(item => item.id !== path.id) }, provenance: [...project.provenance, record] });
       }
       case "set-automation-point": {
         const lanes = project.composition.automationLanes || [];
@@ -2013,6 +2066,7 @@
       sourceInTicks: 0,
       sourceOutTicks: durationTicks,
       playbackRate: { numerator: 1, denominator: 1 },
+      timeRemap: null,
       visual: { ...DEFAULT_CLIP_VISUAL },
     };
   }
@@ -2127,6 +2181,103 @@
     const amount = (time - left.time) / (right.time - left.time);
     return left.value + (right.value - left.value) * amount;
   }
+  const MOTION_PATH_VERSION = 1;
+  const TIME_REMAP_VERSION = 1;
+
+  function validateMotionPath(path, composition) {
+    const errors = [];
+    if (!path || path.schemaVersion !== MOTION_PATH_VERSION) errors.push("Unsupported motion path schema version.");
+    if (!["clip", "project"].includes(path && path.timeDomain)) errors.push("Motion path time domain must be clip or project.");
+    const clip = composition.timeline.tracks.flatMap(track => track.clips || []).find(item => item.id === (path && path.ownerId));
+    if (!clip) errors.push("Motion path clip owner does not exist.");
+    if (!Array.isArray(path && path.points) || path.points.length < 2) errors.push("Motion path requires at least two anchor points.");
+    const ids = new Set(); let previous = -1;
+    for (const point of path && Array.isArray(path.points) ? path.points : []) {
+      if (!point.id || ids.has(point.id)) errors.push("Motion path point IDs must be present and unique.");
+      ids.add(point.id);
+      if (!Number.isSafeInteger(point.time) || point.time < 0 || point.time <= previous) errors.push("Motion path point times must be strictly increasing non-negative integer ticks.");
+      previous = point.time;
+      const minimum = path.timeDomain === "clip" ? 0 : clip ? clip.startTicks : 0;
+      const maximum = path.timeDomain === "clip" ? (clip ? clip.durationTicks : Number.MAX_SAFE_INTEGER) : clip ? clip.startTicks + clip.durationTicks : Number.MAX_SAFE_INTEGER;
+      if (point.time < minimum || point.time > maximum) errors.push("Motion path point time is outside its clip time range.");
+      for (const key of ["x", "y"]) if (!Number.isFinite(point[key]) || point[key] < -100000 || point[key] > 100000) errors.push("Motion path anchor coordinates must be finite and within the supported canvas range.");
+      for (const handle of ["controlIn", "controlOut"]) {
+        if (point[handle] !== undefined && (!point[handle] || !Number.isFinite(point[handle].x) || !Number.isFinite(point[handle].y) || Math.abs(point[handle].x) > 100000 || Math.abs(point[handle].y) > 100000)) errors.push("Motion path control offsets must be finite and within the supported canvas range.");
+      }
+      if (!["linear", "cubic"].includes(point.interpolation || "cubic")) errors.push("Motion path interpolation must be linear or cubic.");
+    }
+    return { valid: errors.length === 0, errors };
+  }
+
+  function evaluateMotionPath(path, time) {
+    if (!path || !Array.isArray(path.points) || path.points.length < 2) return null;
+    if (!Number.isSafeInteger(time) || time < 0) throw new RangeError("Motion path evaluation time must be non-negative integer ticks.");
+    const points = path.points;
+    if (time <= points[0].time) return { x: points[0].x, y: points[0].y };
+    if (time >= points[points.length - 1].time) {
+      const last = points[points.length - 1];
+      return { x: last.x, y: last.y };
+    }
+    let index = 0;
+    while (index < points.length - 1 && time >= points[index + 1].time) index += 1;
+    const left = points[index], right = points[index + 1];
+    const t = (time - left.time) / (right.time - left.time);
+    if ((left.interpolation || "cubic") === "linear") return { x: left.x + (right.x - left.x) * t, y: left.y + (right.y - left.y) * t };
+    const dx = right.x - left.x, dy = right.y - left.y;
+    const out = left.controlOut || { x: dx / 3, y: dy / 3 };
+    const incoming = right.controlIn || { x: -dx / 3, y: -dy / 3 };
+    const p0 = { x: left.x, y: left.y };
+    const p1 = { x: left.x + out.x, y: left.y + out.y };
+    const p2 = { x: right.x + incoming.x, y: right.y + incoming.y };
+    const p3 = { x: right.x, y: right.y };
+    const inverse = 1 - t;
+    return {
+      x: inverse ** 3 * p0.x + 3 * inverse ** 2 * t * p1.x + 3 * inverse * t ** 2 * p2.x + t ** 3 * p3.x,
+      y: inverse ** 3 * p0.y + 3 * inverse ** 2 * t * p1.y + 3 * inverse * t ** 2 * p2.y + t ** 3 * p3.y
+    };
+  }
+
+  function validateTimeRemap(remap, clip) {
+    const errors = [];
+    if (!remap || remap.schemaVersion !== TIME_REMAP_VERSION) errors.push("Unsupported time-remap schema version.");
+    if (!Array.isArray(remap && remap.points) || remap.points.length < 2) errors.push("Time remapping requires at least two mapping points.");
+    const ids = new Set(); let previous = -1;
+    for (const point of remap && Array.isArray(remap.points) ? remap.points : []) {
+      if (!point.id || ids.has(point.id)) errors.push("Time-remap point IDs must be present and unique.");
+      ids.add(point.id);
+      if (!Number.isSafeInteger(point.localTicks) || point.localTicks < 0 || point.localTicks > clip.durationTicks || point.localTicks <= previous) errors.push("Time-remap clip times must be strictly increasing within the clip duration.");
+      previous = point.localTicks;
+      if (!Number.isSafeInteger(point.sourceTicks) || point.sourceTicks < clip.sourceInTicks || point.sourceTicks > clip.sourceOutTicks) errors.push("Time-remap source times must remain within the clip source range.");
+      if (!["hold", "linear"].includes(point.interpolation || "linear")) errors.push("Time-remap interpolation must be hold or linear.");
+    }
+    return { valid: errors.length === 0, errors };
+  }
+
+  function evaluateTimeRemap(remap, localTicks, clip) {
+    if (!remap || !Array.isArray(remap.points) || remap.points.length < 2) return null;
+    if (!Number.isSafeInteger(localTicks) || localTicks < 0) throw new RangeError("Time-remap evaluation time must be non-negative integer ticks.");
+    const points = remap.points;
+    if (localTicks <= points[0].localTicks) return points[0].sourceTicks;
+    const last = points[points.length - 1];
+    if (localTicks >= last.localTicks) return last.sourceTicks;
+    let index = 0;
+    while (index < points.length - 1 && localTicks >= points[index + 1].localTicks) index += 1;
+    const left = points[index], right = points[index + 1];
+    if ((left.interpolation || "linear") === "hold") return left.sourceTicks;
+    const amount = (localTicks - left.localTicks) / (right.localTicks - left.localTicks);
+    return Math.round(left.sourceTicks + (right.sourceTicks - left.sourceTicks) * amount);
+  }
+
+  function evaluateClipMotionPath(composition, clip, projectTicks, visual) {
+    for (const path of Array.isArray(composition.motionPaths) ? composition.motionPaths : []) {
+      if (path.ownerId !== clip.id || !Array.isArray(path.points) || path.points.length < 2) continue;
+      const time = path.timeDomain === "clip" ? projectTicks - clip.startTicks : projectTicks;
+      const position = evaluateMotionPath(path, time);
+      if (position) { visual.x = position.x; visual.y = position.y; }
+    }
+    return visual;
+  }
+
   function evaluateClipAutomation(composition, clip, projectTicks, visual) {
     for (const lane of Array.isArray(composition.automationLanes) ? composition.automationLanes : []) {
       if (lane.ownerType !== "clip" || lane.ownerId !== clip.id || !Array.isArray(lane.points) || !lane.points.length) continue;
@@ -2136,7 +2287,7 @@
       const value = evaluateAutomationLane(lane, time);
       if (value !== null) visual[target.path[1]] = value;
     }
-    return visual;
+    return evaluateClipMotionPath(composition, clip, projectTicks, visual);
   }
 
   function evaluateCompositionAtTime(
@@ -2188,9 +2339,10 @@
         if (!operations) continue;
         const elapsed = playheadTicks - active.startTicks;
         const rate = active.playbackRate;
-        const sourceTimeTicks =
-          active.sourceInTicks +
-          Math.round((elapsed * rate.numerator) / rate.denominator);
+        const mappedSourceTicks = active.timeRemap ? evaluateTimeRemap(active.timeRemap, elapsed, active) : null;
+        const sourceTimeTicks = mappedSourceTicks === null
+          ? active.sourceInTicks + Math.round((elapsed * rate.numerator) / rate.denominator)
+          : mappedSourceTicks;
         if (sourceTimeTicks < active.sourceOutTicks)
           evaluated.push({
             clip: active,
@@ -2371,6 +2523,12 @@
     getAutomationTarget,
     validateAutomationLane,
     evaluateAutomationLane,
+    MOTION_PATH_VERSION,
+    TIME_REMAP_VERSION,
+    validateMotionPath,
+    evaluateMotionPath,
+    validateTimeRemap,
+    evaluateTimeRemap,
   };
   root.ELIEditorCore = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
