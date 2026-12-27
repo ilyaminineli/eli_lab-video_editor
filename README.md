@@ -21,6 +21,7 @@ For the most reliable local storage behavior, use a current Chromium-based brows
 - Multiple video tracks with explicit bottom-to-top visual stacking order; the timeline shows the top layer first.
 - Canvas2D program compositor for overlapping local images and videos, with play/pause and playhead-aware source seeking.
 - Per-clip X/Y position, X/Y scale, rotation, crop, opacity, fit mode and blend mode, stored as editable project parameters and independently branchable across realisations.
+- Direct PROGRAM VIEWER transform handles for selected timeline clips: drag to move, proportional corner scaling, rotation with Shift+15° snapping, centre/safe-area guides and keyboard nudging. Each pointer gesture previews transiently and commits once through the canonical validated project command.
 - A/B comparison composites each realisation independently at the same project time.
 - Responsive five-panel workspace: MEDIA, VIEWER, GRAPH, INSPECTOR and focused TIMELINE on compact screens.
 - Video/audio timeline tracks with source placement at the playhead, lane scrubbing, frame-snapped pointer/touch move and trim grips, and compatible cross-video-layer moves.
@@ -36,9 +37,9 @@ For the most reliable local storage behavior, use a current Chromium-based brows
 
 ## Current milestone and limits
 
-M1's standalone local runtime is accepted. M2.1–M2.4 implementation now includes realisation branching/A-B comparison, multilayer Canvas2D composition, clip-local visual properties, a spatial typed node editor, responsive timeline authoring, deterministic Auto Montage and seeded Auto Color recipes.
+M1's standalone local runtime is accepted. M2.1–M2.5 first-slice implementation now includes realisation branching/A-B comparison, multilayer Canvas2D composition, clip-local visual properties, a spatial typed node editor, responsive timeline authoring, deterministic Auto Montage and seeded Auto Color recipes.
 
-The editor is still an early experimental tool, not a finished NLE. Each realisation owns an independent composition graph and timeline but references the project's shared source assets. Video tracks composite bottom-to-top; each track currently resolves one active clip at a time. Generated montage clips and effects remain editable project entities, not baked results. Viewer transform handles, keyframes, masks, ripple/roll/slip editing, beat/phrase-aware analysis, waveforms, synchronized multitrack mixing and local video export remain future work. Audio is not yet mixed into the Canvas2D compositor.
+The editor is still an early experimental tool, not a finished NLE. Each realisation owns an independent composition graph and timeline but references the project's shared source assets. Video tracks composite bottom-to-top; each track currently resolves one active clip at a time. Generated montage clips and effects remain editable project entities, not baked results. Keyframes, masks, ripple/roll/slip editing, beat/phrase-aware analysis, waveforms, synchronized multitrack mixing and local video export remain future work. Audio is not yet mixed into the Canvas2D compositor.
 
 ## Optional development checks
 
