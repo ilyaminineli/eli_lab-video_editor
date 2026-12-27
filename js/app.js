@@ -40,6 +40,11 @@
   let project = store.project;
   let activeAssetId = null;
   let activeClipId = null;
+  let activeAutomationLaneId = null;
+  let activeAutomationPointId = null;
+  let automationPointer = null;
+  let activeMotionPathId = null;
+  let activeMotionPathPointId = null;
   let playheadTicks = 0;
   let saved = [];
   let message = "LOCAL SESSION · NOT SAVED";
