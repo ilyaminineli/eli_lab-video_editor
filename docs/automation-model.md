@@ -136,7 +136,7 @@ Composition data stores `automationLanes`. Each lane binds one registered target
 
 Core commands create/remove lanes and upsert/remove points, recording provenance and using the existing immutable ProjectStore undo/redo history. Composition evaluation resolves active clip lanes and applies values to the same evaluated visual parameter object used by the compositor. Realisation cloning remaps lane, owner and point identities; project JSON round-trips retain lane data. Empty lanes are permitted during authoring and have no evaluation effect.
 
-This slice is a foundation, not a finished animation workspace: graph-node, track, composition, audio, text and effect targets, easing curves, motion paths and user-facing lane/keyframe editing UI remain future work. Do not expose controls for targets without an evaluator/preview path.
+This is a foundation, not a finished animation workspace: graph-node, track, composition, audio, text and effect targets; easing curves; direct canvas path-handle manipulation; and multi-keyframe editing remain future work. Do not expose controls for targets without an evaluator/preview path.
 
 
 ## Motion paths and time remapping
