@@ -100,7 +100,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.locator(".transform-bounds").focus();await page.keyboard.press("ArrowRight");
     await page.waitForFunction((v)=>Number(document.querySelector('[data-visual-field="x"]')?.value)>v,beforeNudge);
 
-    await drag(page,".transform-handle-se",44,32);
+    await drag(page,".transform-handle-nw",-44,-32);
     await page.waitForFunction(()=>Number(document.querySelector('[data-visual-field="scaleX"]')?.value)>100);
     await drag(page,".transform-handle-rotate",120,0,true);
     await page.waitForFunction(()=>{const v=Number(document.querySelector('[data-visual-field="rotation"]')?.value);return v!==0&&Math.abs(v%15)<.01;});
