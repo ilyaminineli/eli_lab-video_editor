@@ -3738,3 +3738,16 @@ select:focus-visible {
 .time-remap-controls .time-remap-point { display: grid; gap: 7px; }
 .time-remap-point { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px 0; border-bottom: 1px solid var(--line); }
 .time-remap-point button { grid-column: 1 / -1; }
+
+.motion-path-timeline-rail {
+  position: absolute; left: 0; right: 0; height: 12px;
+  border-top: 1px solid #52616a; background: rgba(12, 16, 14, .55);
+  pointer-events: none;
+}
+.motion-path-keyframe-marker {
+  position: absolute; top: 2px; width: 8px; height: 8px; margin-left: -4px;
+  border: 1px solid #b8d7e6; border-radius: 50%; background: #5b91a8;
+  cursor: pointer; pointer-events: auto;
+}
+.motion-path-keyframe-marker.selected,
+.motion-path-keyframe-marker:hover { width: 11px; height: 11px; top: 0; margin-left: -5px; background: #b8d7e6; }
