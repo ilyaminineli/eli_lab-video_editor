@@ -183,3 +183,19 @@ test("motion path and time remap authoring are exposed in the existing clip Insp
   assert.ok(css.includes(".motion-path-controls"));
   assert.ok(css.includes(".time-remap-point"));
 });
+
+test("M3 motion path and time remap authoring is integrated into the Inspector and timeline", async () => {
+  const app = await readFile(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  assert.ok(app.includes("function renderMotionPathControls(clip)"));
+  assert.ok(app.includes("function renderTimeRemapControls(clip)"));
+  assert.ok(app.includes('data-motion-path-field="controlIn.x"'));
+  assert.ok(app.includes('data-time-remap-field="sourceTicks"'));
+  assert.ok(app.includes('action === "motion-path-create"'));
+  assert.ok(app.includes('action === "time-remap-enable"'));
+  assert.ok(app.includes('target.dataset.motionPathField'));
+  assert.ok(app.includes('target.dataset.timeRemapField'));
+  assert.ok(app.includes("motionPathRails"));
+  assert.ok(css.includes(".motion-path-timeline-rail"));
+  assert.ok(css.includes(".time-remap-point"));
+});
