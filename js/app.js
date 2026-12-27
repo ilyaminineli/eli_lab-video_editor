@@ -983,6 +983,42 @@
       '<small class="visual-hint">Keyframes capture the clip’s current base parameter. Segments use hold or linear interpolation in project ticks.</small></details>';
   }
 
+  function renderMotionPathControls(clip) {
+    const path = (project.composition.motionPaths || []).find(item => item.ownerId === clip.id);
+    if (!path) return '<details class="visual-editor motion-path-controls"><summary>MOTION PATH · OFF</summary><button class="reset-visual" data-action="motion-path-create" data-id="' + esc(clip.id) + '">＋ CREATE MOTION PATH</button></details>';
+    const points = path.points.map(point =>
+      '<button class="automation-point-row ' + (point.id === activeMotionPathPointId ? "selected" : "") + '" data-action="motion-path-select-point" data-id="' + esc(point.id) + '" data-path-id="' + esc(path.id) + '"><span>' + ticksToSeconds(point.time).toFixed(3) + 's</span><b>' + Number(point.x.toFixed(2)) + ', ' + Number(point.y.toFixed(2)) + '</b><small>' + esc((point.interpolation || "cubic").toUpperCase()) + '</small></button>'
+    ).join("");
+    const selected = path.points.find(point => point.id === activeMotionPathPointId);
+    const editor = selected ? '<div class="automation-point-editor"><b>PATH ANCHOR</b>' +
+      '<label class="visual-control"><span>TIME / S</span><input type="number" min="0" step="0.001" data-motion-path-field="time" data-path-id="' + esc(path.id) + '" data-point-id="' + esc(selected.id) + '" value="' + ticksToSeconds(selected.time).toFixed(3) + '"></label>' +
+      '<label class="visual-control"><span>X / PX</span><input type="number" step="0.1" data-motion-path-field="x" data-path-id="' + esc(path.id) + '" data-point-id="' + esc(selected.id) + '" value="' + selected.x + '"></label>' +
+      '<label class="visual-control"><span>Y / PX</span><input type="number" step="0.1" data-motion-path-field="y" data-path-id="' + esc(path.id) + '" data-point-id="' + esc(selected.id) + '" value="' + selected.y + '"></label>' +
+      '<label class="visual-control"><span>IN HANDLE X / OFFSET</span><input type="number" step="0.1" data-motion-path-field="controlIn.x" data-path-id="' + esc(path.id) + '" data-point-id="' + esc(selected.id) + '" value="' + Number(selected.controlIn?.x || 0) + '"></label>' +
+      '<label class="visual-control"><span>IN HANDLE Y / OFFSET</span><input type="number" step="0.1" data-motion-path-field="controlIn.y" data-path-id="' + esc(path.id) + '" data-point-id="' + esc(selected.id) + '" value="' + Number(selected.controlIn?.y || 0) + '"></label>' +
+      '<label class="visual-control"><span>OUT HANDLE X / OFFSET</span><input type="number" step="0.1" data-motion-path-field="controlOut.x" data-path-id="' + esc(path.id) + '" data-point-id="' + esc(selected.id) + '" value="' + Number(selected.controlOut?.x || 0) + '"></label>' +
+      '<label class="visual-control"><span>OUT HANDLE Y / OFFSET</span><input type="number" step="0.1" data-motion-path-field="controlOut.y" data-path-id="' + esc(path.id) + '" data-point-id="' + esc(selected.id) + '" value="' + Number(selected.controlOut?.y || 0) + '"></label>' +
+      '<label class="visual-control"><span>SEGMENT</span><select data-motion-path-field="interpolation" data-path-id="' + esc(path.id) + '" data-point-id="' + esc(selected.id) + '"><option value="cubic" ' + ((selected.interpolation || "cubic") === "cubic" ? "selected" : "") + '>CUBIC</option><option value="linear" ' + (selected.interpolation === "linear" ? "selected" : "") + '>LINEAR</option></select></label>' +
+      (path.points.length > 2 ? '<button class="reset-visual" data-action="motion-path-point-remove" data-id="' + esc(selected.id) + '" data-path-id="' + esc(path.id) + '">REMOVE ANCHOR</button>' : '') + '</div>' : "";
+    return '<details class="visual-editor motion-path-controls" open><summary>MOTION PATH · ' + path.points.length + ' ANCHORS</summary><div class="automation-points">' + points + '</div>' + editor +
+      '<div class="automation-actions"><button data-action="motion-path-add-point" data-id="' + esc(path.id) + '">＋ ANCHOR AT PLAYHEAD</button><button data-action="motion-path-remove" data-id="' + esc(path.id) + '">REMOVE PATH</button></div>' +
+      '<small class="visual-hint">Anchor coordinates are canvas pixels. Control handles are offsets from their anchor; cubic segments use Bézier interpolation.</small></details>';
+  }
+
+  function renderTimeRemapControls(clip) {
+    const remap = clip.timeRemap;
+    if (!remap) return '<details class="visual-editor time-remap-controls"><summary>TIME REMAP · NORMAL SPEED</summary><button class="reset-visual" data-action="time-remap-enable" data-id="' + esc(clip.id) + '">＋ ENABLE TIME REMAP</button></details>';
+    const points = remap.points.map(point =>
+      '<div class="time-remap-point"><label class="visual-control"><span>CLIP / S</span><input type="number" min="0" step="0.001" data-time-remap-field="localTicks" data-clip-id="' + esc(clip.id) + '" data-point-id="' + esc(point.id) + '" value="' + ticksToSeconds(point.localTicks).toFixed(3) + '"></label>' +
+      '<label class="visual-control"><span>SOURCE / S</span><input type="number" min="0" step="0.001" data-time-remap-field="sourceTicks" data-clip-id="' + esc(clip.id) + '" data-point-id="' + esc(point.id) + '" value="' + ticksToSeconds(point.sourceTicks).toFixed(3) + '"></label>' +
+      '<label class="visual-control"><span>SEGMENT</span><select data-time-remap-field="interpolation" data-clip-id="' + esc(clip.id) + '" data-point-id="' + esc(point.id) + '"><option value="linear" ' + ((point.interpolation || "linear") === "linear" ? "selected" : "") + '>LINEAR</option><option value="hold" ' + (point.interpolation === "hold" ? "selected" : "") + '>HOLD</option></select></label>' +
+      (remap.points.length > 2 ? '<button data-action="time-remap-remove-point" data-id="' + esc(point.id) + '" data-clip-id="' + esc(clip.id) + '">REMOVE</button>' : '') + '</div>'
+    ).join("");
+    return '<details class="visual-editor time-remap-controls" open><summary>TIME REMAP · ' + remap.points.length + ' POINTS</summary>' + points +
+      '<div class="automation-actions"><button data-action="time-remap-add-point" data-id="' + esc(clip.id) + '">＋ MAP AT PLAYHEAD</button><button data-action="time-remap-reset" data-id="' + esc(clip.id) + '">RESET TO SOURCE SPEED</button></div>' +
+      '<small class="visual-hint">Clip time maps to source-media time. Reverse and variable-rate playback are supported; source positions stay inside the selected in/out range.</small></details>';
+  }
+
   function renderColorOperations(clip) {
     const nodes = project.composition.graph.nodes.filter(
       (node) => node.type === "color-adjust" && node.clipId === clip.id,
@@ -1222,7 +1258,7 @@
       const asset = project.assets.find((item) => item.id === clip.assetId);
       const visualEditor =
         asset && asset.kind !== "audio"
-          ? renderVisualInspector(clip) + renderAutomationControls(clip) + renderColorOperations(clip)
+          ? renderVisualInspector(clip) + renderAutomationControls(clip) + renderMotionPathControls(clip) + renderColorOperations(clip)
           : "";
       return (
         '<div class="inspect"><small>TIMELINE CLIP / EDITABLE</small><h2>' +
@@ -1237,6 +1273,7 @@
         '<div class="edit-row"><span>MOVE</span><button data-action="move" data-delta="-1">−1s</button><button data-action="move" data-delta="1">＋1s</button></div>' +
         '<div class="edit-row"><span>TRIM END</span><button data-action="trim" data-delta="-1">−1s</button><button data-action="trim" data-delta="1">＋1s</button></div>' +
         visualEditor +
+        renderTimeRemapControls(clip) +
         "</div>"
       );
     }
@@ -1366,6 +1403,11 @@
                 }).join("");
                 return '<div class="automation-timeline-rail" data-automation-lane="' + esc(lane.id) + '" title="' + esc(lane.targetId + " · " + lane.timeDomain) + '" style="top:' + (48 + laneIndex * 13) + 'px">' + markers + '</div>';
               }).join("");
+            const clipMotionPath = (project.composition.motionPaths || []).find(path => path.ownerId === clip.id);
+            const motionPathRails = clipMotionPath ? '<div class="motion-path-timeline-rail" title="MOTION PATH" style="top:' + (48 + (project.composition.automationLanes || []).filter(lane => lane.ownerId === clip.id).length * 13) + 'px">' + clipMotionPath.points.map(point => {
+              const projectTicks = clipMotionPath.timeDomain === "clip" ? clip.startTicks + point.time : point.time;
+              return '<span class="motion-path-keyframe-marker ' + (point.id === activeMotionPathPointId ? "selected" : "") + '" data-action="motion-path-select-point" data-id="' + esc(point.id) + '" data-path-id="' + esc(clipMotionPath.id) + '" role="button" tabindex="0" aria-label="Motion path anchor at ' + ticksToSeconds(projectTicks).toFixed(3) + ' seconds" style="left:' + (ticksToSeconds(projectTicks) * timelineZoom) + 'px"></span>';
+            }).join("") + '</div>' : "";
             const candidate =
               generated && Number.isInteger(clip.generation.candidateIndex)
                 ? " · CANDIDATE " +
@@ -1403,7 +1445,7 @@
               "s" +
               (generated ? " · AUTO" : "") +
               "</small></span>" +
-              '<span class="clip-trim-handle" data-clip-handle="trim-end" aria-label="Trim clip end"></span></button>' + automationRails
+              '<span class="clip-trim-handle" data-clip-handle="trim-end" aria-label="Trim clip end"></span></button>' + automationRails + motionPathRails
             );
           })
           .join("");
@@ -1434,7 +1476,7 @@
           "px;background-size:" +
           tickStep +
           'px 100%;min-height:' +
-          (48 + Math.max(0, ...track.clips.map(clip => (project.composition.automationLanes || []).filter(lane => lane.ownerId === clip.id).length)) * 13) +
+          (48 + Math.max(0, ...track.clips.map(clip => ((project.composition.automationLanes || []).filter(lane => lane.ownerId === clip.id).length + ((project.composition.motionPaths || []).some(path => path.ownerId === clip.id) ? 1 : 0)))) * 13) +
           'px">' +
           ticks +
           '<span class="timeline-playhead" style="left:' +
@@ -3146,7 +3188,7 @@
     const lane = event.target.closest(".lane[data-track-id]");
     if (
       lane &&
-      !event.target.closest(".clip, .automation-keyframe-marker") &&
+      !event.target.closest(".clip, .automation-keyframe-marker, .motion-path-keyframe-marker") &&
       performance.now() > timelineSuppressClickUntil
     ) {
       const seconds = Math.max(
@@ -3498,6 +3540,54 @@
     } else if (action === "deselect-graph-edge") {
       activeGraphEdgeId = null;
       render();
+    } else if (action === "motion-path-create") {
+      try { store.dispatch({ type: "create-motion-path", clipId: id, timeDomain: "clip" }); setMessage("MOTION PATH CREATED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "MOTION PATH CREATE FAILED"); }
+    } else if (action === "motion-path-select-point") {
+      activeMotionPathId = button.dataset.pathId;
+      activeMotionPathPointId = id;
+      const path = (project.composition.motionPaths || []).find(item => item.id === activeMotionPathId);
+      if (path) activeClipId = path.ownerId;
+      activeGraphNodeId = null; activeGraphEdgeId = null; compactPanel = "inspector"; render();
+    } else if (action === "motion-path-add-point") {
+      const path = (project.composition.motionPaths || []).find(item => item.id === id);
+      const clip = path && allClips().find(item => item.id === path.ownerId);
+      if (!path || !clip) return;
+      const time = path.timeDomain === "clip" ? Math.max(0, Math.min(clip.durationTicks, playheadTicks - clip.startTicks)) : Math.max(clip.startTicks, Math.min(clip.startTicks + clip.durationTicks, playheadTicks));
+      const position = Core.evaluateMotionPath(path, time) || normalizeClipVisual(clip.visual);
+      const point = { id: createId("motion-point"), time, x: position.x, y: position.y, interpolation: "cubic" };
+      try { store.dispatch({ type: "set-motion-path-point", pathId: path.id, point }); activeMotionPathId = path.id; activeMotionPathPointId = point.id; setMessage("MOTION PATH ANCHOR ADDED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "MOTION PATH ANCHOR FAILED"); }
+    } else if (action === "motion-path-point-remove") {
+      try { store.dispatch({ type: "remove-motion-path-point", pathId: button.dataset.pathId, pointId: id }); activeMotionPathPointId = null; setMessage("MOTION PATH ANCHOR REMOVED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "MOTION PATH ANCHOR REMOVE FAILED"); }
+    } else if (action === "motion-path-remove") {
+      try { store.dispatch({ type: "remove-motion-path", pathId: id }); activeMotionPathId = null; activeMotionPathPointId = null; setMessage("MOTION PATH REMOVED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "MOTION PATH REMOVE FAILED"); }
+    } else if (action === "time-remap-enable") {
+      const clip = allClips().find(item => item.id === id);
+      if (!clip) return;
+      try { store.dispatch({ type: "set-clip-time-remap", clipId: id, timeRemap: { points: [
+        { id: createId("remap-point"), localTicks: 0, sourceTicks: clip.sourceInTicks, interpolation: "linear" },
+        { id: createId("remap-point"), localTicks: clip.durationTicks, sourceTicks: Math.max(clip.sourceInTicks, clip.sourceOutTicks - 1), interpolation: "linear" }
+      ] } }); setMessage("TIME REMAP ENABLED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "TIME REMAP ENABLE FAILED"); }
+    } else if (action === "time-remap-add-point") {
+      const clip = allClips().find(item => item.id === id);
+      if (!clip || !clip.timeRemap) return;
+      const localTicks = Math.max(0, Math.min(clip.durationTicks, playheadTicks - clip.startTicks));
+      const sourceTicks = Core.evaluateTimeRemap(clip.timeRemap, localTicks, clip);
+      const point = { id: createId("remap-point"), localTicks, sourceTicks, interpolation: "linear" };
+      try { store.dispatch({ type: "set-clip-time-remap", clipId: id, timeRemap: { points: [...clip.timeRemap.points.filter(item => item.localTicks !== localTicks), point] } }); setMessage("TIME REMAP POINT ADDED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "TIME REMAP POINT FAILED"); }
+    } else if (action === "time-remap-remove-point") {
+      const clip = allClips().find(item => item.id === button.dataset.clipId);
+      if (!clip || !clip.timeRemap || clip.timeRemap.points.length <= 2) return;
+      try { store.dispatch({ type: "set-clip-time-remap", clipId: clip.id, timeRemap: { points: clip.timeRemap.points.filter(point => point.id !== id) } }); setMessage("TIME REMAP POINT REMOVED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "TIME REMAP POINT REMOVE FAILED"); }
+    } else if (action === "time-remap-reset") {
+      try { store.dispatch({ type: "set-clip-time-remap", clipId: id, timeRemap: null }); setMessage("TIME REMAP RESET"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "TIME REMAP RESET FAILED"); }
     } else if (action === "automation-create") {
       const targetId = root.querySelector("#automation-target")?.value;
       const timeDomain = root.querySelector("#automation-domain")?.value || "clip";
