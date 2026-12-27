@@ -2238,6 +2238,8 @@
     CLIP_BLEND_MODES,
     CLIP_FIT_MODES,
     normalizeClipVisual,
+    transformVisualPoint,
+    inverseTransformVisualPoint,
   };
   root.ELIEditorCore = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
