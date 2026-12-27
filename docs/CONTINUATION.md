@@ -44,11 +44,11 @@ Auto Montage is deterministic, seeded and creates editable source-linked clips. 
 
 ## M3 — automation foundation (core implementation slice complete)
 
-The core has a versioned target registry for clip visual X/Y, scale X/Y, rotation and opacity; project-tick and clip-local-tick lanes; hold/linear evaluation; validated lane/point commands; provenance and undo/redo; compositor-facing visual evaluation; and identity-safe realisation cloning. See `docs/automation-model.md`. No dedicated automation lane UI or effect automation is claimed yet.
+The core has a versioned target registry for clip visual X/Y, scale X/Y, rotation and opacity; project-tick and clip-local-tick lanes; hold/linear evaluation; validated lane/point commands; provenance and undo/redo; compositor-facing visual evaluation; and identity-safe realisation cloning. See `docs/automation-model.md`. The existing clip Inspector now exposes lane creation, current-value keyframing at the playhead, point summaries and lane removal. Effect/audio/text automation is not claimed.
 
 ## Next incomplete work
 
-1. **M3 continuation — automation authoring UI and richer curve editing.** Surface clip visual lanes in the existing timeline/Inspector architecture, not a detached workspace.
+1. **M3 continuation — richer curve editing and timeline keyframe display.** The Inspector provides initial lane/keyframe authoring; add direct point selection, value/time editing and timeline lane presentation within the existing panel architecture.
 2. **M3 — time remapping and motion tools.** Preserve explicit source, clip and project time-domain rules.
 3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata; manual and fixed-duration modes remain available.
 4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
