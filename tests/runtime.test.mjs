@@ -90,11 +90,7 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(css.includes(".timeline-place-controls"));
   assert.ok(css.includes('.timeline[data-focused="true"] .timeline-transport'));
   assert.ok(css.includes("Compact TIMELINE toolbar"));
-  assert.ok(
-    css.includes(
-      ".shell{height:100dvh;min-height:0;max-height:100dvh;overflow:hidden}",
-    ),
-  );
+  assert.match(css, /@media \(max-width: 900px\)[\s\S]*?\.shell\s*\{[\s\S]*?height:\s*100dvh;[\s\S]*?overflow:\s*hidden;/);
   assert.ok(core.includes('case "connect-graph-ports"'));
   assert.ok(core.includes('case "reconnect-graph-connection"'));
   assert.ok(core.includes('case "remove-graph-connection"'));
