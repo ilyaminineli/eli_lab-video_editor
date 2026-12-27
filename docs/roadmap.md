@@ -91,7 +91,8 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 - [x] Hold/linear evaluation, strict lane/point validation, stable identities, provenance and undo/redo commands.
 - [x] Composition evaluator applies automation values to compositor-facing clip visual state.
 - [x] Realisation cloning remaps automation lane, clip owner and keyframe identities; JSON round-trip retains lane data.
-- [ ] Automation lane/keyframe authoring UI integrated into the existing timeline and Inspector.
+- [x] Initial automation lane/keyframe authoring in the existing clip Inspector: create lane, keyframe current value at playhead, inspect point times/values and remove lane.
+- [ ] Direct keyframe selection, time/value editing and timeline lane presentation.
 - [ ] Keyframe tracks for effect and text parameters after those target contracts and evaluators exist.
 - Interpolation modes, easing curves and editable motion paths.
 - Freeze, repeat, reverse, speed changes and time remapping.
