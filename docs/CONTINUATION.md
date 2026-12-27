@@ -19,60 +19,55 @@ Always inspect the latest `main` state before editing. This guide records curren
 
 ### M2.4 — typed graph editing
 
-- The GRAPH panel is a spatial view of the active composition graph. Source, color-adjust and output nodes use saved composition positions; SVG paths are projections of the actual typed connections.
-- Nodes are pointer/touch movable; one `move-graph-node` command commits a gesture with validation, provenance and undo/redo.
-- Pan, zoom, fit and selection are integrated with the existing responsive workspace.
-- Output ports support multiple inputs for layered sources. Color operation inputs are single-connection ports. Clip-local routes cannot cross between clip instances; duplicate edges, incompatible media types, occupied processing inputs and cycles are rejected.
-- Output/input port gestures create routes; selecting a wire exposes contextual Inspector actions. A selected wire can be reconnected atomically, or removed. Each graph edit is a command with provenance and undo/redo.
-- Evaluation follows actual typed graph routes, not screen positions or node-array order. Color-node insertion and removal preserve manually edited topology.
-- The executable processing node remains clip-local `color-adjust`. Browser CSS-filter preview semantics are still an approximation, not color-managed grading.
+The GRAPH panel is a spatial view of the active composition graph. Source, color-adjust and output nodes use saved composition positions; SVG paths are projections of the actual typed connections. Nodes are pointer/touch movable; port gestures create/reconnect routes; selected wires can be removed. Validation rejects incompatible, duplicate, occupied, cross-clip and cyclic connections. Evaluation follows actual graph routes, not screen positions or node-array order. The first executable operation is clip-local `color-adjust`; CSS filter preview is an approximation, not color-managed grading.
 
 ### Responsive timeline and placement
 
-- Compact navigation has five panels: MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE. The timeline can expand to become the primary compact workspace while remaining persistent on desktop.
-- Timeline zoom drives ruler grid, clip geometry, scrub/drop mapping and zoom-centered scrolling. FIT and CENTER frame the edit without altering project time.
-- Clicking a lane scrubs the playhead. The active source can be placed at the playhead on a selected compatible track; the default video target is the topmost layer. New video layers become the placement target.
-- Clips can be pointer/touch moved, frame-snapped trimmed at the end, and moved between compatible video layers. Dragging near viewport edges auto-scrolls the timeline. Both scroll axes survive ordinary rerenders. Audio/video track-kind changes are rejected.
-- Drag/drop from MEDIA remains available. The clip handles are explicit touch targets, not hover-only affordances. Compact TIMELINE uses the available app viewport and keeps its title/transport controls accessible.
+The responsive panel strip exposes MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE. Timeline zoom drives ruler/clip/drop/scrub mapping. Clips can be moved, end-trimmed, moved between compatible video layers and auto-scroll near viewport edges. Lane clicks scrub; selected sources can be placed at the playhead. Compact TIMELINE expands as the primary workspace while preserving the same project state.
 
-### Procedural generation foundation
+### Procedural generation
 
-- **Auto Montage** is a deterministic, seeded, frame-aligned cut planner for local video and still-image sources. It can create 1–4 candidates in one atomic command. The batch seed is visible; candidate 01 uses it and other candidates use deterministic derived seeds. Each candidate becomes a separate clean realisation with independent graph/track/clip IDs. Generated clips are normal editable timeline clips with source in/out and batch/candidate recipe metadata.
-- Auto Montage creates a clean new realisation by default. It clones the composition’s source/output graph structure, creates empty timeline tracks, and keeps the same project-level source assets. The previous edit remains unchanged. An explicit option appends into the active realisation.
-- Each generated montage clip records generator ID/version, run ID, seed, style, sequence index and requested target duration; project provenance links selected source assets to generated clips.
-- **Auto Color** uses a deterministic style recipe and seed to create a real clip-local `color-adjust` graph node. Its output parameters remain manually editable. Recipe/version/seed are recorded in node metadata and provenance.
-- This is an intentionally small first generator surface, not a claim that automatic video editing or audio analysis is complete.
+Auto Montage is deterministic, seeded and creates editable source-linked clips. Multiple candidates become independent realisations by default. Auto Color creates editable clip-local Color graph nodes with recipe/version/seed metadata. Generation records provenance and retains source assets.
 
-Read `docs/M2.4-implementation-notes.md`, `docs/generative-workflows.md`, `docs/automation-model.md`, `docs/architecture.md`, `docs/roadmap.md` and `docs/unfixed-product-principles.md`.
+### M2.5 — viewer direct manipulation (first slice implemented)
+
+- The PROGRAM VIEWER exposes transform handles for the selected clip at the playhead when the VIEWER panel is active and the clip is part of the current composition output.
+- Drag the selected clip bounds to move it; corner handles scale proportionally; the top handle rotates. Hold Shift while rotating to snap to 15-degree increments.
+- The overlay shows composition centre axes and a 5% safe-area guide. Values are previewed live but only committed on pointer release as one `set-clip-visual` command, preserving validation, provenance, undo and redo.
+- Arrow keys nudge the focused transform by one project pixel; Shift+Arrow nudges by ten.
+- A/B comparison is intentionally non-editable; switch back to the active viewer before manipulating a clip.
+- The overlay is view-only runtime UI. Canonical clip transform values remain the only persistent state; schema v2 requires no migration.
+- Remaining acceptance: real-browser pointer/touch testing at desktop/tablet/narrow widths, transformed bounds accuracy with cropped / cover / native-fit media, and keyboard focus usability. The overlay is not an advanced Bézier/corner pin or independent crop tool.
 
 ## Next incomplete work
 
-1. **M2.5 — viewer direct manipulation.** Add handles for position, scale and rotation using the existing clip visual schema and `set-clip-visual` command. Support pointer/touch, visible snapping/guides where useful, modifier semantics, keyboard precision and undo grouping. Do not create parallel view-only transform state.
-2. **Manual responsive acceptance.** Test the editor in a real browser at desktop, tablet and narrow touch widths with imported video, still and audio media. Verify clip grips, track targeting, lane scrubbing, auto-scroll, sticky transport, graph ports and source relinking. The latest automated tests do not replace this check.
-3. **Automation and Auto FX.** Follow `docs/automation-model.md`: begin with a typed target registry and time-domain-specific automation lanes. Add a real executable FX node only when its parameter contract, evaluator, preview, command validation, provenance and undo/redo are implemented.
-4. **Optional audio-informed montage.** Add a local analysis adapter that may produce beat, onset, phrase or energy markers as inspectable metadata. A cut plan may use these markers only when the user selects that timing mode. Manual markers and fixed-duration mode must remain available; analysis must not infer artistic intent or be required for ordinary editing.
-5. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets or forcing a single winner.
-6. **Later M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation should reuse the same project time model and local-only source policy.
+1. **M2.5 acceptance and correction.** Verify pointer/touch gestures in a real browser with imported video and still media, including rotated bounds, cropping, all fit modes, viewport resize, A/B lockout, keyboard nudging, undo/redo and save/reopen. Correct any geometric mismatch between overlay and Canvas2D output before marking M2.5 complete.
+2. **M3 — automation foundation.** Follow `docs/automation-model.md`: begin with a typed target registry and time-domain-specific automation lanes. Add an executable FX node only when its parameter contract, evaluator, preview, command validation, provenance and undo/redo are complete.
+3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata. A cut plan uses those markers only when explicitly selected; manual and fixed-duration modes remain available.
+4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
+5. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
 
 ## Generator contract
 
-Use the pattern already established in this repository and informed by the deterministic workflows in [Reawarp](https://github.com/ilyaminineli/eli_lab-reawarp):
-
 `selected sources + constraints + recipe/version + seed → editable plan → clip/node instances → provenance`
 
-Every generator must expose its input set, recipe, seed, version and constraints; produce inspectable editable entities; permit selective manual revision/rejection; and preserve the source. Multiple candidates should coexist as realisations rather than competing for one overwritten “best” result. Do not imply a feature is audio-aware until a real local analysis path and tests exist.
+Each generator exposes its inputs, recipe, seed, version and constraints; produces inspectable editable entities; permits selective revision/rejection; and preserves its sources. Multiple candidates coexist as realisations.
+
+## HENKEI integration boundary
+
+This repository develops an independent local-first video editing workflow. It is not a second HENKEI project model and must not fork HENKEI's app shell or renderer. HENKEI remains the owner of ELIHK, native composition objects, render/effect registries and delivery. Integration should be a deliberate adapter/import-export contract between editor compositions and HENKEI's shared project, using versioned JSON and preserving source references/provenance. No automatic mutation of the HENKEI repository is part of this editor milestone.
 
 ## Verification and acceptance
 
 - `npm test` runs model and standalone-runtime tests; `npm run check` checks the browser scripts.
-- Latest verified CI run for the timeline/candidate increment: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/51968916438 — `node --check` passed for both browser scripts; 41 tests passed, 0 failed.
-- Direct browser acceptance with imported local media, mobile/tablet dimensions and touch gestures remains outstanding. Do not claim CI substitutes for this.
+- Latest prior CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/51968916438 — 41 tests passed, 0 failed.
+- The M2.5 direct-manipulation implementation must pass current CI. Direct browser acceptance with imported media, mobile/tablet dimensions and touch gestures remains outstanding until explicitly performed.
 
 ## Session start checklist
 
 1. Read this guide and the relevant milestone notes.
-2. Fetch latest `main` SHA and inspect the current core, app, CSS and tests.
+2. Fetch latest `main` SHA and inspect current core, app, CSS and tests.
 3. Implement the next item above without replacing the architecture.
 4. Add focused core/runtime regression tests.
-5. Run the checks and inspect the workflow logs for the latest SHA.
-6. Update the roadmap, architecture, UI direction and continuation documents to match the actual code.
+5. Run checks and inspect workflow logs for the latest SHA.
+6. Update roadmap, architecture, UI direction and continuation documents to match actual code.
