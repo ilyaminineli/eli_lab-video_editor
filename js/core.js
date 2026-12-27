@@ -1146,6 +1146,15 @@
         const record = makeProvenanceRecord(project, "set-motion-path-point", [path.ownerId, path.id], [point.id], { point });
         return touch(project, { composition: { ...project.composition, motionPaths: paths.map(item => item.id === path.id ? nextPath : item) }, provenance: [...project.provenance, record] });
       }
+      case "remove-motion-path-point": {
+        const paths = project.composition.motionPaths || [];
+        const path = paths.find(item => item.id === command.pathId);
+        if (!path || !path.points.some(point => point.id === command.pointId)) throw new Error("Motion path point does not exist.");
+        if (path.points.length <= 2) throw new Error("A motion path must retain at least two anchor points.");
+        const nextPath = { ...path, points: path.points.filter(point => point.id !== command.pointId) };
+        const record = makeProvenanceRecord(project, "remove-motion-path-point", [path.ownerId, command.pointId], [path.id], {});
+        return touch(project, { composition: { ...project.composition, motionPaths: paths.map(item => item.id === path.id ? nextPath : item) }, provenance: [...project.provenance, record] });
+      }
       case "remove-motion-path": {
         const paths = project.composition.motionPaths || [];
         const path = paths.find(item => item.id === command.pathId);
