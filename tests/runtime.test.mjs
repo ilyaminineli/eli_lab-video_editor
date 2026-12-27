@@ -134,3 +134,13 @@ test("standalone assets exist and the runtime does not import a framework", asyn
     /from\s+["']react|createRoot\(|React\.createElement/,
   );
 });
+
+test("automation foundation is integrated into the standalone core runtime", async () => {
+  const core = await readFile(new URL("../js/core.js", import.meta.url), "utf8");
+  assert.ok(core.includes("AUTOMATION_REGISTRY_VERSION"));
+  assert.ok(core.includes("function validateAutomationLane"));
+  assert.ok(core.includes("function evaluateAutomationLane"));
+  assert.ok(core.includes('case "create-automation-lane"'));
+  assert.ok(core.includes('case "set-automation-point"'));
+  assert.ok(core.includes("evaluateClipAutomation(composition, active, playheadTicks"));
+});
