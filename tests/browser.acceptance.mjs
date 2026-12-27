@@ -65,7 +65,15 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("IMPORTED 1 LOCAL SOURCE"));
     await page.locator(".asset").filter({hasText:"acceptance-still.svg"}).locator('[data-action="add-asset"]').click();
     await page.locator(".viewer-transform-overlay:not([hidden])").waitFor();
-    await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(c.width/2,c.height/2,1,1).data;return p[0]>150&&p[1]<150;});
+    await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(c.width/2,c.height/2,1,1).data;return p[0]>150&&p[1]<150;},null,{timeout:6000}).catch(async(error)=>{
+      const state=await page.evaluate(()=>{
+        const c=document.querySelector("#editor-compositor"),ctx=c?.getContext("2d");
+        const points=c&&ctx?[[c.width/2,c.height/2],[c.width/4,c.height/4],[c.width*.75,c.height*.75]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data)):[];
+        let colored=0;if(c&&ctx){const data=ctx.getImageData(0,0,c.width,c.height).data;for(let i=0;i<data.length;i+=4*37)if(data[i]>150&&data[i+1]<150)colored++;}
+        return {status:document.querySelector("#status-message")?.textContent,canvas:c&&[c.width,c.height],points,colored,clips:document.querySelectorAll(".clip").length,overlay:!!document.querySelector(".viewer-transform-overlay:not([hidden])"),wrap:document.querySelector(".viewer-canvas-wrap")?.outerHTML.slice(0,250)};
+      });
+      console.log("STILL COMPOSITOR DIAGNOSTIC",JSON.stringify(state));throw error;
+    });
     await aligned(page);
 
     await drag(page,".transform-bounds",48,24);
