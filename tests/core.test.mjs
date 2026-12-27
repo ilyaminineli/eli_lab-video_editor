@@ -17,6 +17,8 @@ const {
   ticksToSeconds,
   TICKS_PER_SECOND,
   evaluateCompositionAtTime,
+  transformVisualPoint,
+  inverseTransformVisualPoint,
 } = globalThis.ELIEditorCore;
 
 function sampleAsset(id = "asset_test", kind = "video") {
@@ -1805,4 +1807,54 @@ test("viewer transform gesture preview leaves the canonical project untouched un
   assert.deepEqual(store.project.composition.timeline.tracks[0].clips[0].visual, clip.visual);
   assert.notEqual(preview, store.project.composition.timeline.tracks[0].clips[0].visual);
   assert.equal(store.project, before);
+});
+
+
+test("clip transform forward and inverse mapping round-trip rotated non-uniform geometry", () => {
+  const samples = [
+    { rotation: 0, scaleX: 1, scaleY: 1 },
+    { rotation: 90, scaleX: 2, scaleY: 0.5 },
+    { rotation: -37.5, scaleX: 0.75, scaleY: 3.25 },
+    { rotation: 225, scaleX: 4.5, scaleY: 1.2 },
+  ];
+  const points = [
+    { x: 0, y: 0 },
+    { x: 30, y: -20 },
+    { x: -640, y: 360 },
+    { x: 1920, y: -1080 },
+  ];
+  for (const sample of samples) {
+    const visual = {
+      x: 128,
+      y: -64,
+      rotation: sample.rotation,
+      scaleX: sample.scaleX,
+      scaleY: sample.scaleY,
+    };
+    for (const point of points) {
+      const world = transformVisualPoint(visual, point);
+      const local = inverseTransformVisualPoint(visual, world);
+      assert.ok(Math.abs(local.x - point.x) < 1e-8);
+      assert.ok(Math.abs(local.y - point.y) < 1e-8);
+    }
+  }
+});
+
+test("clip transform inverse uses the true negative rotation before undoing non-uniform scale", () => {
+  const visual = { x: 100, y: -40, scaleX: 2, scaleY: 0.5, rotation: 90 };
+  const world = transformVisualPoint(visual, { x: 30, y: -20 });
+  assert.ok(Math.abs(world.x - 110) < 1e-8);
+  assert.ok(Math.abs(world.y - 20) < 1e-8);
+  assert.deepEqual(inverseTransformVisualPoint(visual, world), { x: 30, y: -20 });
+});
+
+test("clip transform geometry rejects invalid points and singular scale", () => {
+  assert.throws(
+    () => transformVisualPoint({}, { x: Number.NaN, y: 0 }),
+    /finite numbers/,
+  );
+  assert.throws(
+    () => inverseTransformVisualPoint({ scaleX: 0 }, { x: 0, y: 0 }),
+    /non-zero/,
+  );
 });
