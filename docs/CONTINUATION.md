@@ -42,20 +42,20 @@ Auto Montage is deterministic, seeded and creates editable source-linked clips. 
 - The compositor and transform overlay now use one shared crop-aware fit-geometry function for contain / cover / stretch / native modes. A ResizeObserver keeps the overlay aligned when the viewer stage or canvas changes size; a window-resize fallback covers browsers without ResizeObserver. Uniform corner scaling clamps resulting absolute scale values to the core command limits, and rotation uses the shortest angular delta across the ±180° seam.
 - Chromium acceptance passed against imported local still and generated local video media: move/scale/rotate, 15° snapping, keyboard nudging, undo/redo, crop and all fit modes, desktop/tablet/mobile viewport resizing, touch dragging, A/B lockout, and JSON export/reopen. The overlay is a clip transform tool, not an advanced Bézier/corner-pin or independent crop tool.
 
-## M3 — automation foundation (core implementation slice complete)
+## M3 — temporal and visual foundation (implementation in progress)
 
-The core has a versioned target registry for clip visual X/Y, scale X/Y, rotation and opacity; project-tick and clip-local-tick lanes; hold/linear evaluation; validated lane/point commands; provenance and undo/redo; compositor-facing visual evaluation; and identity-safe realisation cloning. See `docs/automation-model.md`. The existing clip Inspector now exposes lane creation, current-value keyframing at the playhead, point summaries and lane removal. Effect/audio/text automation is not claimed.
+The core now includes a versioned clip-visual automation registry; project-time and clip-local lanes; hold/linear interpolation; validated keyframe commands; provenance and undo/redo; compositor evaluation; direct Inspector keyframe selection/editing/removal; frame-snapped timeline keyframe retiming; cubic Bézier motion paths; and clip-local-to-source time remapping with reverse/variable-rate playback. Motion paths and time-remap points are editable in the existing clip Inspector; timeline rails show automation keys and motion anchors. Realisation cloning remaps temporal identities. See `docs/automation-model.md`.
+
+Effect, text and audio automation targets are not implemented. M3 remains open for direct canvas path-handle manipulation, multi-keyframe editing, richer curve shaping, freeze/loop regions, transitions and further temporal tools.
 
 ## Next incomplete work
 
-1. **M3 continuation — richer curve editing and timeline keyframe display.** The Inspector provides initial lane/keyframe authoring; add direct point selection, value/time editing and timeline lane presentation within the existing panel architecture.
-2. **M3 continuation — advanced temporal tools.** Clip Inspector now edits cubic motion-path anchors/handles and source-time remap points; timeline displays automation keyframes and motion-path anchors. Next add direct canvas path-handle manipulation, multi-selection, speed-curve shaping, freeze/loop regions and richer temporal transitions.
-3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata; manual and fixed-duration modes remain available.
-4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
-5. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
-3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata. A cut plan uses those markers only when explicitly selected; manual and fixed-duration modes remain available.
-4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
-5. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
+1. **M3 continuation — advanced temporal authoring.** Add direct viewer/canvas path-handle manipulation, multi-keyframe selection, speed/easing curve shaping, freeze/loop regions and richer temporal transitions.
+2. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata; manual and fixed-duration modes remain available.
+3. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
+4. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
+
+Latest implementation CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52112407624 — 64 model/runtime tests passed; the existing M2.5 Chromium browser acceptance also passed. This is not a dedicated browser acceptance of the new M3 authoring interactions.
 
 ## Generator contract
 
