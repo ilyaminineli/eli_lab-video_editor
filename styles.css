@@ -3730,3 +3730,11 @@ select:focus-visible {
 .automation-points { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 0; }
 .automation-points span { border: 1px solid var(--line, #343838); padding: 3px 5px; }
 .automation-actions button { flex: 1; min-width: 0; font-size: 10px; }
+
+
+/* M3 motion-path and source-time remapping authoring */
+.motion-path-controls, .time-remap-controls { margin-top: 12px; }
+.motion-path-controls .automation-point-editor,
+.time-remap-controls .time-remap-point { display: grid; gap: 7px; }
+.time-remap-point { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.time-remap-point button { grid-column: 1 / -1; }
