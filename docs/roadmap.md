@@ -142,3 +142,8 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 - Optional local automation/control API for reproducible, auditable operations.
 
 Milestones may overlap only when shared foundations are stable. Do not implement later-stage UI as disconnected mock functionality.
+
+
+## M2.5 — Viewer direct manipulation
+
+First implementation slice committed: selected clip direct move/scale/rotate overlay using atomic set-clip-visual commands. Browser/touch geometric acceptance remains open.
