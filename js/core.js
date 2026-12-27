@@ -2247,7 +2247,7 @@
       ids.add(point.id);
       if (!Number.isSafeInteger(point.localTicks) || point.localTicks < 0 || point.localTicks > clip.durationTicks || point.localTicks <= previous) errors.push("Time-remap clip times must be strictly increasing within the clip duration.");
       previous = point.localTicks;
-      if (!Number.isSafeInteger(point.sourceTicks) || point.sourceTicks < clip.sourceInTicks || point.sourceTicks > clip.sourceOutTicks) errors.push("Time-remap source times must remain within the clip source range.");
+      if (!Number.isSafeInteger(point.sourceTicks) || point.sourceTicks < clip.sourceInTicks || point.sourceTicks >= clip.sourceOutTicks) errors.push("Time-remap source times must remain within the clip source range.");
       if (!["hold", "linear"].includes(point.interpolation || "linear")) errors.push("Time-remap interpolation must be hold or linear.");
     }
     return { valid: errors.length === 0, errors };
