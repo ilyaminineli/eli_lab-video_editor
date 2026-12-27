@@ -3719,3 +3719,14 @@ select:focus-visible {
   letter-spacing: .1em;
 }
 .viewer-tools { justify-content: space-between; }
+
+
+/* M3 clip automation controls */
+.automation-controls { margin-top: 12px; }
+.automation-create { display: grid; gap: 8px; padding: 10px 0; }
+.automation-lane { border: 1px solid var(--line, #343838); padding: 9px; margin: 8px 0; }
+.automation-lane-head, .automation-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.automation-lane-head span, .automation-points { color: var(--muted, #929898); font-size: 10px; }
+.automation-points { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 0; }
+.automation-points span { border: 1px solid var(--line, #343838); padding: 3px 5px; }
+.automation-actions button { flex: 1; min-width: 0; font-size: 10px; }
