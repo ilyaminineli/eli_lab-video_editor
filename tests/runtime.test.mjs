@@ -24,6 +24,14 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.match(app, /function render\(/);
   assert.ok(app.includes('data-action="add-video-track"'));
   assert.ok(app.includes("function drawCompositionCanvas"));
+  assert.ok(app.includes("function syncViewerTransformOverlay"));
+  assert.ok(app.includes("function transformClientToCanvas"));
+  assert.ok(app.includes("function finishViewerTransform"));
+  assert.ok(app.includes("viewerTransformPointer"));
+  assert.ok(app.includes("data-transform-handle"));
+  assert.ok(app.includes("set-clip-visual"));
+  assert.ok(css.includes(".viewer-transform-overlay"));
+  assert.ok(css.includes(".transform-guide-safe"));
   assert.ok(app.includes("function renderVisualInspector"));
   assert.ok(app.includes("globalCompositeOperation = visual.blendMode"));
   assert.ok(app.includes("data-visual-field"));
