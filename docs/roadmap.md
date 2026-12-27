@@ -95,7 +95,10 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 - [ ] Direct keyframe selection, time/value editing and timeline lane presentation.
 - [ ] Keyframe tracks for effect and text parameters after those target contracts and evaluators exist.
 - Interpolation modes, easing curves and editable motion paths.
-- Freeze, repeat, reverse, speed changes and time remapping.
+- [x] Versioned clip motion paths with clip/project time domains, linear/cubic Bézier evaluation, validated anchors/control offsets, commands, provenance, undo/redo and realisation-safe identity cloning.
+- [x] Versioned clip-local-to-source time-remap curves with hold/linear interpolation, reverse and variable-rate playback, source-range validation and playback-rate fallback.
+- [ ] Motion-path and time-remap Inspector authoring controls and timeline marker presentation.
+- [ ] Freeze, repeat and loop regions.
 - Scene transitions and transition alignment.
 - Visual processing nodes, masks and keyable parameters.
 - Preview-quality controls, frame cache and deterministic cache invalidation.
