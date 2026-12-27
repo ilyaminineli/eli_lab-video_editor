@@ -156,3 +156,15 @@ test("automation authoring controls are integrated into the existing clip Inspec
   assert.ok(app.includes('action === "automation-keyframe"'));
   assert.ok(css.includes(".automation-lane"));
 });
+
+test("motion path and time-remap evaluators are integrated into the composition core", async () => {
+  const core = await readFile(new URL("../js/core.js", import.meta.url), "utf8");
+  assert.ok(core.includes("function validateMotionPath"));
+  assert.ok(core.includes("function evaluateMotionPath"));
+  assert.ok(core.includes("function validateTimeRemap"));
+  assert.ok(core.includes("function evaluateTimeRemap"));
+  assert.ok(core.includes('case "create-motion-path"'));
+  assert.ok(core.includes('case "set-clip-time-remap"'));
+  assert.ok(core.includes("mappedSourceTicks"));
+  assert.ok(core.includes("evaluateClipMotionPath(composition, clip, projectTicks, visual)"));
+});
