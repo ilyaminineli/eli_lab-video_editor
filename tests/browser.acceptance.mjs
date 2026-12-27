@@ -24,6 +24,12 @@ async function drag(page, selector, dx, dy, shift = false) {
   const box = await page.locator(selector).boundingBox();
   assert.ok(box, selector + " must be visible");
   const x = box.x + box.width/2, y = box.y + box.height/2;
+  const hit=await page.evaluate(([px,py])=>{
+    const el=document.elementFromPoint(px,py),bounds=document.querySelector(".transform-bounds"),overlay=document.querySelector(".viewer-transform-overlay"),canvas=document.querySelector("#editor-compositor");
+    const rect=(node)=>node?.getBoundingClientRect().toJSON();
+    return {hit:el?.outerHTML.slice(0,180),bounds:rect(bounds),overlay:rect(overlay),canvas:rect(canvas),boundsStyle:bounds&&{pointer:getComputedStyle(bounds).pointerEvents,z:getComputedStyle(bounds).zIndex,display:getComputedStyle(bounds).display},overlayStyle:overlay&&{pointer:getComputedStyle(overlay).pointerEvents,z:getComputedStyle(overlay).zIndex}};
+  },[x,y]);
+  console.log("VIEWER HIT TEST",JSON.stringify(hit));
   await page.mouse.move(x,y); await page.mouse.down();
   if (shift) await page.keyboard.down("Shift");
   await page.mouse.move(x+dx,y+dy,{steps:8});
