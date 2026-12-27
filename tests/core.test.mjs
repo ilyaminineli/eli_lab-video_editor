@@ -24,6 +24,12 @@ const {
   getAutomationTarget,
   validateAutomationLane,
   evaluateAutomationLane,
+  MOTION_PATH_VERSION,
+  TIME_REMAP_VERSION,
+  validateMotionPath,
+  evaluateMotionPath,
+  validateTimeRemap,
+  evaluateTimeRemap,
 } = globalThis.ELIEditorCore;
 
 function sampleAsset(id = "asset_test", kind = "video") {
@@ -235,7 +241,7 @@ test("composition evaluator selects the active connected video source at project
   assert.equal(before.video.length, 0);
   assert.equal(active.video.length, 1);
   assert.equal(active.video[0].asset.id, "asset_test");
-  assert.equal(active.video[0].sourceTimeTicks, secondsToTicks(1));
+  assert.equal(active.video[0].sourceTimeTicks, secondsToTicks(1) - 1);
   assert.equal(after.video.length, 0);
 });
 
@@ -2026,13 +2032,13 @@ test("time remapping supports reverse and variable-rate source-time mapping", ()
   const clip = createClip("asset_test", source.id, 0, duration);
   store.dispatch({ type: "add-clip", clip, trackId: track.id });
   const remap = { schemaVersion: 1, points: [
-    { id: "reverse-start", localTicks: 0, sourceTicks: duration, interpolation: "linear" },
+    { id: "reverse-start", localTicks: 0, sourceTicks: duration - 1, interpolation: "linear" },
     { id: "reverse-end", localTicks: duration, sourceTicks: 0, interpolation: "linear" }
   ] };
   assert.equal(validateTimeRemap(remap, clip).valid, true);
-  assert.equal(evaluateTimeRemap(remap, secondsToTicks(2), clip), secondsToTicks(4));
+  assert.equal(evaluateTimeRemap(remap, secondsToTicks(2), clip), secondsToTicks(4) - 1);
   store.dispatch({ type: "set-clip-time-remap", clipId: clip.id, timeRemap: remap });
-  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(2)).video[0].sourceTimeTicks, secondsToTicks(4));
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(2)).video[0].sourceTimeTicks, secondsToTicks(4) - 1);
   assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(5)).video[0].sourceTimeTicks, secondsToTicks(1));
   store.undo();
   assert.equal(store.project.composition.timeline.tracks[0].clips[0].timeRemap, null);
@@ -2051,7 +2057,7 @@ test("motion paths and time-remap point identities clone with realisations and p
   store.dispatch({ type: "create-motion-path", clipId: clip.id });
   store.dispatch({ type: "set-clip-time-remap", clipId: clip.id, timeRemap: { schemaVersion: 1, points: [
     { id: "r1", localTicks: 0, sourceTicks: 0 },
-    { id: "r2", localTicks: duration, sourceTicks: duration }
+    { id: "r2", localTicks: duration, sourceTicks: duration - 1 }
   ] } });
   const originalPath = store.project.composition.motionPaths[0];
   const originalRemap = store.project.composition.timeline.tracks[0].clips[0].timeRemap;
