@@ -964,6 +964,25 @@
     );
   }
 
+  function renderAutomationControls(clip) {
+    const lanes = (project.composition.automationLanes || []).filter(lane => lane.ownerId === clip.id);
+    const targetOptions = Object.values(Core.AUTOMATION_TARGETS).map(target =>
+      '<option value="' + esc(target.targetId) + '">' + esc(target.targetId.replace("clip.visual.", "").toUpperCase() + " · " + target.unit) + '</option>'
+    ).join("");
+    const laneMarkup = lanes.map(lane => {
+      const target = Core.getAutomationTarget(lane.targetId);
+      return '<div class="automation-lane"><div class="automation-lane-head"><b>' + esc(lane.targetId.replace("clip.visual.", "").toUpperCase()) + '</b><span>' + esc(lane.timeDomain.toUpperCase()) + ' · ' + lane.points.length + ' KEYS</span></div>' +
+        '<div class="automation-points">' + lane.points.map(point => '<span>' + ticksToSeconds(point.time).toFixed(2) + 's / ' + Number(point.value.toFixed(3)) + '</span>').join("") + '</div>' +
+        '<div class="automation-actions"><button data-action="automation-keyframe" data-id="' + esc(lane.id) + '">＋ KEYFRAME AT PLAYHEAD</button><button data-action="automation-remove" data-id="' + esc(lane.id) + '">REMOVE LANE</button></div></div>';
+    }).join("");
+    return '<details class="visual-editor automation-controls" open><summary>AUTOMATION · ' + lanes.length + ' LANES</summary>' +
+      '<div class="automation-create"><label class="visual-control"><span>TARGET</span><select id="automation-target">' + targetOptions + '</select></label>' +
+      '<label class="visual-control"><span>TIME DOMAIN</span><select id="automation-domain"><option value="clip">CLIP LOCAL</option><option value="project">PROJECT</option></select></label>' +
+      '<button class="reset-visual" data-action="automation-create" data-id="' + esc(clip.id) + '">＋ CREATE LANE</button></div>' +
+      (laneMarkup || '<small class="visual-hint">No automation lanes. Create a lane, move the playhead and add keyframes to animate this clip.</small>') +
+      '<small class="visual-hint">Keyframes capture the clip’s current base parameter. Segments use hold or linear interpolation in project ticks.</small></details>';
+  }
+
   function renderColorOperations(clip) {
     const nodes = project.composition.graph.nodes.filter(
       (node) => node.type === "color-adjust" && node.clipId === clip.id,
@@ -1203,7 +1222,7 @@
       const asset = project.assets.find((item) => item.id === clip.assetId);
       const visualEditor =
         asset && asset.kind !== "audio"
-          ? renderVisualInspector(clip) + renderColorOperations(clip)
+          ? renderVisualInspector(clip) + renderAutomationControls(clip) + renderColorOperations(clip)
           : "";
       return (
         '<div class="inspect"><small>TIMELINE CLIP / EDITABLE</small><h2>' +
@@ -3467,6 +3486,36 @@
     } else if (action === "deselect-graph-edge") {
       activeGraphEdgeId = null;
       render();
+    } else if (action === "automation-create") {
+      const targetId = root.querySelector("#automation-target")?.value;
+      const timeDomain = root.querySelector("#automation-domain")?.value || "clip";
+      try {
+        store.dispatch({ type: "create-automation-lane", ownerId: id, targetId, timeDomain });
+        setMessage("AUTOMATION LANE CREATED · " + targetId.toUpperCase());
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "COULD NOT CREATE AUTOMATION LANE");
+      }
+    } else if (action === "automation-keyframe") {
+      const lane = (project.composition.automationLanes || []).find(item => item.id === id);
+      const clip = lane && allClips().find(item => item.id === lane.ownerId);
+      const target = lane && Core.getAutomationTarget(lane.targetId);
+      if (!lane || !clip || !target) return;
+      const time = lane.timeDomain === "clip" ? Math.max(0, playheadTicks - clip.startTicks) : playheadTicks;
+      const existing = lane.points.find(point => point.time === time);
+      const value = normalizeClipVisual(clip.visual)[target.path[1]];
+      try {
+        store.dispatch({ type: "set-automation-point", laneId: lane.id, point: { id: existing?.id, time, value, interpolation: "linear" } });
+        setMessage("AUTOMATION KEYFRAME ADDED · " + ticksToSeconds(time).toFixed(2) + "s");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "COULD NOT ADD KEYFRAME");
+      }
+    } else if (action === "automation-remove") {
+      try {
+        store.dispatch({ type: "remove-automation-lane", laneId: id });
+        setMessage("AUTOMATION LANE REMOVED");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "COULD NOT REMOVE AUTOMATION LANE");
+      }
     } else if (action === "reset-visual") {
       if (activeClipId) {
         try {
