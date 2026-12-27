@@ -81,7 +81,7 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("place-active-asset"));
   assert.ok(app.includes("montage-new-realisation"));
   assert.ok(app.includes("createRealisation"));
-  assert.ok(app.includes("background-size:' + tickStep"));
+  assert.ok(app.includes("background-size:' + tickStep +"));
   assert.ok(app.includes("generate-auto-color-effect"));
   assert.ok(app.includes("AUTO COLOR RECIPE"));
   assert.ok(core.includes("function generateAutoColorParameters"));
