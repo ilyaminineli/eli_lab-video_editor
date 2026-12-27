@@ -1992,3 +1992,77 @@ test("automation lane creation rejects audio-only clip owners", () => {
   store.dispatch({ type: "add-clip", clip, trackId: track.id });
   assert.throws(() => store.dispatch({ type: "create-automation-lane", ownerId: clip.id, targetId: "clip.visual.opacity" }), /requires a visual clip owner/);
 });
+
+test("motion paths validate and evaluate cubic spatial interpolation", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find(item => item.kind === "video");
+  const clip = createClip("asset_test", source.id, 0, secondsToTicks(6));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "create-motion-path", clipId: clip.id, timeDomain: "clip" });
+  let path = store.project.composition.motionPaths[0];
+  path = { ...path, points: [
+    { ...path.points[0], x: 0, y: 0, controlOut: { x: 0, y: 100 } },
+    { ...path.points[1], x: 100, y: 0, controlIn: { x: 0, y: 100 } }
+  ] };
+  assert.equal(validateMotionPath(path, store.project.composition).valid, true);
+  const middle = evaluateMotionPath(path, secondsToTicks(3));
+  assert.equal(middle.x, 50);
+  assert.ok(middle.y > 70);
+  assert.equal(validateMotionPath({ ...path, points: path.points.slice(0, 1) }, store.project.composition).valid, false);
+  store.dispatch({ type: "set-motion-path-point", pathId: path.id, point: path.points[1] });
+  const evaluated = evaluateCompositionAtTime(store.project, secondsToTicks(3)).video[0].visual;
+  assert.equal(evaluated.x, 50);
+  assert.ok(evaluated.y > 70);
+  store.dispatch({ type: "remove-motion-path", pathId: path.id });
+  assert.equal(store.project.composition.motionPaths.length, 0);
+});
+
+test("time remapping supports reverse and variable-rate source-time mapping", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find(item => item.kind === "video");
+  const duration = secondsToTicks(6);
+  const clip = createClip("asset_test", source.id, 0, duration);
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  const remap = { schemaVersion: 1, points: [
+    { id: "reverse-start", localTicks: 0, sourceTicks: duration, interpolation: "linear" },
+    { id: "reverse-end", localTicks: duration, sourceTicks: 0, interpolation: "linear" }
+  ] };
+  assert.equal(validateTimeRemap(remap, clip).valid, true);
+  assert.equal(evaluateTimeRemap(remap, secondsToTicks(2), clip), secondsToTicks(4));
+  store.dispatch({ type: "set-clip-time-remap", clipId: clip.id, timeRemap: remap });
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(2)).video[0].sourceTimeTicks, secondsToTicks(4));
+  assert.equal(evaluateCompositionAtTime(store.project, secondsToTicks(5)).video[0].sourceTimeTicks, secondsToTicks(1));
+  store.undo();
+  assert.equal(store.project.composition.timeline.tracks[0].clips[0].timeRemap, null);
+  store.redo();
+  assert.equal(store.project.composition.timeline.tracks[0].clips[0].timeRemap.points.length, 2);
+  assert.equal(validateTimeRemap({ ...remap, points: [remap.points[0], { ...remap.points[1], sourceTicks: duration + 1 }] }, clip).valid, false);
+});
+
+test("motion paths and time-remap point identities clone with realisations and persist in project JSON", () => {
+  const store = new ProjectStore(createProject());
+  const source = addSampleAsset(store);
+  const track = store.project.composition.timeline.tracks.find(item => item.kind === "video");
+  const duration = secondsToTicks(5);
+  const clip = createClip("asset_test", source.id, 0, duration);
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  store.dispatch({ type: "create-motion-path", clipId: clip.id });
+  store.dispatch({ type: "set-clip-time-remap", clipId: clip.id, timeRemap: { schemaVersion: 1, points: [
+    { id: "r1", localTicks: 0, sourceTicks: 0 },
+    { id: "r2", localTicks: duration, sourceTicks: duration }
+  ] } });
+  const originalPath = store.project.composition.motionPaths[0];
+  const originalRemap = store.project.composition.timeline.tracks[0].clips[0].timeRemap;
+  store.dispatch({ type: "create-realisation", name: "MOTION ALT" });
+  const clonedPath = store.project.composition.motionPaths[0];
+  const clonedRemap = store.project.composition.timeline.tracks[0].clips[0].timeRemap;
+  assert.notEqual(clonedPath.id, originalPath.id);
+  assert.notEqual(clonedPath.ownerId, originalPath.ownerId);
+  assert.notEqual(clonedPath.points[0].id, originalPath.points[0].id);
+  assert.notEqual(clonedRemap.points[0].id, originalRemap.points[0].id);
+  const reopened = parseProjectDocument(JSON.stringify(store.project));
+  assert.equal(reopened.composition.motionPaths.length, 1);
+  assert.equal(reopened.composition.timeline.tracks[0].clips[0].timeRemap.points.length, 2);
+});
