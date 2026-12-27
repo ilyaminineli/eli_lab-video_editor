@@ -84,10 +84,15 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 
 ## M3 — Temporal and visual instruments
 
-- Frame-accurate time model with explicit source, clip and composition time domains.
-- Versioned automation target registry with explicit owner, value type, units, ranges and permitted time domains ([automation model](automation-model.md)).
-- Automation lanes for transform, opacity, effect and text parameters, initially using project/clip tick domains and hold/linear interpolation.
-- Keyframe tracks for transform, opacity, effect and text parameters.
+**Status: automation core foundation implemented; UI and later temporal tools remain.**
+
+- [x] Versioned automation target registry with explicit owner, value type, units, ranges, target versions and permitted time domains ([automation model](automation-model.md)).
+- [x] Clip visual automation lanes for position, scale, rotation and opacity in project-tick or clip-local-tick domains.
+- [x] Hold/linear evaluation, strict lane/point validation, stable identities, provenance and undo/redo commands.
+- [x] Composition evaluator applies automation values to compositor-facing clip visual state.
+- [x] Realisation cloning remaps automation lane, clip owner and keyframe identities; JSON round-trip retains lane data.
+- [ ] Automation lane/keyframe authoring UI integrated into the existing timeline and Inspector.
+- [ ] Keyframe tracks for effect and text parameters after those target contracts and evaluators exist.
 - Interpolation modes, easing curves and editable motion paths.
 - Freeze, repeat, reverse, speed changes and time remapping.
 - Scene transitions and transition alignment.
