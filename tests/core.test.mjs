@@ -1928,6 +1928,7 @@ test("automation lanes validate ownership, target ranges, ordering and interpola
   assert.equal(validateAutomationLane({ ...lane, points: [{ id: "p1", time: 0, value: 1.2 }] }, store.project.composition).valid, false);
   assert.equal(validateAutomationLane({ ...lane, points: [...lane.points].reverse() }, store.project.composition).valid, false);
   assert.equal(validateAutomationLane({ ...lane, ownerId: "missing" }, store.project.composition).valid, false);
+  assert.equal(validateAutomationLane({ ...lane, targetVersion: 99 }, store.project.composition).valid, false);
 });
 test("automation commands create editable lanes and points with provenance, undo and redo", () => {
   const store = new ProjectStore(createProject());
@@ -1980,4 +1981,14 @@ test("automation lanes clone with realisation ownership and survive project JSON
   const reopened = parseProjectDocument(JSON.stringify(store.project));
   assert.equal(reopened.composition.automationLanes[0].targetId, "clip.visual.rotation");
   assert.equal(reopened.composition.automationLanes[0].points[0].value, 20);
+});
+
+test("automation lane creation rejects audio-only clip owners", () => {
+  const store = new ProjectStore(createProject());
+  const audio = sampleAsset("asset_audio", "audio");
+  const source = addSampleAsset(store, audio);
+  const track = store.project.composition.timeline.tracks.find(item => item.kind === "audio");
+  const clip = createClip(audio.id, source.id, 0, secondsToTicks(5));
+  store.dispatch({ type: "add-clip", clip, trackId: track.id });
+  assert.throws(() => store.dispatch({ type: "create-automation-lane", ownerId: clip.id, targetId: "clip.visual.opacity" }), /requires a visual clip owner/);
 });
