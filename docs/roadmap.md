@@ -54,7 +54,7 @@
 - [x] Per-layer position, scale, rotation, fit, crop, opacity and blend parameters.
 - [x] Inspector controls write visual changes through project commands with provenance and undo/redo.
 - [x] Canvas compositor applies per-layer transforms, crop, opacity and blend in track order.
-- [ ] Direct manipulation in the viewer.
+- [ ] Direct manipulation in the viewer (first slice implemented; browser acceptance pending).
 - [x] Typed clip-local color-processing nodes with validated parameters, provenance and undo/redo.
 - [x] Graph evaluation exposes node operations to the Canvas2D compositor; realisation cloning remaps node ownership.
 - [x] Responsive five-panel navigation for MEDIA, VIEWER, GRAPH, INSPECTOR and TIMELINE.
@@ -66,7 +66,7 @@
 - [x] Deterministic Auto Montage creates source-linked editable clips with recipe metadata; new clean realisation is the default and append is explicit.
 - [x] Seeded montage batches produce 1–4 separately editable candidate realisations with deterministic candidate seeds, lineage metadata and atomic undo.
 - [x] Deterministic Auto Color recipes create editable clip-local graph operations with versioned style/seed metadata.
-- [ ] Viewer direct manipulation for clip transform handles.
+- [ ] Viewer direct manipulation for clip transform handles (first slice implemented; browser acceptance pending).
 - [ ] Optional local audio-informed montage timing (beats/phrases/onsets), weighted source pools, transitions and event-aware cut planning.
 - [ ] Selective adoption of edits or nodes between realisations.
 
@@ -146,4 +146,4 @@ Milestones may overlap only when shared foundations are stable. Do not implement
 
 ## M2.5 — Viewer direct manipulation
 
-First implementation slice committed: selected clip direct move/scale/rotate overlay using atomic set-clip-visual commands. Browser/touch geometric acceptance remains open.
+First implementation slice committed: selected clip direct move/scale/rotate overlay using atomic set-clip-visual commands. Forward/inverse transform math is shared in the project core; the inverse rotation order was corrected and is covered by geometry round-trip tests. Browser/touch geometric acceptance remains open.
