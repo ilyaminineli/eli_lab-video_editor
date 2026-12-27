@@ -1902,6 +1902,43 @@
     return value;
   }
 
+  function transformVisualPoint(visual, point) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y))
+      throw new TypeError("Transform point coordinates must be finite numbers.");
+    const value = normalizeClipVisual(visual);
+    const radians = (value.rotation * Math.PI) / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const scaledX = point.x * value.scaleX;
+    const scaledY = point.y * value.scaleY;
+    return {
+      x: value.x + scaledX * cos - scaledY * sin,
+      y: value.y + scaledX * sin + scaledY * cos,
+    };
+  }
+
+  function inverseTransformVisualPoint(visual, point) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y))
+      throw new TypeError("Transform point coordinates must be finite numbers.");
+    const value = normalizeClipVisual(visual);
+    if (
+      !Number.isFinite(value.scaleX) ||
+      !Number.isFinite(value.scaleY) ||
+      value.scaleX === 0 ||
+      value.scaleY === 0
+    )
+      throw new RangeError("Transform scale must be finite and non-zero.");
+    const radians = (value.rotation * Math.PI) / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const x = point.x - value.x;
+    const y = point.y - value.y;
+    return {
+      x: (x * cos + y * sin) / value.scaleX,
+      y: (-x * sin + y * cos) / value.scaleY,
+    };
+  }
+
   function createClip(assetId, sourceNodeId, startTicks, durationTicks) {
     return {
       id: createId("clip"),
