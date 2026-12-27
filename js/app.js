@@ -3777,7 +3777,6 @@
 
   void refreshSaved().then(render);
   render();
-})();
 
   function selectedTransformLayer() {
     if (!activeClipId || compareEnabled || compactPanel !== "viewer") return null;
@@ -4035,4 +4034,4 @@
     };
     commitViewerTransform({ clipId: layer.clip.id, kind: "nudge" }, patch);
   });
-
+})();

@@ -38,6 +38,7 @@ Auto Montage is deterministic, seeded and creates editable source-linked clips. 
 - A/B comparison is intentionally non-editable; switch back to the active viewer before manipulating a clip.
 - The overlay is view-only runtime UI. Canonical clip transform values remain the only persistent state; schema v2 requires no migration.
 - Forward and inverse clip-space transforms now live in `js/core.js` and are shared by the viewer. The inverse applies the negative rotation before undoing non-uniform scale; this fixes rotated scale-handle coordinates and is covered by round-trip geometry tests.
+- Viewer direct-manipulation handlers and helpers must remain inside the application IIFE so they share the canonical editor state. A runtime-source regression check now asserts that the viewer handler block is enclosed before the application closure; this guards against syntax-valid but non-executable out-of-scope handlers.
 - Remaining acceptance: real-browser pointer/touch testing at desktop/tablet/narrow widths, transformed bounds accuracy with cropped / cover / native-fit media, and keyboard focus usability. The overlay is not an advanced Bézier/corner pin or independent crop tool.
 
 ## Next incomplete work

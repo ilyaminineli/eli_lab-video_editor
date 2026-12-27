@@ -31,6 +31,10 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("inverseTransformVisualPoint(start, point)"));
   assert.ok(app.includes("transformVisualPoint(geometry.visual, { x: 0, y: 0 })"));
   assert.ok(app.includes("function finishViewerTransform"));
+  const viewerHandlersStart = app.indexOf("function selectedTransformLayer");
+  const applicationClosure = app.lastIndexOf("})();");
+  assert.ok(viewerHandlersStart > 0 && viewerHandlersStart < applicationClosure);
+  assert.ok(app.trimEnd().endsWith("})();"));
   assert.ok(app.includes("viewerTransformPointer"));
   assert.ok(app.includes("data-transform-handle"));
   assert.ok(app.includes("set-clip-visual"));
