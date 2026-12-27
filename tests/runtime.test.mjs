@@ -51,7 +51,7 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("scrollLeft + viewportWidth * 0.5 - trackLabelWidth"));
   assert.ok(app.includes("width - trackLabelWidth - 160"));
   assert.ok(
-    app.includes("labelWidth + ticksToSeconds(playheadTicks) * timelineZoom"),
+    app.includes("labelWidth +\n            ticksToSeconds(playheadTicks) * timelineZoom"),
   );
   assert.ok(app.includes('id="montage-candidates"'));
   assert.ok(app.includes("candidateCount"));
