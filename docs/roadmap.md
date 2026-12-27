@@ -84,17 +84,19 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 
 ## M3 — Temporal and visual instruments
 
-**Status: automation core foundation implemented; UI and later temporal tools remain.**
+**Status: automation, initial keyframe authoring, motion-path and time-remap foundations implemented; advanced temporal authoring remains.**
 
 - [x] Versioned automation target registry with explicit owner, value type, units, ranges, target versions and permitted time domains ([automation model](automation-model.md)).
 - [x] Clip visual automation lanes for position, scale, rotation and opacity in project-tick or clip-local-tick domains.
 - [x] Hold/linear evaluation, strict lane/point validation, stable identities, provenance and undo/redo commands.
 - [x] Composition evaluator applies automation values to compositor-facing clip visual state.
 - [x] Realisation cloning remaps automation lane, clip owner and keyframe identities; JSON round-trip retains lane data.
-- [x] Initial automation lane/keyframe authoring in the existing clip Inspector: create lane, keyframe current value at playhead, inspect point times/values and remove lane.
-- [ ] Direct keyframe selection, time/value editing and timeline lane presentation.
+- [x] Automation lane authoring in the existing clip Inspector: create lane, keyframe current value at playhead, inspect points and remove lanes.
+- [x] Direct keyframe selection and Inspector time/value/interpolation editing with removal.
+- [x] Timeline automation rails with frame-snapped drag retiming.
 - [ ] Keyframe tracks for effect and text parameters after those target contracts and evaluators exist.
-- Interpolation modes, easing curves and editable motion paths.
+- [x] Hold/linear interpolation modes for automation and time-remap segments.
+- [ ] Easing curves and direct viewer/canvas path-handle manipulation.
 - [x] Versioned clip motion paths with clip/project time domains, linear/cubic Bézier evaluation, validated anchors/control offsets, commands, provenance, undo/redo and realisation-safe identity cloning.
 - [x] Versioned clip-local-to-source time-remap curves with hold/linear interpolation, reverse and variable-rate playback, source-range validation and playback-rate fallback.
 - [x] Motion-path anchor/handle editing and time-remap point editing in the existing clip Inspector.
