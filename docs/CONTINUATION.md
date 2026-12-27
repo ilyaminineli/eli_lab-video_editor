@@ -42,9 +42,17 @@ Auto Montage is deterministic, seeded and creates editable source-linked clips. 
 - The compositor and transform overlay now use one shared crop-aware fit-geometry function for contain / cover / stretch / native modes. A ResizeObserver keeps the overlay aligned when the viewer stage or canvas changes size; a window-resize fallback covers browsers without ResizeObserver. Uniform corner scaling clamps resulting absolute scale values to the core command limits, and rotation uses the shortest angular delta across the ±180° seam.
 - Chromium acceptance passed against imported local still and generated local video media: move/scale/rotate, 15° snapping, keyboard nudging, undo/redo, crop and all fit modes, desktop/tablet/mobile viewport resizing, touch dragging, A/B lockout, and JSON export/reopen. The overlay is a clip transform tool, not an advanced Bézier/corner-pin or independent crop tool.
 
+## M3 — automation foundation (core implementation slice complete)
+
+The core has a versioned target registry for clip visual X/Y, scale X/Y, rotation and opacity; project-tick and clip-local-tick lanes; hold/linear evaluation; validated lane/point commands; provenance and undo/redo; compositor-facing visual evaluation; and identity-safe realisation cloning. See `docs/automation-model.md`. No dedicated automation lane UI or effect automation is claimed yet.
+
 ## Next incomplete work
 
-1. **M3 — automation foundation.** Follow `docs/automation-model.md`: begin with a typed target registry and time-domain-specific automation lanes. Add an executable FX node only when its parameter contract, evaluator, preview, command validation, provenance and undo/redo are complete.
+1. **M3 continuation — automation authoring UI and richer curve editing.** Surface clip visual lanes in the existing timeline/Inspector architecture, not a detached workspace.
+2. **M3 — time remapping and motion tools.** Preserve explicit source, clip and project time-domain rules.
+3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata; manual and fixed-duration modes remain available.
+4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
+5. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
 3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata. A cut plan uses those markers only when explicitly selected; manual and fixed-duration modes remain available.
 4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
 5. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
@@ -62,7 +70,7 @@ This repository develops an independent local-first video editing workflow. It i
 ## Verification and acceptance
 
 - `npm test` runs model and standalone-runtime tests; `npm run check` checks the browser scripts.
-- Latest CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52108849803 — 48 model/runtime tests passed, 0 failed, and the Chromium M2.5 browser acceptance passed. The browser suite covers still/video imports, pointer and touch transforms, fit/crop, responsive resize, A/B lockout, undo/redo and JSON round-trip.
+- M2.5 latest verified CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52108849803 — 48 model/runtime tests passed, 0 failed, and the Chromium M2.5 browser acceptance passed. M3 automation foundation checks are added in this implementation; exhaustive acceptance/debugging is deferred until the milestone implementation sequence is complete. The browser suite covers still/video imports, pointer and touch transforms, fit/crop, responsive resize, A/B lockout, undo/redo and JSON round-trip.
 - Verification is automated in Chromium at desktop, tablet and narrow-mobile viewports; it does not claim a physical-device QA pass.
 
 ## Session start checklist
