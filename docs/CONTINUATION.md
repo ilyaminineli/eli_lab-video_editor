@@ -37,11 +37,12 @@ Auto Montage is deterministic, seeded and creates editable source-linked clips. 
 - Arrow keys nudge the focused transform by one project pixel; Shift+Arrow nudges by ten.
 - A/B comparison is intentionally non-editable; switch back to the active viewer before manipulating a clip.
 - The overlay is view-only runtime UI. Canonical clip transform values remain the only persistent state; schema v2 requires no migration.
+- Forward and inverse clip-space transforms now live in `js/core.js` and are shared by the viewer. The inverse applies the negative rotation before undoing non-uniform scale; this fixes rotated scale-handle coordinates and is covered by round-trip geometry tests.
 - Remaining acceptance: real-browser pointer/touch testing at desktop/tablet/narrow widths, transformed bounds accuracy with cropped / cover / native-fit media, and keyboard focus usability. The overlay is not an advanced Bézier/corner pin or independent crop tool.
 
 ## Next incomplete work
 
-1. **M2.5 acceptance and correction.** Verify pointer/touch gestures in a real browser with imported video and still media, including rotated bounds, cropping, all fit modes, viewport resize, A/B lockout, keyboard nudging, undo/redo and save/reopen. Correct any geometric mismatch between overlay and Canvas2D output before marking M2.5 complete.
+1. **M2.5 browser acceptance.** Verify pointer/touch gestures in a real browser with imported video and still media, including rotated bounds, cropping, all fit modes, viewport resize, A/B lockout, keyboard nudging, undo/redo and save/reopen. The inverse-transform sign error found during code inspection is fixed and covered by mathematical regression tests; any remaining mismatch between overlay and Canvas2D output must be corrected before marking M2.5 complete.
 2. **M3 — automation foundation.** Follow `docs/automation-model.md`: begin with a typed target registry and time-domain-specific automation lanes. Add an executable FX node only when its parameter contract, evaluator, preview, command validation, provenance and undo/redo are complete.
 3. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata. A cut plan uses those markers only when explicitly selected; manual and fixed-duration modes remain available.
 4. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
@@ -60,8 +61,8 @@ This repository develops an independent local-first video editing workflow. It i
 ## Verification and acceptance
 
 - `npm test` runs model and standalone-runtime tests; `npm run check` checks the browser scripts.
-- Latest prior CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/51968916438 — 41 tests passed, 0 failed.
-- The M2.5 direct-manipulation implementation must pass current CI. Direct browser acceptance with imported media, mobile/tablet dimensions and touch gestures remains outstanding until explicitly performed.
+- Latest CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52100020254 — 46 tests passed, 0 failed, including forward/inverse transform round trips across rotated non-uniform scales.
+- Direct browser acceptance with imported media, mobile/tablet dimensions and touch gestures remains outstanding until explicitly performed.
 
 ## Session start checklist
 
