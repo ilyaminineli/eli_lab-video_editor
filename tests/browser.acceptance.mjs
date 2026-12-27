@@ -65,7 +65,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("IMPORTED 1 LOCAL SOURCE"));
     await page.locator(".asset").filter({hasText:"acceptance-still.svg"}).locator('[data-action="add-asset"]').click();
     await page.locator(".viewer-transform-overlay:not([hidden])").waitFor();
-    await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(640,360,1,1).data;return p[0]>150&&p[1]<150;});
+    await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(c.width/2,c.height/2,1,1).data;return p[0]>150&&p[1]<150;});
     await aligned(page);
 
     await drag(page,".transform-bounds",48,24);
@@ -111,7 +111,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.locator(".clip").last().click();
     await page.locator('[data-panel="viewer"]').click();
     await page.locator(".viewer-transform-overlay:not([hidden])").waitFor();
-    await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(400,360,1,1).data;return p[0]>150||p[1]>150;});
+    await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(Math.round(c.width*150/320),Math.round(c.height/2),1,1).data;return p[0]>150||p[1]>150;});
     await aligned(page);
     await drag(page,".transform-bounds",20,14);
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("VIEWER TRANSFORM COMMITTED"));
