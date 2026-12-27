@@ -1356,6 +1356,16 @@
             );
             const generated =
               clip.generation && clip.generation.generatorId === "auto-montage";
+            const automationRails = (project.composition.automationLanes || [])
+              .filter((lane) => lane.ownerId === clip.id && Array.isArray(lane.points))
+              .map((lane, laneIndex) => {
+                const markers = lane.points.map((point) => {
+                  const projectTicks = lane.timeDomain === "clip" ? clip.startTicks + point.time : point.time;
+                  if (projectTicks < clip.startTicks || projectTicks > clip.startTicks + clip.durationTicks) return "";
+                  return '<span class="automation-keyframe-marker ' + (point.id === activeAutomationPointId ? "selected" : "") + '" data-automation-point="' + esc(point.id) + '" data-id="' + esc(point.id) + '" data-lane-id="' + esc(lane.id) + '" data-clip-id="' + esc(clip.id) + '" data-action="select-automation-point" role="button" tabindex="0" aria-label="Automation keyframe at ' + ticksToSeconds(projectTicks).toFixed(3) + ' seconds" style="left:' + (ticksToSeconds(projectTicks) * timelineZoom) + 'px"></span>';
+                }).join("");
+                return '<div class="automation-timeline-rail" data-automation-lane="' + esc(lane.id) + '" title="' + esc(lane.targetId + " · " + lane.timeDomain) + '" style="top:' + (48 + laneIndex * 13) + 'px">' + markers + '</div>';
+              }).join("");
             const candidate =
               generated && Number.isInteger(clip.generation.candidateIndex)
                 ? " · CANDIDATE " +
@@ -1423,7 +1433,9 @@
           width +
           "px;background-size:" +
           tickStep +
-          'px 100%">' +
+          'px 100%;min-height:' +
+          (48 + Math.max(0, ...track.clips.map(clip => (project.composition.automationLanes || []).filter(lane => lane.ownerId === clip.id).length)) * 13) +
+          'px">' +
           ticks +
           '<span class="timeline-playhead" style="left:' +
           ticksToSeconds(playheadTicks) * timelineZoom +
@@ -3134,7 +3146,7 @@
     const lane = event.target.closest(".lane[data-track-id]");
     if (
       lane &&
-      !event.target.closest(".clip") &&
+      !event.target.closest(".clip, .automation-keyframe-marker") &&
       performance.now() > timelineSuppressClickUntil
     ) {
       const seconds = Math.max(
