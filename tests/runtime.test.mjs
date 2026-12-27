@@ -73,7 +73,7 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes("connect-graph-ports"));
   assert.ok(app.includes("reconnect-graph-connection"));
   assert.ok(app.includes("remove-graph-connection"));
-  assert.ok(app.includes('["timeline","TIMELINE"]'));
+  assert.ok(app.includes('["timeline", "TIMELINE"]'));
   assert.ok(app.includes("data-focused"));
   assert.ok(app.includes("clip-move-handle"));
   assert.ok(app.includes("clip-trim-handle"));
