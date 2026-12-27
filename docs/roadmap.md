@@ -146,4 +146,4 @@ Milestones may overlap only when shared foundations are stable. Do not implement
 
 ## M2.5 — Viewer direct manipulation
 
-First implementation slice committed: selected clip direct move/scale/rotate overlay using atomic set-clip-visual commands. Forward/inverse transform math is shared in the project core; the inverse rotation order was corrected and is covered by geometry round-trip tests. A scope defect that placed the viewer handlers outside the application closure is being corrected; runtime tests now assert the handler block remains inside the closure. Browser/touch geometric acceptance remains open.
+First implementation slice committed: selected clip direct move/scale/rotate overlay using atomic set-clip-visual commands. Forward/inverse transform math is shared in the project core; the inverse rotation order was corrected and is covered by geometry round-trip tests. The viewer handlers were found outside the application closure and have now been moved back inside it; runtime tests assert the handler block remains inside the closure. Browser/touch geometric acceptance remains open.

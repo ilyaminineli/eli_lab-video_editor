@@ -62,7 +62,7 @@ This repository develops an independent local-first video editing workflow. It i
 ## Verification and acceptance
 
 - `npm test` runs model and standalone-runtime tests; `npm run check` checks the browser scripts.
-- Latest CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52100020254 — 46 tests passed, 0 failed, including forward/inverse transform round trips across rotated non-uniform scales.
+- Latest CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52103263774 — 46 tests passed, 0 failed. This run includes the application-closure regression assertion and standalone browser-script syntax checks.
 - Direct browser acceptance with imported media, mobile/tablet dimensions and touch gestures remains outstanding until explicitly performed.
 
 ## Session start checklist
