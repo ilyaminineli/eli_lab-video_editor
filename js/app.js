@@ -970,9 +970,19 @@
       '<option value="' + esc(target.targetId) + '">' + esc(target.targetId.replace("clip.visual.", "").toUpperCase() + " · " + target.unit) + '</option>'
     ).join("");
     const laneMarkup = lanes.map(lane => {
+      const selected = lane.id === activeAutomationLaneId;
       const target = Core.getAutomationTarget(lane.targetId);
-      return '<div class="automation-lane"><div class="automation-lane-head"><b>' + esc(lane.targetId.replace("clip.visual.", "").toUpperCase()) + '</b><span>' + esc(lane.timeDomain.toUpperCase()) + ' · ' + lane.points.length + ' KEYS</span></div>' +
-        '<div class="automation-points">' + lane.points.map(point => '<span>' + ticksToSeconds(point.time).toFixed(2) + 's / ' + Number(point.value.toFixed(3)) + '</span>').join("") + '</div>' +
+      const pointMarkup = lane.points.map(point =>
+        '<button class="automation-point-row ' + (point.id === activeAutomationPointId ? "selected" : "") + '" data-action="select-automation-point" data-id="' + esc(point.id) + '" data-lane-id="' + esc(lane.id) + '"><span>' + ticksToSeconds(point.time).toFixed(3) + 's</span><b>' + Number(point.value.toFixed(4)) + '</b><small>' + esc((point.interpolation || "linear").toUpperCase()) + '</small></button>'
+      ).join("");
+      const selectedPoint = selected && lane.points.find(point => point.id === activeAutomationPointId);
+      const editor = selectedPoint ? '<div class="automation-point-editor"><b>KEYFRAME / ' + esc(selectedPoint.id.slice(-8).toUpperCase()) + '</b>' +
+        '<label class="visual-control"><span>TIME / S</span><input type="number" min="0" step="0.001" data-automation-field="time" data-lane-id="' + esc(lane.id) + '" data-point-id="' + esc(selectedPoint.id) + '" value="' + ticksToSeconds(selectedPoint.time).toFixed(3) + '"></label>' +
+        '<label class="visual-control"><span>VALUE / ' + esc(target.unit.toUpperCase()) + '</span><input type="number" min="' + target.minimum + '" max="' + target.maximum + '" step="0.001" data-automation-field="value" data-lane-id="' + esc(lane.id) + '" data-point-id="' + esc(selectedPoint.id) + '" value="' + selectedPoint.value + '"></label>' +
+        '<label class="visual-control"><span>OUTGOING SEGMENT</span><select data-automation-field="interpolation" data-lane-id="' + esc(lane.id) + '" data-point-id="' + esc(selectedPoint.id) + '"><option value="linear" ' + ((selectedPoint.interpolation || "linear") === "linear" ? "selected" : "") + '>LINEAR</option><option value="hold" ' + (selectedPoint.interpolation === "hold" ? "selected" : "") + '>HOLD</option></select></label>' +
+        '<button class="reset-visual" data-action="automation-point-remove" data-id="' + esc(selectedPoint.id) + '" data-lane-id="' + esc(lane.id) + '">REMOVE KEYFRAME</button></div>' : "";
+      return '<div class="automation-lane ' + (selected ? "selected" : "") + '"><div class="automation-lane-head"><b>' + esc(lane.targetId.replace("clip.visual.", "").toUpperCase()) + '</b><span>' + esc(lane.timeDomain.toUpperCase()) + ' · ' + lane.points.length + ' KEYS</span></div>' +
+        '<div class="automation-points">' + (pointMarkup || '<small>NO KEYFRAMES</small>') + '</div>' + editor +
         '<div class="automation-actions"><button data-action="automation-keyframe" data-id="' + esc(lane.id) + '">＋ KEYFRAME AT PLAYHEAD</button><button data-action="automation-remove" data-id="' + esc(lane.id) + '">REMOVE LANE</button></div></div>';
     }).join("");
     return '<details class="visual-editor automation-controls" open><summary>AUTOMATION · ' + lanes.length + ' LANES</summary>' +
@@ -980,7 +990,7 @@
       '<label class="visual-control"><span>TIME DOMAIN</span><select id="automation-domain"><option value="clip">CLIP LOCAL</option><option value="project">PROJECT</option></select></label>' +
       '<button class="reset-visual" data-action="automation-create" data-id="' + esc(clip.id) + '">＋ CREATE LANE</button></div>' +
       (laneMarkup || '<small class="visual-hint">No automation lanes. Create a lane, move the playhead and add keyframes to animate this clip.</small>') +
-      '<small class="visual-hint">Keyframes capture the clip’s current base parameter. Segments use hold or linear interpolation in project ticks.</small></details>';
+      '<small class="visual-hint">Select a keyframe to edit time, value and outgoing interpolation. Drag markers in the timeline to retime them.</small></details>';
   }
 
   function renderMotionPathControls(clip) {
@@ -2787,6 +2797,54 @@
   }
 
   root.addEventListener("pointerdown", (event) => {
+    const marker = event.target.closest(".automation-keyframe-marker[data-automation-point]");
+    if (!marker || event.button !== 0) return;
+    const lane = (project.composition.automationLanes || []).find(item => item.id === marker.dataset.laneId);
+    const point = lane && lane.points.find(item => item.id === marker.dataset.automationPoint);
+    const clip = allClips().find(item => item.id === marker.dataset.clipId);
+    if (!lane || !point || !clip) return;
+    event.preventDefault();
+    activeClipId = clip.id;
+    activeAutomationLaneId = lane.id;
+    activeAutomationPointId = point.id;
+    automationPointer = { marker, laneId: lane.id, pointId: point.id, clipId: clip.id, startX: event.clientX, originalTime: point.time, nextTime: point.time, moved: false };
+    marker.setPointerCapture?.(event.pointerId);
+  });
+  window.addEventListener("pointermove", (event) => {
+    if (!automationPointer) return;
+    const interaction = automationPointer;
+    const dx = event.clientX - interaction.startX;
+    if (Math.abs(dx) > 3) interaction.moved = true;
+    if (!interaction.moved) return;
+    if (event.cancelable) event.preventDefault();
+    const lane = (project.composition.automationLanes || []).find(item => item.id === interaction.laneId);
+    const clip = allClips().find(item => item.id === interaction.clipId);
+    if (!lane || !clip) return;
+    const frameTicks = frameDurationTicks(project.settings.frameRate);
+    const deltaTicks = Math.round((dx / timelineZoom) * Core.TICKS_PER_SECOND);
+    const minTime = lane.timeDomain === "clip" ? 0 : clip.startTicks;
+    const maxTime = lane.timeDomain === "clip" ? clip.durationTicks : clip.startTicks + clip.durationTicks;
+    interaction.nextTime = Math.max(minTime, Math.min(maxTime, Math.round((interaction.originalTime + deltaTicks) / frameTicks) * frameTicks));
+    const projectTicks = lane.timeDomain === "clip" ? clip.startTicks + interaction.nextTime : interaction.nextTime;
+    interaction.marker.style.left = ticksToSeconds(projectTicks) * timelineZoom + "px";
+  });
+  window.addEventListener("pointerup", () => {
+    const interaction = automationPointer;
+    automationPointer = null;
+    if (!interaction || !interaction.moved) return;
+    const lane = (project.composition.automationLanes || []).find(item => item.id === interaction.laneId);
+    const point = lane && lane.points.find(item => item.id === interaction.pointId);
+    if (!lane || !point) return render();
+    try {
+      store.dispatch({ type: "set-automation-point", laneId: lane.id, point: { ...point, time: interaction.nextTime } });
+      activeAutomationLaneId = lane.id;
+      activeAutomationPointId = point.id;
+      setMessage("AUTOMATION KEYFRAME RETIMED");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "KEYFRAME RETIME FAILED"); render(); }
+  });
+  window.addEventListener("pointercancel", () => { if (automationPointer) { automationPointer = null; render(); } });
+
+  root.addEventListener("pointerdown", (event) => {
     const timeline = event.target.closest(".timeline");
     const handle = event.target.closest(".clip-move-handle, .clip-trim-handle");
     if (!timeline || !handle || event.button !== 0) return;
@@ -3588,6 +3646,15 @@
     } else if (action === "time-remap-reset") {
       try { store.dispatch({ type: "set-clip-time-remap", clipId: id, timeRemap: null }); setMessage("TIME REMAP RESET"); }
       catch (error) { setMessage(error instanceof Error ? error.message : "TIME REMAP RESET FAILED"); }
+    } else if (action === "select-automation-point") {
+      activeAutomationLaneId = button.dataset.laneId;
+      activeAutomationPointId = id;
+      const lane = (project.composition.automationLanes || []).find(item => item.id === activeAutomationLaneId);
+      if (lane) activeClipId = lane.ownerId;
+      activeGraphNodeId = null; activeGraphEdgeId = null; compactPanel = "inspector"; render();
+    } else if (action === "automation-point-remove") {
+      try { store.dispatch({ type: "remove-automation-point", laneId: button.dataset.laneId, pointId: id }); activeAutomationPointId = null; setMessage("AUTOMATION KEYFRAME REMOVED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "COULD NOT REMOVE KEYFRAME"); }
     } else if (action === "automation-create") {
       const targetId = root.querySelector("#automation-target")?.value;
       const timeDomain = root.querySelector("#automation-domain")?.value || "clip";
@@ -3790,6 +3857,22 @@
         );
         render();
       }
+    } else if (target.dataset.automationField && target.dataset.laneId && target.dataset.pointId) {
+      const lane = (project.composition.automationLanes || []).find(item => item.id === target.dataset.laneId);
+      const point = lane && lane.points.find(item => item.id === target.dataset.pointId);
+      const clip = lane && allClips().find(item => item.id === lane.ownerId);
+      if (!lane || !point || !clip) return;
+      const patch = { ...point };
+      if (target.dataset.automationField === "time") {
+        const entered = Number(target.value);
+        if (!Number.isFinite(entered) || entered < 0) return;
+        const ticks = secondsToTicks(entered);
+        patch.time = lane.timeDomain === "clip" ? Math.min(clip.durationTicks, ticks) : Math.max(clip.startTicks, Math.min(clip.startTicks + clip.durationTicks, ticks));
+      } else if (target.dataset.automationField === "value") {
+        patch.value = Number(target.value);
+      } else patch.interpolation = target.value;
+      try { store.dispatch({ type: "set-automation-point", laneId: lane.id, point: patch }); activeAutomationLaneId = lane.id; activeAutomationPointId = point.id; setMessage("AUTOMATION KEYFRAME UPDATED"); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "KEYFRAME UPDATE FAILED"); render(); }
     } else if (target.dataset.motionPathField && target.dataset.pathId && target.dataset.pointId) {
       const path = (project.composition.motionPaths || []).find(item => item.id === target.dataset.pathId);
       const point = path && path.points.find(item => item.id === target.dataset.pointId);
