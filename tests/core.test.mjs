@@ -241,7 +241,7 @@ test("composition evaluator selects the active connected video source at project
   assert.equal(before.video.length, 0);
   assert.equal(active.video.length, 1);
   assert.equal(active.video[0].asset.id, "asset_test");
-  assert.equal(active.video[0].sourceTimeTicks, secondsToTicks(1) - 1);
+  assert.equal(active.video[0].sourceTimeTicks, secondsToTicks(1));
   assert.equal(after.video.length, 0);
 });
 
