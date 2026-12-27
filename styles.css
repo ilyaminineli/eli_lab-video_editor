@@ -3602,7 +3602,8 @@ select:focus-visible {
   overflow: hidden;
   touch-action: pan-y;
 }
-.viewer-canvas-wrap.is-editable { touch-action: none; }
+.viewer-canvas-wrap.is-editable { touch-action: none; overflow: visible; }
+.stage.has-transform-overlay { overflow: visible; }
 .viewer-canvas-wrap .composition-canvas {
   display: block;
   width: auto;
@@ -3615,7 +3616,7 @@ select:focus-visible {
 .viewer-transform-overlay {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
   --transform-left: 0px;
   --transform-top: 0px;
@@ -3686,14 +3687,14 @@ select:focus-visible {
 .transform-rotate-stem {
   position: absolute;
   left: 50%;
-  top: -28px;
-  height: 22px;
+  top: 0;
+  height: 6px;
   border-left: 1px solid #b8d29a;
   pointer-events: none;
 }
 .transform-handle-rotate {
   left: calc(50% - 6px);
-  top: -35px;
+  top: 6px;
   border-radius: 50%;
   cursor: grab;
 }

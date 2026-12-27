@@ -64,7 +64,6 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.locator("#import-files").setInputFiles({name:"acceptance-still.svg",mimeType:"image/svg+xml",buffer:Buffer.from(svg)});
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("IMPORTED 1 LOCAL SOURCE"));
     await page.locator(".asset").filter({hasText:"acceptance-still.svg"}).locator('[data-action="add-asset"]').click();
-    await page.locator('[data-panel="viewer"]').click();
     await page.locator(".viewer-transform-overlay:not([hidden])").waitFor();
     await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(640,360,1,1).data;return p[0]>150&&p[1]<150;});
     await aligned(page);
@@ -93,7 +92,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.locator('[data-visual-field="cropLeft"]').press("Enter");
     await aligned(page);
 
-    await page.setViewportSize({width:900,height:800});await page.waitForTimeout(150);await aligned(page);
+    await page.setViewportSize({width:900,height:800});await page.locator('[data-panel="viewer"]').click();await page.waitForTimeout(150);await aligned(page);
     await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await aligned(page);
     const bounds=await page.locator(".transform-bounds").boundingBox();assert.ok(bounds);
     const touch=await context.newCDPSession(page),tx=bounds.x+bounds.width/2,ty=bounds.y+bounds.height/2;

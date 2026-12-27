@@ -370,6 +370,12 @@
     );
   }
 
+  function isViewerPanelActive() {
+    // On desktop/tablet the viewer remains visible beside the other panels;
+    // compactPanel only controls the single-panel mobile workspace.
+    return window.innerWidth > 900 || compactPanel === "viewer";
+  }
+
   function renderPreviewContent(
     asset,
     clip,
@@ -390,7 +396,7 @@
       evaluation.video.some((layer) => layer.clip.id === editableClip.id) &&
       activeClipId === editableClip.id &&
       !compareEnabled &&
-      compactPanel === "viewer"
+      isViewerPanelActive()
     );
     if (
       evaluation &&
@@ -3773,7 +3779,7 @@
   render();
 
   function selectedTransformLayer() {
-    if (!activeClipId || compareEnabled || compactPanel !== "viewer") return null;
+    if (!activeClipId || compareEnabled || !isViewerPanelActive()) return null;
     const clip = allClips().find((item) => item.id === activeClipId);
     if (!clip) return null;
     const evaluated = evaluateCompositionAtTime(project, playheadTicks);
@@ -3823,16 +3829,19 @@
     const overlay = root.querySelector(".viewer-transform-overlay");
     if (!overlay) return;
     const layer = selectedTransformLayer();
+    const stage = overlay.parentElement;
     if (!layer) {
       overlay.hidden = true;
+      stage?.classList.remove("has-transform-overlay");
       return;
     }
-    const stage = overlay.parentElement;
     const canvas = stage && stage.querySelector("canvas.composition-canvas");
     if (!canvas) {
       overlay.hidden = true;
+      stage.classList.remove("has-transform-overlay");
       return;
     }
+    stage.classList.add("has-transform-overlay");
     const geometry = transformPreviewGeometry(layer);
     const canvasRect = canvas.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();

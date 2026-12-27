@@ -25,6 +25,9 @@ test("standalone assets exist and the runtime does not import a framework", asyn
   assert.ok(app.includes('data-action="add-video-track"'));
   assert.ok(app.includes("function drawCompositionCanvas"));
   assert.ok(app.includes("function syncViewerTransformOverlay"));
+  assert.ok(app.includes("function isViewerPanelActive()"));
+  assert.ok(app.includes("window.innerWidth > 900 || compactPanel === \"viewer\""));
+  assert.ok(css.includes(".stage.has-transform-overlay { overflow: visible; }"));
   assert.ok(app.includes("function transformClientToCanvas"));
   assert.ok(core.includes("function transformVisualPoint"));
   assert.ok(core.includes("function inverseTransformVisualPoint"));
