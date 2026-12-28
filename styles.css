@@ -3788,3 +3788,27 @@ select:focus-visible {
   outline: none;
   filter: drop-shadow(0 0 4px #d5ef9e);
 }
+
+
+/* Direct Bézier tangent controls in the program viewer. */
+.motion-path-handle-line {
+  stroke: #f0c879;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  opacity: .9;
+}
+.motion-path-handle {
+  fill: #f0c879;
+  stroke: #211b10;
+  stroke-width: 1.75;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+  cursor: grab;
+}
+.motion-path-handle:active { cursor: grabbing; }
+.motion-path-handle:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 4px #f0c879);
+}
