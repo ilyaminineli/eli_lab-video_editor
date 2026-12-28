@@ -96,13 +96,15 @@ M2 feature direction is informed by [FilmCraft](https://github.com/storytold/fil
 - [x] Timeline automation rails with frame-snapped drag retiming.
 - [ ] Keyframe tracks for effect and text parameters after those target contracts and evaluators exist.
 - [x] Hold/linear interpolation modes for automation and time-remap segments.
-- [ ] Easing curves and direct viewer/canvas path-handle manipulation.
+- [x] Direct viewer/canvas Bézier control-handle manipulation with evaluated default tangents, transient preview and atomic validated commits.
+- [ ] Easing curves and speed-profile shaping.
 - [x] Versioned clip motion paths with clip/project time domains, linear/cubic Bézier evaluation, validated anchors/control offsets, commands, provenance, undo/redo and realisation-safe identity cloning.
 - [x] Versioned clip-local-to-source time-remap curves with hold/linear interpolation, reverse and variable-rate playback, source-range validation and playback-rate fallback.
 - [x] Motion-path anchor/handle editing and time-remap point editing in the existing clip Inspector.
 - [x] Timeline marker rails for automation keyframes and motion-path anchors.
 - [x] Direct viewer/canvas motion-path anchor manipulation with transient pointer preview and one validated, undoable commit per gesture.
-- [ ] Direct Bézier control-handle manipulation, multi-keyframe selection and speed-curve shaping.
+- [x] Direct Bézier control-handle manipulation, including incoming/outgoing tangent editing in the viewer and Inspector.
+- [ ] Multi-keyframe selection/editing and speed-curve shaping.
 - [ ] Freeze, repeat and loop regions.
 - Scene transitions and transition alignment.
 - Visual processing nodes, masks and keyable parameters.
