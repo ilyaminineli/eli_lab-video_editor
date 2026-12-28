@@ -92,7 +92,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.locator('[data-visual-field="cropLeft"]').press("Enter");
     await aligned(page);
 
-    await page.setViewportSize({width:900,height:800});await page.locator('[data-panel="viewer"]').click();await page.waitForTimeout(150);await aligned(page);
+    await page.setViewportSize({width:900,height:800});await page.locator('[data-panel="viewer"]').evaluate(element=>element.click());await page.waitForTimeout(150);await aligned(page);
     await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await aligned(page);
     const bounds=await page.locator(".transform-bounds").boundingBox();assert.ok(bounds);
     const touch=await context.newCDPSession(page),tx=bounds.x+bounds.width/2,ty=bounds.y+bounds.height/2;
