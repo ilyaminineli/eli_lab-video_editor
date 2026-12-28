@@ -3751,3 +3751,40 @@ select:focus-visible {
 }
 .motion-path-keyframe-marker.selected,
 .motion-path-keyframe-marker:hover { width: 11px; height: 11px; top: 0; margin-left: -5px; background: #b8d7e6; }
+
+
+/* M3 — editable motion path projection over the actual letterboxed canvas. */
+.motion-path-overlay {
+  position: absolute;
+  z-index: 4;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+  touch-action: none;
+}
+.motion-path-line {
+  fill: none;
+  stroke: #c2df8d;
+  stroke-width: 2.5;
+  stroke-dasharray: 7 5;
+  vector-effect: non-scaling-stroke;
+  opacity: .88;
+}
+.motion-path-anchor {
+  fill: #19231a;
+  stroke: #d5ef9e;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+  cursor: grab;
+}
+.motion-path-anchor:active { cursor: grabbing; }
+.motion-path-anchor.selected {
+  fill: #d5ef9e;
+  stroke: #101610;
+  stroke-width: 2.5;
+}
+.motion-path-anchor:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 4px #d5ef9e);
+}
