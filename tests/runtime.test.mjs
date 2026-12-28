@@ -173,6 +173,10 @@ test("motion path and time remap authoring are exposed in the existing clip Insp
   const app = await readFile(new URL("../js/app.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
   assert.ok(app.includes("function renderMotionPathControls(clip)"));
+  assert.ok(app.includes("function renderMotionPathOverlay(clip)"));
+  assert.ok(app.includes("data-motion-path-anchor"));
+  assert.ok(app.includes('type: "set-motion-path-point", pathId: interaction.pathId'));
+  assert.ok(app.includes("finishMotionPathPointer"));
   assert.ok(app.includes("function renderTimeRemapControls(clip)"));
   assert.ok(app.includes('action === "motion-path-create"'));
   assert.ok(app.includes('action === "motion-path-add-point"'));
