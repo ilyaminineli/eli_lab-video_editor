@@ -55,7 +55,7 @@ Effect, text and audio automation targets are not implemented. M3 remains open f
 3. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
 4. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
 
-Latest implementation CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52112407624 — 64 model/runtime tests passed; the existing M2.5 Chromium browser acceptance also passed. This is not a dedicated browser acceptance of the new M3 authoring interactions, including direct motion-path anchor and Bézier control-handle dragging.
+Latest M3.1 verification: the standalone script checks and 64 model/runtime tests pass. A dedicated Chromium acceptance for motion-path Bézier control dragging, export persistence and undo/redo geometry has been added in `tests/browser.acceptance.mjs`; its latest run is https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52400955314 and is pending completion. Do not claim direct Bézier interaction browser acceptance until that run succeeds. The prior M2.5 Chromium acceptance remains passed.
 
 ## Generator contract
 
