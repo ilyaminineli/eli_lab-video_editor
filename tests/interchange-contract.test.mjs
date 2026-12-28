@@ -44,8 +44,13 @@ test("non-integer frame rate maps to an exact integer tick boundary", () => {
 test("fixture identity and asset references are stable and machine-independent", () => {
   const ids = fixture.entities.map((entity) => entity.sourceId);
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of fixture.expected.identityPreserved) assert.ok(ids.includes(id) || id.startsWith("ve-remap-"));
+  for (const id of fixture.expected.identityPreserved) assert.ok(ids.includes(id), `missing fixture identity: ${id}`);
   assert.equal(fixture.assets[0].locator.kind, "symbolic-fixture-reference");
   assert.equal(fixture.assets[0].locator.value, "fixture://video/source-001");
+  const [main, alternate] = fixture.payload.project.realisations;
+  assert.notEqual(main.composition.id, alternate.composition.id);
+  assert.notEqual(main.composition.timeline.tracks[0].clips[0].id, alternate.composition.timeline.tracks[0].clips[0].id);
+  assert.equal(main.composition.timeline.tracks[0].clips[0].assetId, alternate.composition.timeline.tracks[0].clips[0].assetId);
+  assert.equal(main.composition.automationLanes[0].points[0].id === alternate.composition.automationLanes[0].points[0].id, false);
   for (const key of ["preserved", "lossy", "rejected"]) assert.ok(Array.isArray(fixture.unsupported[key]));
 });
