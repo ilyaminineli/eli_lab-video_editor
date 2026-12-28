@@ -157,7 +157,7 @@ test("M3.1 browser acceptance: direct Bézier control-handle editing is atomic a
     await secondX.fill("180");await secondX.press("Tab");
     await page.waitForFunction(()=>Number(document.querySelector('[data-motion-path-field="x"]')?.value)===180);
     await anchors.nth(0).click();
-    await page.locator('[data-panel="viewer"]').click();
+    await page.locator('[data-panel="viewer"]').evaluate(element=>element.click());
     const handle=page.locator('.motion-path-overlay [data-motion-path-handle="controlOut"]');
     await handle.waitFor();
     const before=await handle.boundingBox();assert.ok(before,"outgoing Bézier handle should be visible for the first cubic anchor");
