@@ -160,3 +160,18 @@ Milestones may overlap only when shared foundations are stable. Do not implement
 ## M2.5 — Viewer direct manipulation
 
 **Status: complete · Chromium acceptance passed.** Selected clips support direct move, proportional scale and rotate through atomic `set-clip-visual` commands. Forward/inverse transforms and crop-aware fit geometry are shared in the project core. ResizeObserver maintains overlay alignment; desktop viewer editing remains available independently of mobile panel selection; scale limits and angular wrap are guarded. Chromium verified imported still/video media, pointer/touch interaction, snapping, keyboard nudging, undo/redo, crop and fit modes, responsive resizing, A/B lockout and JSON export/reopen.
+
+
+## VE-I0 — HENKEI interchange fixtures and capability manifest (parallel support milestone)
+
+**Status: proposed; non-blocking for M3–M7.**
+
+- [ ] Publish a versioned capability manifest for automation lanes, motion paths, time remapping, clips/tracks and realisation lineage.
+- [ ] Add deterministic fixture projects for project-time and clip-local automation, cubic paths, reverse/variable-rate playback and identity-safe realisation cloning.
+- [ ] Document rational tick timebase semantics and exact conversion examples, including non-integer project frame rates.
+- [ ] Add standalone tests for fixture export/import and unsupported-feature reporting.
+- [ ] Link the fixture/manifest revision from the HENKEI integration register when updated.
+
+**Boundary:** this milestone does not add a HENKEI dependency or change the editor's project model for HENKEI's convenience. M3 advanced temporal authoring remains the next primary product milestone; subsequent M4–M7 goals remain active.
+
+See [HENKEI Cross-Project Integration Roadmap](https://github.com/ilyaminineli/eli_lab-henkei/blob/main/docs/CROSS_PROJECT_INTEGRATION.md) for I0–I5 sequencing.
