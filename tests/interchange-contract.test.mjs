@@ -18,10 +18,9 @@ test("capability manifest and temporal fixture pin compatible source contracts",
   for (const capability of fixture.capabilities) assert.equal(declared.get(capability.id), capability.version);
 });
 
-test("temporal fixture validates with the native automation, motion and remap contracts", () => {
+test("temporal fixture validates with native automation, motion and remap contracts", () => {
   const composition = fixture.payload.project.composition;
-  const track = composition.timeline.tracks[0];
-  const clip = track.clips[0];
+  const clip = composition.timeline.tracks[0].clips[0];
   assert.equal(core.validateAutomationLane(composition.automationLanes[0], composition).valid, true);
   assert.equal(core.validateMotionPath(composition.motionPaths[0], composition).valid, true);
   assert.equal(core.validateTimeRemap(clip.timeRemap, clip).valid, true);
