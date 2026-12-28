@@ -44,18 +44,18 @@ Auto Montage is deterministic, seeded and creates editable source-linked clips. 
 
 ## M3 — temporal and visual foundation (implementation in progress)
 
-The core includes a versioned clip-visual automation registry; project-time and clip-local lanes; hold/linear interpolation; validated keyframe commands; provenance and undo/redo; compositor evaluation; direct Inspector keyframe selection/editing/removal; frame-snapped timeline keyframe retiming; cubic Bézier motion paths; and clip-local-to-source time remapping with reverse/variable-rate playback. Motion paths and time-remap points are editable in the existing clip Inspector; timeline rails show automation keys and motion anchors. The viewer now projects the active clip motion path over the letterboxed composition canvas and supports direct anchor dragging. A drag previews transiently and commits once through `set-motion-path-point`; cancellation restores canonical project state. Bézier control offsets remain Inspector-editable; direct control-handle manipulation is still open. Realisation cloning remaps temporal identities. See `docs/automation-model.md`.
+The core includes a versioned clip-visual automation registry; project-time and clip-local lanes; hold/linear interpolation; validated keyframe commands; provenance and undo/redo; compositor evaluation; direct Inspector keyframe selection/editing/removal; frame-snapped timeline keyframe retiming; cubic Bézier motion paths; and clip-local-to-source time remapping with reverse/variable-rate playback. Motion paths and time-remap points are editable in the existing clip Inspector; timeline rails show automation keys and motion anchors. The viewer now projects the active clip motion path over the letterboxed composition canvas and supports direct anchor dragging. A drag previews transiently and commits once through `set-motion-path-point`; cancellation restores canonical project state. Incoming and outgoing Bézier control handles are now directly draggable in the viewer; their default tangent positions match the core evaluator, and each drag previews transiently before one validated, undoable point update. Inspector offsets display the same evaluated defaults. Multi-keyframe editing remains open. Realisation cloning remaps temporal identities. See `docs/automation-model.md`.
 
-Effect, text and audio automation targets are not implemented. M3 remains open for direct Bézier control-handle manipulation, multi-keyframe editing, richer curve shaping, freeze/loop regions, transitions and further temporal tools.
+Effect, text and audio automation targets are not implemented. M3 remains open for multi-keyframe editing, richer curve shaping, freeze/loop regions, transitions and further temporal tools.
 
 ## Next incomplete work
 
-1. **M3 continuation — advanced temporal authoring.** Add direct Bézier control-handle manipulation, multi-keyframe selection, speed/easing curve shaping, freeze/loop regions and richer temporal transitions.
+1. **M3.2 — multi-keyframe temporal editing.** Add range selection, additive selection, batch retiming/value edits and consistent undo/redo before speed/easing curve shaping, freeze/loop regions and richer temporal transitions.
 2. **Audio-informed montage.** Optional local analysis may yield inspectable beat/onset/phrase/energy metadata; manual and fixed-duration modes remain available.
 3. **M2 variation tooling.** Add selective adoption/diff between candidate realisations without changing source assets.
 4. **M5 audio foundations.** Waveforms, audio clock, envelopes, routing and audiovisual modulation reuse the same project time model and local-only source policy.
 
-Latest implementation CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52112407624 — 64 model/runtime tests passed; the existing M2.5 Chromium browser acceptance also passed. This is not a dedicated browser acceptance of the new M3 authoring interactions, including direct motion-path anchor dragging.
+Latest implementation CI: https://github.com/ilyaminineli/eli_lab-video_editor/actions/runs/52112407624 — 64 model/runtime tests passed; the existing M2.5 Chromium browser acceptance also passed. This is not a dedicated browser acceptance of the new M3 authoring interactions, including direct motion-path anchor and Bézier control-handle dragging.
 
 ## Generator contract
 
