@@ -85,6 +85,7 @@
   let timelinePointer = null;
   let timelineSuppressClickUntil = 0;
   let viewerTransformPointer = null;
+  let motionPathPointer = null;
   const viewerResizeObserver = typeof ResizeObserver === "function"
     ? new ResizeObserver(() => syncViewerTransformOverlay())
     : null;
@@ -381,6 +382,32 @@
     return window.innerWidth > 900 || compactPanel === "viewer";
   }
 
+  function renderMotionPathOverlay(clip) {
+    const path = (project.composition.motionPaths || []).find(item => item.ownerId === clip.id);
+    if (!path || !path.points.length) return "";
+    const width = project.settings.canvas.width, height = project.settings.canvas.height;
+    const px = point => Number((point.x + width / 2).toFixed(3));
+    const py = point => Number((point.y + height / 2).toFixed(3));
+    const points = [...path.points].sort((a, b) => a.time - b.time);
+    let d = "M " + px(points[0]) + " " + py(points[0]);
+    for (let i = 0; i < points.length - 1; i++) {
+      const from = points[i], to = points[i + 1];
+      if ((from.interpolation || "cubic") === "linear") d += " L " + px(to) + " " + py(to);
+      else {
+        const out = from.controlOut || { x: 0, y: 0 }, input = to.controlIn || { x: 0, y: 0 };
+        d += " C " + (px(from) + out.x) + " " + (py(from) + out.y) + ", " +
+          (px(to) + input.x) + " " + (py(to) + input.y) + ", " + px(to) + " " + py(to);
+      }
+    }
+    const anchors = points.map(point => '<circle class="motion-path-anchor' +
+      (point.id === activeMotionPathPointId ? ' selected' : '') + '" data-motion-path-anchor="' +
+      esc(point.id) + '" cx="' + px(point) + '" cy="' + py(point) +
+      '" r="7" tabindex="0" role="button" aria-label="Move motion path anchor"></circle>').join("");
+    return '<svg class="motion-path-overlay" data-motion-path-id="' + esc(path.id) +
+      '" viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" aria-label="Editable motion path">' +
+      '<path class="motion-path-line" d="' + d + '"></path>' + anchors + '</svg>';
+  }
+
   function renderPreviewContent(
     asset,
     clip,
@@ -424,7 +451,8 @@
         evaluation.video.length +
         ' active video layers"></canvas>' +
         (canDirectManipulate
-          ? '<div class="viewer-transform-overlay" data-transform-clip="' +
+          ? renderMotionPathOverlay(editableClip) +
+            '<div class="viewer-transform-overlay" data-transform-clip="' +
             esc(editableClip.id) +
             '" role="group" aria-label="Direct clip transform controls">' +
             '<div class="transform-guide transform-guide-horizontal"></div>' +
@@ -4205,6 +4233,70 @@
     syncViewerTransformOverlay();
     setTransformReadout(visual);
   }
+
+  root.addEventListener("pointerdown", (event) => {
+    const anchor = event.target.closest("[data-motion-path-anchor]");
+    if (!anchor || event.button !== 0 || event.isPrimary === false) return;
+    const svg = anchor.closest(".motion-path-overlay");
+    const canvas = svg && svg.parentElement.querySelector("canvas.composition-canvas");
+    const path = svg && (project.composition.motionPaths || []).find(item => item.id === svg.dataset.motionPathId);
+    const point = path && path.points.find(item => item.id === anchor.dataset.motionPathAnchor);
+    const layer = path && selectedTransformLayer();
+    if (!svg || !canvas || !path || !point || !layer || layer.clip.id !== path.ownerId) return;
+    motionPathPointer = { pathId: path.id, pointId: point.id, pointerId: event.pointerId,
+      start: transformClientToCanvas(event, canvas), original: { ...point }, next: null, moved: false, svg };
+    svg.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  window.addEventListener("pointermove", (event) => {
+    const interaction = motionPathPointer;
+    if (!interaction || event.pointerId !== interaction.pointerId) return;
+    const canvas = interaction.svg.parentElement.querySelector("canvas.composition-canvas");
+    if (!canvas) return;
+    const current = transformClientToCanvas(event, canvas);
+    const dx = current.x - interaction.start.x, dy = current.y - interaction.start.y;
+    if (Math.hypot(dx, dy) > 1.5) interaction.moved = true;
+    if (!interaction.moved) return;
+    if (event.cancelable) event.preventDefault();
+    interaction.next = { ...interaction.original, x: Number((interaction.original.x + dx).toFixed(4)),
+      y: Number((interaction.original.y + dy).toFixed(4)) };
+    const path = (project.composition.motionPaths || []).find(item => item.id === interaction.pathId);
+    const points = (path?.points || []).map(item => item.id === interaction.pointId ? interaction.next : item);
+    const width = project.settings.canvas.width, height = project.settings.canvas.height;
+    const px = p => p.x + width / 2, py = p => p.y + height / 2;
+    let d = points.length ? "M " + px(points[0]) + " " + py(points[0]) : "";
+    for (let i = 0; i < points.length - 1; i++) {
+      const from = points[i], to = points[i + 1];
+      if ((from.interpolation || "cubic") === "linear") d += " L " + px(to) + " " + py(to);
+      else {
+        const out = from.controlOut || { x: 0, y: 0 }, input = to.controlIn || { x: 0, y: 0 };
+        d += " C " + (px(from) + out.x) + " " + (py(from) + out.y) + ", " +
+          (px(to) + input.x) + " " + (py(to) + input.y) + ", " + px(to) + " " + py(to);
+      }
+    }
+    const line = interaction.svg.querySelector(".motion-path-line");
+    if (line) line.setAttribute("d", d);
+    const circle = interaction.svg.querySelector('[data-motion-path-anchor="' + CSS.escape(interaction.pointId) + '"]');
+    if (circle) { circle.setAttribute("cx", px(interaction.next)); circle.setAttribute("cy", py(interaction.next)); }
+  });
+
+  function finishMotionPathPointer(event, cancelled) {
+    const interaction = motionPathPointer;
+    if (!interaction || (event && event.pointerId !== interaction.pointerId)) return;
+    motionPathPointer = null;
+    if (cancelled || !interaction.moved || !interaction.next) { render(isPlaying); return; }
+    try {
+      store.dispatch({ type: "set-motion-path-point", pathId: interaction.pathId, point: interaction.next });
+      activeMotionPathId = interaction.pathId;
+      activeMotionPathPointId = interaction.pointId;
+      setMessage("MOTION PATH ANCHOR MOVED");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "MOTION PATH EDIT FAILED"); }
+    render(isPlaying);
+  }
+  window.addEventListener("pointerup", event => finishMotionPathPointer(event, false));
+  window.addEventListener("pointercancel", event => finishMotionPathPointer(event, true));
 
   root.addEventListener("pointerdown", (event) => {
     const handle = event.target.closest("[data-transform-handle]");
