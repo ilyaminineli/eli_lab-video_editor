@@ -162,6 +162,8 @@ test("M3.1 browser acceptance: direct Bézier control-handle editing is atomic a
     const before=await handle.boundingBox();assert.ok(before,"outgoing Bézier handle should be visible for the first cubic anchor");
     await drag(page,'.motion-path-overlay [data-motion-path-handle="controlOut"]',26,34);
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("BÉZIER CONTROL HANDLE UPDATED"));
+    const editedHandle=await handle.boundingBox();assert.ok(editedHandle);
+    assert.ok(Math.abs(editedHandle.x-before.x)>5||Math.abs(editedHandle.y-before.y)>5,"drag must move the visible Bézier handle");
     const downloadPromise=page.waitForEvent("download");
     await page.locator('[data-action="export"]').click();
     const download=await downloadPromise;
@@ -173,9 +175,11 @@ test("M3.1 browser acceptance: direct Bézier control-handle editing is atomic a
       assert.ok(edited&&Math.abs(edited.x-60)>1&&Math.abs(edited.y-26)>1,"drag must persist the changed control offset");
     } finally {await rm(temp,{recursive:true,force:true});}
     await page.locator('[data-action="undo"]').click();
-    await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("UNDO"));
+    const undoneHandle=await handle.boundingBox();assert.ok(undoneHandle);
+    assert.ok(Math.abs(undoneHandle.x-before.x)<1.5&&Math.abs(undoneHandle.y-before.y)<1.5,"undo must restore the default tangent geometry");
     await page.locator('[data-action="redo"]').click();
-    await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("REDO"));
+    const redoneHandle=await handle.boundingBox();assert.ok(redoneHandle);
+    assert.ok(Math.abs(redoneHandle.x-editedHandle.x)<1.5&&Math.abs(redoneHandle.y-editedHandle.y)<1.5,"redo must restore the edited tangent geometry");
     assert.deepEqual(errors,[],"Bézier editing must not produce uncaught browser errors");
     await context.close();
   } finally {await browser.close();}
