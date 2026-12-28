@@ -3946,7 +3946,10 @@
       const point = path && path.points.find(item => item.id === target.dataset.pointId);
       const clip = path && allClips().find(item => item.id === path.ownerId);
       if (!path || !point || !clip) return;
-      const next = { ...point, controlIn: { x: point.controlIn?.x || 0, y: point.controlIn?.y || 0 }, controlOut: { x: point.controlOut?.x || 0, y: point.controlOut?.y || 0 } };
+      const pointIndex = path.points.findIndex(item => item.id === point.id);
+      const next = { ...point,
+        controlIn: { ...motionPathControlOffset(path.points, pointIndex, "controlIn") },
+        controlOut: { ...motionPathControlOffset(path.points, pointIndex, "controlOut") } };
       const field = target.dataset.motionPathField;
       const value = Number(target.value);
       if (field !== "interpolation" && !Number.isFinite(value)) return;
