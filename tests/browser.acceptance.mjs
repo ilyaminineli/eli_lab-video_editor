@@ -133,3 +133,50 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await context.close();
   } finally {await browser.close();await rm(temp,{recursive:true,force:true});}
 });
+
+
+test("M3.1 browser acceptance: direct Bézier control-handle editing is atomic and undoable", {timeout:90000}, async()=>{
+  const browser=await chromium.launch({headless:true});
+  try {
+    const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
+    const page=await context.newPage(), errors=[];
+    page.on("pageerror",(error)=>errors.push(error.message));
+    await page.goto(pathToFileURL(path.join(root,"index.html")).href);
+    await page.locator("#root .shell").waitFor();
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="#172019"/><circle cx="640" cy="360" r="230" fill="#ef694f"/></svg>';
+    await page.locator("#import-files").setInputFiles({name:"bezier-acceptance.svg",mimeType:"image/svg+xml",buffer:Buffer.from(svg)});
+    await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("IMPORTED 1 LOCAL SOURCE"));
+    await page.locator(".asset").filter({hasText:"bezier-acceptance.svg"}).locator('[data-action="add-asset"]').click();
+    await page.locator('[data-panel="inspector"]').click();
+    await page.locator('[data-action="motion-path-create"]').click();
+    await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("MOTION PATH CREATED"));
+    const anchors=page.locator(".motion-path-controls .automation-point-row");
+    await anchors.nth(1).click();
+    const secondX=page.locator('[data-motion-path-field="x"]');
+    await secondX.fill("180");await secondX.press("Tab");
+    await page.waitForFunction(()=>Number(document.querySelector('[data-motion-path-field="x"]')?.value)===180);
+    await anchors.nth(0).click();
+    await page.locator('[data-panel="viewer"]').click();
+    const handle=page.locator('.motion-path-overlay [data-motion-path-handle="controlOut"]');
+    await handle.waitFor();
+    const before=await handle.boundingBox();assert.ok(before,"outgoing Bézier handle should be visible for the first cubic anchor");
+    await drag(page,'.motion-path-overlay [data-motion-path-handle="controlOut"]',26,34);
+    await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("BÉZIER CONTROL HANDLE UPDATED"));
+    const downloadPromise=page.waitForEvent("download");
+    await page.locator('[data-action="export"]').click();
+    const download=await downloadPromise;
+    const temp=await mkdtemp(path.join(tmpdir(),"eli-bezier-"));
+    try {
+      const jsonPath=path.join(temp,"bezier.json");await download.saveAs(jsonPath);
+      const saved=JSON.parse(await readFile(jsonPath,"utf8"));
+      const edited=saved.composition.motionPaths[0].points[0].controlOut;
+      assert.ok(edited&&Math.abs(edited.x-60)>1&&Math.abs(edited.y-26)>1,"drag must persist the changed control offset");
+    } finally {await rm(temp,{recursive:true,force:true});}
+    await page.locator('[data-action="undo"]').click();
+    await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("UNDO"));
+    await page.locator('[data-action="redo"]').click();
+    await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("REDO"));
+    assert.deepEqual(errors,[],"Bézier editing must not produce uncaught browser errors");
+    await context.close();
+  } finally {await browser.close();}
+});
