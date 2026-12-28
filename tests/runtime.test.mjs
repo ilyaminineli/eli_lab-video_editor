@@ -177,7 +177,8 @@ test("motion path and time remap authoring are exposed in the existing clip Insp
   assert.ok(app.includes("data-motion-path-anchor"));
   assert.ok(app.includes('type: "set-motion-path-point", pathId: interaction.pathId'));
   assert.ok(app.includes("finishMotionPathPointer"));
-  assert.ok(app.includes('data-motion-path-handle="' + kind));
+  assert.ok(app.includes('data-motion-path-handle="'));
+  assert.ok(app.includes('motionPathControlOffset(points, index, kind)'));
   assert.ok(app.includes('interaction.kind === "anchor"'));
   assert.ok(app.includes("BÉZIER CONTROL HANDLE"));
   assert.ok(css.includes(".motion-path-handle-line"));
