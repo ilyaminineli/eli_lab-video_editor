@@ -73,6 +73,41 @@
       "kind": "realisation",
       "sourceId": "ve-realisation-alt",
       "ownerSourceId": "ve-project-fixture-001"
+    },
+    {
+      "kind": "automation-point",
+      "sourceId": "ve-auto-point-a",
+      "ownerSourceId": "ve-automation-x"
+    },
+    {
+      "kind": "automation-point",
+      "sourceId": "ve-auto-point-b",
+      "ownerSourceId": "ve-automation-x"
+    },
+    {
+      "kind": "motion-path-point",
+      "sourceId": "ve-motion-point-a",
+      "ownerSourceId": "ve-motion-main"
+    },
+    {
+      "kind": "motion-path-point",
+      "sourceId": "ve-motion-point-b",
+      "ownerSourceId": "ve-motion-main"
+    },
+    {
+      "kind": "time-remap-point",
+      "sourceId": "ve-remap-a",
+      "ownerSourceId": "ve-clip-main"
+    },
+    {
+      "kind": "time-remap-point",
+      "sourceId": "ve-remap-mid",
+      "ownerSourceId": "ve-clip-main"
+    },
+    {
+      "kind": "time-remap-point",
+      "sourceId": "ve-remap-b",
+      "ownerSourceId": "ve-clip-main"
     }
   ],
   "assets": [
@@ -309,7 +344,11 @@
       "ve-motion-main",
       "ve-remap-a",
       "ve-remap-mid",
-      "ve-remap-b"
+      "ve-remap-b",
+      "ve-auto-point-a",
+      "ve-auto-point-b",
+      "ve-motion-point-a",
+      "ve-motion-point-b"
     ],
     "assetPolicy": "retain project-level source identity; never serialize machine-specific path"
   }
