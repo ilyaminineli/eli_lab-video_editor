@@ -382,6 +382,22 @@
     return window.innerWidth > 900 || compactPanel === "viewer";
   }
 
+  function motionPathControlOffset(points, index, kind) {
+    const point = points[index];
+    if (!point) return { x: 0, y: 0 };
+    if (point[kind] && Number.isFinite(point[kind].x) && Number.isFinite(point[kind].y))
+      return point[kind];
+    if (kind === "controlIn" && index > 0) {
+      const previous = points[index - 1];
+      return { x: (previous.x - point.x) / 3, y: (previous.y - point.y) / 3 };
+    }
+    if (kind === "controlOut" && index < points.length - 1) {
+      const next = points[index + 1];
+      return { x: (next.x - point.x) / 3, y: (next.y - point.y) / 3 };
+    }
+    return { x: 0, y: 0 };
+  }
+
   function renderMotionPathOverlay(clip) {
     const path = (project.composition.motionPaths || []).find(item => item.ownerId === clip.id);
     if (!path || !path.points.length) return "";
@@ -394,14 +410,15 @@
       const from = points[i], to = points[i + 1];
       if ((from.interpolation || "cubic") === "linear") d += " L " + px(to) + " " + py(to);
       else {
-        const out = from.controlOut || { x: 0, y: 0 }, input = to.controlIn || { x: 0, y: 0 };
+        const out = motionPathControlOffset(points, i, "controlOut"), input = motionPathControlOffset(points, i + 1, "controlIn");
         d += " C " + (px(from) + out.x) + " " + (py(from) + out.y) + ", " +
           (px(to) + input.x) + " " + (py(to) + input.y) + ", " + px(to) + " " + py(to);
       }
     }
-    const selected = points.find(point => point.id === activeMotionPathPointId);
+    const selectedIndex = points.findIndex(point => point.id === activeMotionPathPointId);
+    const selected = selectedIndex >= 0 ? points[selectedIndex] : null;
     const handles = selected ? ["controlIn", "controlOut"].map(kind => {
-      const offset = selected[kind] || { x: 0, y: 0 };
+      const offset = motionPathControlOffset(points, selectedIndex, kind);
       const x = px(selected) + offset.x, y = py(selected) + offset.y;
       return '<line class="motion-path-handle-line" data-motion-path-handle-line="' + kind +
         '" x1="' + px(selected) + '" y1="' + py(selected) + '" x2="' + x + '" y2="' + y + '"></line>' +
@@ -4303,7 +4320,8 @@
       const from = points[i], to = points[i + 1];
       if ((from.interpolation || "cubic") === "linear") d += " L " + px(to) + " " + py(to);
       else {
-        const out = from.controlOut || { x: 0, y: 0 }, input = to.controlIn || { x: 0, y: 0 };
+        const out = motionPathControlOffset(points, i, "controlOut");
+        const input = motionPathControlOffset(points, i + 1, "controlIn");
         d += " C " + (px(from) + out.x) + " " + (py(from) + out.y) + ", " +
           (px(to) + input.x) + " " + (py(to) + input.y) + ", " + px(to) + " " + py(to);
       }
@@ -4313,7 +4331,8 @@
     const circle = interaction.svg.querySelector('[data-motion-path-anchor="' + CSS.escape(interaction.pointId) + '"]');
     if (circle) { circle.setAttribute("cx", px(interaction.next)); circle.setAttribute("cy", py(interaction.next)); }
     ["controlIn", "controlOut"].forEach(kind => {
-      const offset = interaction.next[kind] || { x: 0, y: 0 };
+      const pointIndex = points.findIndex(item => item.id === interaction.pointId);
+      const offset = interaction.next[kind] || motionPathControlOffset(points, pointIndex, kind);
       const handle = interaction.svg.querySelector('[data-motion-path-handle="' + kind + '"]');
       const handleLine = interaction.svg.querySelector('[data-motion-path-handle-line="' + kind + '"]');
       if (handle) { handle.setAttribute("cx", px(interaction.next) + offset.x); handle.setAttribute("cy", py(interaction.next) + offset.y); }
