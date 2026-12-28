@@ -99,7 +99,7 @@ This repository develops an independent local-first video editing workflow. It i
 
 - [x] Publish `interchange/capabilities.json` with project/automation/motion/remap versions, stable feature IDs, limits and unsupported semantics.
 - [x] Add `interchange/fixtures/temporal-remap-v1.json` with project-time automation, cubic motion path, reverse source remap, symbolic source identity and realisation identity references.
-- [x] Record the exact 141,120,000 ticks/second timebase and a 30000/1001 example (4,704,704 ticks/frame; 120 frames = 564,564,480 ticks).
+- [x] Record the exact 141,120,000 ticks/second timebase and a 30000/1001 example (4,708,704 ticks/frame; 120 frames = 565,044,480 ticks).
 - [x] Add `tests/interchange-contract.test.mjs` to validate manifest/fixture compatibility and exercise native automation, motion-path and remap validators/evaluators.
 
 **Exit achieved:** representative temporal semantics are described and tested without importing HENKEI modules. This does not claim HENKEI import parity or exact cross-project frame conversion; those remain HENKEI I1.2–I1.3 work. VE-I0 remains a support lane and must not interrupt M3 product development.
