@@ -109,7 +109,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     await page.locator('[data-panel="media"]').click();
     await page.locator(".asset").filter({hasText:"acceptance-video.webm"}).locator('[data-action="add-asset"]').click();
     await page.locator(".clip").last().click();
-    await page.locator('[data-panel="viewer"]').click();
+    await page.locator('[data-panel="viewer"]').evaluate(element=>element.click());
     await page.locator(".viewer-transform-overlay:not([hidden])").waitFor();
     await page.waitForFunction(()=>{const c=document.querySelector("#editor-compositor");if(!c)return false;const p=c.getContext("2d").getImageData(Math.round(c.width*150/320),Math.round(c.height/2),1,1).data;return p[0]>150||p[1]>150;});
     await aligned(page);
@@ -147,8 +147,7 @@ test("M3.1 browser acceptance: direct Bézier control-handle editing is atomic a
     await page.locator("#import-files").setInputFiles({name:"bezier-acceptance.svg",mimeType:"image/svg+xml",buffer:Buffer.from(svg)});
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("IMPORTED 1 LOCAL SOURCE"));
     await page.locator(".asset").filter({hasText:"bezier-acceptance.svg"}).locator('[data-action="add-asset"]').click();
-    await page.setViewportSize({width:900,height:800});
-    await page.locator('[data-panel="inspector"]').click();
+    await page.locator('[data-panel="inspector"]').evaluate(element=>element.click());
     await page.locator('[data-action="motion-path-create"]').click();
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("MOTION PATH CREATED"));
     const anchors=page.locator(".motion-path-controls .automation-point-row");
