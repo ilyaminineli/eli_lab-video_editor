@@ -97,9 +97,9 @@ This repository develops an independent local-first video editing workflow. It i
 
 ### VE-I0 — Interchange fixtures and capability manifest
 
-- [ ] Publish a versioned capability manifest for the current automation, motion-path, time-remap, clip, track and realisation features.
-- [ ] Add small deterministic fixture projects covering project-time and clip-local automation, cubic motion paths, reverse/variable-rate remapping and cloned realisation identities.
-- [ ] Document exact rational time units and conversion examples; include non-integer frame-rate cases.
-- [ ] Record unsupported/approximate behavior and fixture compatibility in CI.
+- [x] Publish `interchange/capabilities.json` with project/automation/motion/remap versions, stable feature IDs, limits and unsupported semantics.
+- [x] Add `interchange/fixtures/temporal-remap-v1.json` with project-time automation, cubic motion path, reverse source remap, symbolic source identity and realisation identity references.
+- [x] Record the exact 141,120,000 ticks/second timebase and a 30000/1001 example (4,704,704 ticks/frame; 120 frames = 564,564,480 ticks).
+- [x] Add `tests/interchange-contract.test.mjs` to validate manifest/fixture compatibility and exercise native automation, motion-path and remap validators/evaluators.
 
-**Exit:** the standalone editor can export/describe representative capabilities in a stable, testable format without importing HENKEI modules. VE-I0 is a support milestone and must not interrupt M3 product development.
+**Exit achieved:** representative temporal semantics are described and tested without importing HENKEI modules. This does not claim HENKEI import parity or exact cross-project frame conversion; those remain HENKEI I1.2–I1.3 work. VE-I0 remains a support lane and must not interrupt M3 product development.
