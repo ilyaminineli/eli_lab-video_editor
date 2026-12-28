@@ -417,7 +417,11 @@
     }
     const selectedIndex = points.findIndex(point => point.id === activeMotionPathPointId);
     const selected = selectedIndex >= 0 ? points[selectedIndex] : null;
-    const handles = selected ? ["controlIn", "controlOut"].map(kind => {
+    const handles = selected ? ["controlIn", "controlOut"].filter(kind => {
+      if (kind === "controlIn") return selectedIndex > 0 &&
+        (points[selectedIndex - 1].interpolation || "cubic") === "cubic";
+      return selectedIndex < points.length - 1 && (selected.interpolation || "cubic") === "cubic";
+    }).map(kind => {
       const offset = motionPathControlOffset(points, selectedIndex, kind);
       const x = px(selected) + offset.x, y = py(selected) + offset.y;
       return '<line class="motion-path-handle-line" data-motion-path-handle-line="' + kind +
