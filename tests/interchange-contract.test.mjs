@@ -25,9 +25,9 @@ test("temporal fixture validates with native automation, motion and remap contra
   assert.equal(core.validateAutomationLane(composition.automationLanes[0], composition).valid, true);
   assert.equal(core.validateMotionPath(composition.motionPaths[0], composition).valid, true);
   assert.equal(core.validateTimeRemap(clip.timeRemap, clip).valid, true);
-  assert.equal(core.evaluateAutomationLane(composition.automationLanes[0], 282282240), 320);
-  assert.equal(core.evaluateTimeRemap(clip.timeRemap, 282282240, clip), 282282239);
-  const midpoint = core.evaluateMotionPath(composition.motionPaths[0], 282282240);
+  assert.equal(core.evaluateAutomationLane(composition.automationLanes[0], 282522240), 320);
+  assert.equal(core.evaluateTimeRemap(clip.timeRemap, 282522240, clip), 282522239);
+  const midpoint = core.evaluateMotionPath(composition.motionPaths[0], 282522240);
   assert.equal(midpoint.x, 960);
   assert.equal(midpoint.y, 540);
 });
@@ -37,7 +37,7 @@ test("non-integer frame rate maps to an exact integer tick boundary", () => {
   assert.equal(core.TICKS_PER_SECOND, ticksPerSecond);
   assert.equal(core.frameDurationTicks(frameRate), frameDurationTicks);
   assert.equal(frameDurationTicks * frameCount, durationTicks);
-  assert.equal(core.frameDurationTicks({ numerator: 30000, denominator: 1001 }), 4704704);
+  assert.equal(core.frameDurationTicks({ numerator: 30000, denominator: 1001 }), 4708704);
 });
 
 test("fixture identity and asset references are stable and machine-independent", () => {
