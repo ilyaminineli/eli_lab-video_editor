@@ -252,7 +252,7 @@
               },
               {
                 "id": "ve-auto-point-b",
-                "time": 564564480,
+                "time": 565044480,
                 "value": 640,
                 "interpolation": "linear"
               }
@@ -279,7 +279,7 @@
               },
               {
                 "id": "ve-motion-point-b",
-                "time": 564564480,
+                "time": 565044480,
                 "x": 1920,
                 "y": 540,
                 "controlIn": {
@@ -324,9 +324,9 @@
                   "assetId": "ve-asset-symbolic-001",
                   "sourceNodeId": "ve-source-node",
                   "startTicks": 0,
-                  "durationTicks": 564564480,
+                  "durationTicks": 565044480,
                   "sourceInTicks": 0,
-                  "sourceOutTicks": 564564480,
+                  "sourceOutTicks": 565044480,
                   "playbackRate": {
                     "numerator": 1,
                     "denominator": 1
@@ -337,18 +337,18 @@
                       {
                         "id": "ve-remap-a",
                         "localTicks": 0,
-                        "sourceTicks": 564564479,
+                        "sourceTicks": 565044479,
                         "interpolation": "linear"
                       },
                       {
                         "id": "ve-remap-mid",
-                        "localTicks": 282282240,
-                        "sourceTicks": 282282239,
+                        "localTicks": 282522240,
+                        "sourceTicks": 282522239,
                         "interpolation": "linear"
                       },
                       {
                         "id": "ve-remap-b",
-                        "localTicks": 564564480,
+                        "localTicks": 565044480,
                         "sourceTicks": 0,
                         "interpolation": "linear"
                       }
@@ -393,7 +393,7 @@
                   },
                   {
                     "id": "ve-auto-point-b",
-                    "time": 564564480,
+                    "time": 565044480,
                     "value": 640,
                     "interpolation": "linear"
                   }
@@ -420,7 +420,7 @@
                   },
                   {
                     "id": "ve-motion-point-b",
-                    "time": 564564480,
+                    "time": 565044480,
                     "x": 1920,
                     "y": 540,
                     "controlIn": {
@@ -465,9 +465,9 @@
                       "assetId": "ve-asset-symbolic-001",
                       "sourceNodeId": "ve-source-node",
                       "startTicks": 0,
-                      "durationTicks": 564564480,
+                      "durationTicks": 565044480,
                       "sourceInTicks": 0,
-                      "sourceOutTicks": 564564480,
+                      "sourceOutTicks": 565044480,
                       "playbackRate": {
                         "numerator": 1,
                         "denominator": 1
@@ -478,18 +478,18 @@
                           {
                             "id": "ve-remap-a",
                             "localTicks": 0,
-                            "sourceTicks": 564564479,
+                            "sourceTicks": 565044479,
                             "interpolation": "linear"
                           },
                           {
                             "id": "ve-remap-mid",
-                            "localTicks": 282282240,
-                            "sourceTicks": 282282239,
+                            "localTicks": 282522240,
+                            "sourceTicks": 282522239,
                             "interpolation": "linear"
                           },
                           {
                             "id": "ve-remap-b",
-                            "localTicks": 564564480,
+                            "localTicks": 565044480,
                             "sourceTicks": 0,
                             "interpolation": "linear"
                           }
@@ -534,7 +534,7 @@
                   },
                   {
                     "id": "ve-auto-point-b-alt",
-                    "time": 564564480,
+                    "time": 565044480,
                     "value": 640,
                     "interpolation": "linear"
                   }
@@ -561,7 +561,7 @@
                   },
                   {
                     "id": "ve-motion-point-b-alt",
-                    "time": 564564480,
+                    "time": 565044480,
                     "x": 1920,
                     "y": 540,
                     "controlIn": {
@@ -606,9 +606,9 @@
                       "assetId": "ve-asset-symbolic-001",
                       "sourceNodeId": "ve-source-node-alt",
                       "startTicks": 0,
-                      "durationTicks": 564564480,
+                      "durationTicks": 565044480,
                       "sourceInTicks": 0,
-                      "sourceOutTicks": 564564480,
+                      "sourceOutTicks": 565044480,
                       "playbackRate": {
                         "numerator": 1,
                         "denominator": 1
@@ -619,18 +619,18 @@
                           {
                             "id": "ve-remap-a-alt",
                             "localTicks": 0,
-                            "sourceTicks": 564564479,
+                            "sourceTicks": 565044479,
                             "interpolation": "linear"
                           },
                           {
                             "id": "ve-remap-mid-alt",
-                            "localTicks": 282282240,
-                            "sourceTicks": 282282239,
+                            "localTicks": 282522240,
+                            "sourceTicks": 282522239,
                             "interpolation": "linear"
                           },
                           {
                             "id": "ve-remap-b-alt",
-                            "localTicks": 564564480,
+                            "localTicks": 565044480,
                             "sourceTicks": 0,
                             "interpolation": "linear"
                           }
@@ -663,14 +663,14 @@
         "numerator": 30000,
         "denominator": 1001
       },
-      "frameDurationTicks": 4704704,
+      "frameDurationTicks": 4708704,
       "frameCount": 120,
-      "durationTicks": 564564480,
+      "durationTicks": 565044480,
       "exactBoundary": true
     },
     "timeRemap": {
       "direction": "reverse",
-      "midpointSourceTicks": 282282239,
+      "midpointSourceTicks": 282522239,
       "endSourceTicks": 0
     },
     "identityPreserved": [
