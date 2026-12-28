@@ -4163,6 +4163,13 @@
     const geometry = transformPreviewGeometry(layer);
     const canvasRect = canvas.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
+    const pathOverlay = stage.querySelector(".motion-path-overlay");
+    if (pathOverlay) {
+      pathOverlay.style.left = (canvasRect.left - stageRect.left) + "px";
+      pathOverlay.style.top = (canvasRect.top - stageRect.top) + "px";
+      pathOverlay.style.width = canvasRect.width + "px";
+      pathOverlay.style.height = canvasRect.height + "px";
+    }
     overlay.hidden = false;
     // The overlay must follow the actual letterboxed canvas, not the full stage.
     overlay.style.left = (canvasRect.left - stageRect.left) + "px";
