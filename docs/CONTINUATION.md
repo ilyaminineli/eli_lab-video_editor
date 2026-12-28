@@ -81,3 +81,25 @@ This repository develops an independent local-first video editing workflow. It i
 4. Add focused core/runtime regression tests.
 5. Run checks and inspect workflow logs for the latest SHA.
 6. Update roadmap, architecture, UI direction and continuation documents to match actual code.
+
+
+## HENKEI companion integration lane (parallel; does not replace this roadmap)
+
+**Destination:** [HENKEI](https://github.com/ilyaminineli/eli_lab-henkei). HENKEI owns ELIHK, its native scene/project model, canonical renderer and delivery. This repository remains the independent local-first video-editor development home.
+
+- Keep the current M3 advanced temporal-authoring sequence as the primary next implementation work: direct canvas path handles, multi-keyframe selection, curve shaping, freeze/loop regions and transitions.
+- Continue the editor's own variation, audio and editorial roadmap after M3. Do not freeze feature development to prepare a port.
+- Maintain a versioned capability manifest and portable project fixtures for automation lanes, motion paths, time remapping, clip/track data and realisation provenance. Update them when source contracts change.
+- Integration work is coordinated by HENKEI's [Cross-Project Integration Roadmap](https://github.com/ilyaminineli/eli_lab-henkei/blob/main/docs/CROSS_PROJECT_INTEGRATION.md): I0 audits capabilities; I1 defines the shared contract; I3 adopts temporal behavior; I4 evaluates missing editorial workflows.
+- Preserve this repository's exact rational tick timebase. Do not convert to floating-point seconds for interchange. HENKEI must map rational project/source time explicitly.
+- Do not add HENKEI dependencies, mutate HENKEI state, fork ELIHK, or copy HENKEI's renderer into this application. Adapter fixtures and contract tests remain standalone and must pass without HENKEI installed.
+- Candidate capabilities are not integration commitments: HENKEI will compare them with its M1.1–M1.12 and H2 implementation before adopting anything.
+
+### VE-I0 — Interchange fixtures and capability manifest
+
+- [ ] Publish a versioned capability manifest for the current automation, motion-path, time-remap, clip, track and realisation features.
+- [ ] Add small deterministic fixture projects covering project-time and clip-local automation, cubic motion paths, reverse/variable-rate remapping and cloned realisation identities.
+- [ ] Document exact rational time units and conversion examples; include non-integer frame-rate cases.
+- [ ] Record unsupported/approximate behavior and fixture compatibility in CI.
+
+**Exit:** the standalone editor can export/describe representative capabilities in a stable, testable format without importing HENKEI modules. VE-I0 is a support milestone and must not interrupt M3 product development.
