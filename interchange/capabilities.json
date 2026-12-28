@@ -1,0 +1,142 @@
+{
+  "format": "ELI-LAB-CAPABILITY-MANIFEST",
+  "formatVersion": 1,
+  "manifestVersion": "1.0.0",
+  "source": {
+    "repository": "https://github.com/ilyaminineli/eli_lab-video_editor",
+    "revision": "ef9c87c8bac7df971129c3375e88d75060854e16",
+    "ref": "main",
+    "projectFormat": "ELI-LAB-VIDEO-EDITOR",
+    "projectSchemaVersion": 2,
+    "automationRegistryVersion": 1,
+    "automationLaneVersion": 1,
+    "motionPathVersion": 1,
+    "timeRemapVersion": 1
+  },
+  "envelope": {
+    "format": "ELI-LAB-CROSS-PROJECT-FIXTURE",
+    "minimumVersion": 1,
+    "maximumVersion": 1
+  },
+  "timebase": {
+    "ticksPerSecond": 141120000,
+    "storage": "non-negative safe integer ticks",
+    "frameRate": "positive rational numerator/denominator",
+    "conversion": "integer/rational arithmetic only; no floating-point seconds in interchange"
+  },
+  "features": [
+    {
+      "id": "video.timeline.tracks-clips",
+      "version": 2,
+      "status": "implemented",
+      "scope": "ordered video/audio tracks and clip instances with explicit project/source ranges"
+    },
+    {
+      "id": "video.automation.clip-visual",
+      "version": 1,
+      "status": "implemented",
+      "scope": "six clip visual targets; project or clip time; hold/linear interpolation",
+      "limitations": [
+        "x, y, scaleX, scaleY, rotation and opacity only.",
+        "Effect, text and audio automation are not implemented."
+      ]
+    },
+    {
+      "id": "video.motion-path.cubic",
+      "version": 1,
+      "status": "implemented",
+      "scope": "clip-owned/project-or-clip-time motion paths with cubic Bézier anchors and control offsets"
+    },
+    {
+      "id": "video.time-remap.piecewise",
+      "version": 1,
+      "status": "implemented",
+      "scope": "piecewise local-to-source tick mapping with hold/linear segments, reverse and variable rate"
+    },
+    {
+      "id": "video.realisations.snapshot",
+      "version": 2,
+      "status": "implemented",
+      "scope": "independent composition snapshots sharing project-level source assets"
+    },
+    {
+      "id": "video.provenance",
+      "version": 1,
+      "status": "implemented",
+      "scope": "operation records and generated-entity provenance"
+    },
+    {
+      "id": "video.timebase.rational-ticks",
+      "version": 1,
+      "status": "implemented",
+      "scope": "141120000 ticks/second and rational frame-rate metadata",
+      "limitations": [
+        "Not every rational frame rate yields an integral frame duration in this fixed timebase."
+      ]
+    },
+    {
+      "id": "video.graph.typed-spatial",
+      "version": 1,
+      "status": "partial",
+      "scope": "typed spatial graph with source, color-adjust and output nodes",
+      "limitations": [
+        "Only clip-local color-adjust is executable; not a general graph runtime."
+      ]
+    },
+    {
+      "id": "video.generator.auto-montage",
+      "version": 1,
+      "status": "implemented",
+      "scope": "seeded editable clip-plan generation with provenance"
+    },
+    {
+      "id": "video.generator.auto-color",
+      "version": 1,
+      "status": "implemented",
+      "scope": "seeded editable clip-local color node generation",
+      "limitations": [
+        "Do not adopt process semantics into HENKEI FILTERS integration."
+      ]
+    }
+  ],
+  "unsupportedSemantics": [
+    {
+      "id": "video.effect-automation",
+      "handling": "unsupported",
+      "reason": "No effect automation target is registered."
+    },
+    {
+      "id": "video.text-automation",
+      "handling": "unsupported",
+      "reason": "No text automation target is registered."
+    },
+    {
+      "id": "video.audio-automation",
+      "handling": "unsupported",
+      "reason": "No audio automation target is registered."
+    },
+    {
+      "id": "video.general-graph-evaluation",
+      "handling": "unsupported",
+      "reason": "Current spatial graph is a narrow clip-local color-adjust route."
+    }
+  ],
+  "identity": {
+    "namespace": "video-editor",
+    "stableIds": [
+      "project.id",
+      "composition.id",
+      "realisations[].id",
+      "graph.nodes[].id",
+      "timeline.tracks[].id",
+      "clips[].id",
+      "automationLanes[].id",
+      "motionPaths[].id",
+      "*.points[].id"
+    ],
+    "realisationClonePolicy": "clone composition/entity/point IDs; retain project-level asset IDs"
+  },
+  "fixtureSet": [
+    "fixtures/temporal-remap-v1.json"
+  ]
+}
