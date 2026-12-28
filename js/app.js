@@ -399,13 +399,24 @@
           (px(to) + input.x) + " " + (py(to) + input.y) + ", " + px(to) + " " + py(to);
       }
     }
+    const selected = points.find(point => point.id === activeMotionPathPointId);
+    const handles = selected ? ["controlIn", "controlOut"].map(kind => {
+      const offset = selected[kind] || { x: 0, y: 0 };
+      const x = px(selected) + offset.x, y = py(selected) + offset.y;
+      return '<line class="motion-path-handle-line" data-motion-path-handle-line="' + kind +
+        '" x1="' + px(selected) + '" y1="' + py(selected) + '" x2="' + x + '" y2="' + y + '"></line>' +
+        '<circle class="motion-path-handle ' + kind + '" data-motion-path-handle="' + kind +
+        '" data-point-id="' + esc(selected.id) + '" cx="' + x + '" cy="' + y +
+        '" r="5" tabindex="0" role="slider" aria-label="' + (kind === "controlIn" ? "Incoming" : "Outgoing") +
+        ' Bézier control handle"></circle>';
+    }).join("") : "";
     const anchors = points.map(point => '<circle class="motion-path-anchor' +
       (point.id === activeMotionPathPointId ? ' selected' : '') + '" data-motion-path-anchor="' +
       esc(point.id) + '" cx="' + px(point) + '" cy="' + py(point) +
       '" r="7" tabindex="0" role="button" aria-label="Move motion path anchor"></circle>').join("");
     return '<svg class="motion-path-overlay" data-motion-path-id="' + esc(path.id) +
       '" viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" aria-label="Editable motion path">' +
-      '<path class="motion-path-line" d="' + d + '"></path>' + anchors + '</svg>';
+      '<path class="motion-path-line" d="' + d + '"></path>' + handles + anchors + '</svg>';
   }
 
   function renderPreviewContent(
@@ -4242,16 +4253,21 @@
   }
 
   root.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest("[data-motion-path-handle]");
     const anchor = event.target.closest("[data-motion-path-anchor]");
-    if (!anchor || event.button !== 0 || event.isPrimary === false) return;
-    const svg = anchor.closest(".motion-path-overlay");
+    const target = handle || anchor;
+    if (!target || event.button !== 0 || event.isPrimary === false) return;
+    const svg = target.closest(".motion-path-overlay");
     const canvas = svg && svg.parentElement.querySelector("canvas.composition-canvas");
     const path = svg && (project.composition.motionPaths || []).find(item => item.id === svg.dataset.motionPathId);
-    const point = path && path.points.find(item => item.id === anchor.dataset.motionPathAnchor);
+    const pointId = handle ? handle.dataset.pointId : anchor.dataset.motionPathAnchor;
+    const point = path && path.points.find(item => item.id === pointId);
     const layer = path && selectedTransformLayer();
     if (!svg || !canvas || !path || !point || !layer || layer.clip.id !== path.ownerId) return;
-    motionPathPointer = { pathId: path.id, pointId: point.id, pointerId: event.pointerId,
-      start: transformClientToCanvas(event, canvas), original: { ...point }, next: null, moved: false, svg };
+    if (handle && activeMotionPathPointId !== point.id) return;
+    motionPathPointer = { pathId: path.id, pointId: point.id, kind: handle ? handle.dataset.motionPathHandle : "anchor",
+      pointerId: event.pointerId, start: transformClientToCanvas(event, canvas), original: { ...point },
+      next: null, moved: false, svg };
     svg.setPointerCapture?.(event.pointerId);
     event.preventDefault();
     event.stopPropagation();
@@ -4267,8 +4283,17 @@
     if (Math.hypot(dx, dy) > 1.5) interaction.moved = true;
     if (!interaction.moved) return;
     if (event.cancelable) event.preventDefault();
-    interaction.next = { ...interaction.original, x: Number((interaction.original.x + dx).toFixed(4)),
-      y: Number((interaction.original.y + dy).toFixed(4)) };
+    const next = { ...interaction.original };
+    if (interaction.kind === "anchor") {
+      next.x = Number((interaction.original.x + dx).toFixed(4));
+      next.y = Number((interaction.original.y + dy).toFixed(4));
+    } else {
+      next[interaction.kind] = {
+        x: Number((current.x - interaction.original.x).toFixed(4)),
+        y: Number((current.y - interaction.original.y).toFixed(4)),
+      };
+    }
+    interaction.next = next;
     const path = (project.composition.motionPaths || []).find(item => item.id === interaction.pathId);
     const points = (path?.points || []).map(item => item.id === interaction.pointId ? interaction.next : item);
     const width = project.settings.canvas.width, height = project.settings.canvas.height;
@@ -4287,6 +4312,13 @@
     if (line) line.setAttribute("d", d);
     const circle = interaction.svg.querySelector('[data-motion-path-anchor="' + CSS.escape(interaction.pointId) + '"]');
     if (circle) { circle.setAttribute("cx", px(interaction.next)); circle.setAttribute("cy", py(interaction.next)); }
+    ["controlIn", "controlOut"].forEach(kind => {
+      const offset = interaction.next[kind] || { x: 0, y: 0 };
+      const handle = interaction.svg.querySelector('[data-motion-path-handle="' + kind + '"]');
+      const handleLine = interaction.svg.querySelector('[data-motion-path-handle-line="' + kind + '"]');
+      if (handle) { handle.setAttribute("cx", px(interaction.next) + offset.x); handle.setAttribute("cy", py(interaction.next) + offset.y); }
+      if (handleLine) { handleLine.setAttribute("x1", px(interaction.next)); handleLine.setAttribute("y1", py(interaction.next)); handleLine.setAttribute("x2", px(interaction.next) + offset.x); handleLine.setAttribute("y2", py(interaction.next) + offset.y); }
+    });
   });
 
   function finishMotionPathPointer(event, cancelled) {
@@ -4298,7 +4330,7 @@
       store.dispatch({ type: "set-motion-path-point", pathId: interaction.pathId, point: interaction.next });
       activeMotionPathId = interaction.pathId;
       activeMotionPathPointId = interaction.pointId;
-      setMessage("MOTION PATH ANCHOR MOVED");
+      setMessage(interaction.kind === "anchor" ? "MOTION PATH ANCHOR MOVED" : "BÉZIER CONTROL HANDLE UPDATED");
     } catch (error) { setMessage(error instanceof Error ? error.message : "MOTION PATH EDIT FAILED"); }
     render(isPlaying);
   }
