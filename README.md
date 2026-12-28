@@ -22,6 +22,7 @@ For the most reliable local storage behavior, use a current Chromium-based brows
 - Canvas2D program compositor for overlapping local images and videos, with play/pause and playhead-aware source seeking.
 - Per-clip X/Y position, X/Y scale, rotation, crop, opacity, fit mode and blend mode, stored as editable project parameters and independently branchable across realisations.
 - Direct PROGRAM VIEWER transform handles for selected timeline clips: drag to move, proportional corner scaling, rotation with Shift+15° snapping, centre/safe-area guides and keyboard nudging. Each pointer gesture previews transiently and commits once through the canonical validated project command.
+- Direct motion-path anchor manipulation in the program viewer, with transient pointer preview and one validated, undoable project command per drag.
 - A/B comparison composites each realisation independently at the same project time.
 - Responsive five-panel workspace: MEDIA, VIEWER, GRAPH, INSPECTOR and focused TIMELINE on compact screens.
 - Video/audio timeline tracks with source placement at the playhead, lane scrubbing, frame-snapped pointer/touch move and trim grips, and compatible cross-video-layer moves.
