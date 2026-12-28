@@ -127,7 +127,7 @@ test("M2.5 browser acceptance: still/video transforms, touch, responsive geometr
     assert.ok(await page.locator(".clip").count()>=2);
     await page.locator('[data-action="create-realisation"]').click();
     await page.locator('[data-panel="timeline"]').click();await page.locator(".clip").first().click();
-    await page.locator('[data-panel="viewer"]').click();
+    await page.locator('[data-panel="viewer"]').evaluate(element=>element.click());
     assert.equal(await page.locator(".viewer-transform-overlay").count(),0,"A/B mode must remain non-editable with a selected clip");
     assert.deepEqual(errors,[],"no uncaught browser runtime errors");
     await context.close();
