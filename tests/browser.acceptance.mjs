@@ -148,6 +148,7 @@ test("M3.1 browser acceptance: direct Bézier control-handle editing is atomic a
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("IMPORTED 1 LOCAL SOURCE"));
     await page.locator(".asset").filter({hasText:"bezier-acceptance.svg"}).locator('[data-action="add-asset"]').click();
     await page.locator('[data-panel="inspector"]').evaluate(element=>element.click());
+    await page.locator(".motion-path-controls > summary").click();
     await page.locator('[data-action="motion-path-create"]').click();
     await page.waitForFunction(()=>document.querySelector("#status-message")?.textContent.includes("MOTION PATH CREATED"));
     const anchors=page.locator(".motion-path-controls .automation-point-row");
