@@ -90,6 +90,11 @@ test("timebase preserves exact frame durations for common rational frame rates",
     frameDurationTicks({ numerator: 24, denominator: 1 }),
     5_880_000,
   );
+  assert.equal(4_708_704 * 120, 565_044_480);
+  assert.throws(
+    () => frameDurationTicks({ numerator: 29, denominator: 1 }),
+    /cannot be represented exactly/,
+  );
   for (const sampleRate of [44_100, 48_000, 96_000, 192_000])
     assert.equal(TICKS_PER_SECOND % sampleRate, 0);
   assert.equal(ticksToSeconds(secondsToTicks(12.5)), 12.5);
